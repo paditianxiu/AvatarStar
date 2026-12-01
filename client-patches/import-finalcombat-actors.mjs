@@ -4,8 +4,9 @@ import {spawnSync} from 'node:child_process';
 import {decodeCache,luaStrings,sha256} from './pde-format.mjs';
 import {cacheHeader,encodeCache,rekeyCache} from './cache-format.mjs';
 import {decodeCacheNative} from './cache-native.mjs';
-import {readActorMesh,writeActorMesh,readSkeleton,useNativeWeaponVertexShader} from './actor-mesh.mjs';
-import {retargetSkin} from './retarget-skin.mjs';
+import {readActorMesh,writeActorMesh,readSkeleton,writeSkeleton,useNativeWeaponVertexShader} from './actor-mesh.mjs';
+import {buildCostumeRig,retargetCostumeMesh} from './costume-rig.mjs';
+import {extendAnimation,sharedAvatarAnimationPaths} from './character-rig-animation.mjs';
 import {avatarStarBlendMode} from './scene-mesh.mjs';
 import {remapShaderSamplers} from './shader-samplers.mjs';
 import {embedOriginal} from './lua-chunk.mjs';
@@ -17,6 +18,7 @@ const walk=(dir,prefix='')=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>
 const index=new Map(walk(source).map(p=>[p.toLowerCase(),p])),nativeFiles=walk(native),nativeIndex=new Map(nativeFiles.map(p=>[p.toLowerCase(),p]));
 const inventory=readJson('.tmpbuild/finalcombat-actors/research/inventory.json');
 const resources=new Set(),dependencies=[],warnings=[],excluded=[],shaders=[],cards=[],weapons=[],textures=new Map(),meshes=new Map(),animations=new Map();
+const rigVersion=2;
 const canonical=p=>p.replace(/^\//,'').toLowerCase();
 function fromSource(p){const file=index.get(canonical(p));if(!file)throw Error('Missing source '+p);return fs.readFileSync(path.join(source,file));}
 function fromNative(p){const file=nativeIndex.get(canonical(p));if(!file)throw Error('Missing native '+p);return fs.readFileSync(path.join(native,file));}
@@ -42,7 +44,7 @@ function shader(name,ext){
 function material(mesh){for(const p of mesh.primitives){const m=p.material;if(!m){p.blend=0;continue;}p.blend=avatarStarBlendMode(p.blend);m.vs=m.vs.map(n=>shader(n,'vd9'));m.ps=m.ps.map(n=>shader(n,'pd9'));for(const lod of m.textures)for(const t of lod){t.name=samplerAliases[t.name]??t.name;t.path=texture(t.path);}}}
 function mesh(src,dest,bones){const key=src+'|'+(bones?'character':'weapon');if(meshes.has(key)&&meshes.get(key).path===dest)return meshes.get(key);
  const b=fromSource(src+'.cache'),h=cacheHeader(b),raw=decodeCache(b,false),m=readActorMesh(raw,h.version);if(!writeActorMesh(m,h.version).equals(raw))throw Error('Mesh roundtrip '+src);
- let retarget=null;if(bones)retarget=retargetSkin(m,bones,targetBones);material(m);
+ let retarget=null;if(bones)retarget=retargetCostumeMesh(m,bones,rig);material(m);
  // Native third-person/shop weapons use the normal skinned vertex pipeline.
  // The source game's weapon VS additionally requires WeaponRot (c31..c34),
  // which this client does not supply on its regular weapon rendering path.
@@ -53,14 +55,20 @@ function mesh(src,dest,bones){const key=src+'|'+(bones?'character':'weapon');if(
  const record={source:src,path:dest,bones:m.bones,vertices:m.primitives.reduce((s,p)=>s+p.vertices,0),retarget};meshes.set(key,record);return record;
 }
 const targetBones=readSkeleton(decodeCache(fromNative('skeleton/basemodel.skel.cache'),false));
+const sourceSkeletons=new Map();
+function sourceSkeleton(p){p=canonical(p);if(!sourceSkeletons.has(p))sourceSkeletons.set(p,readSkeleton(decodeCache(fromSource(p+'.cache'),false)));return sourceSkeletons.get(p);}
+const rig=buildCostumeRig(targetBones,sourceSkeleton('skeleton/leader_tp_skeleton.skel'));
+cache('skeleton/basemodel.skel',writeSkeleton(rig.combinedBones),fromNative('skeleton/basemodel.skel.cache'));
 const jobs={leader:'突击兵',officelady:'狙击手',butcher:'机枪手',fireman:'火箭兵',firebat:'火焰兵',nurse:'护士',engineer:'工程兵'};
 const series={body:'经典',baroque:'巴洛克',celestial:'天神',newyear:'新年',steampunk:'蒸汽朋克',classics:'经典',darkmetal:'暗黑金属',newoutfit:'新装',halloween:'万圣节',christmas:'圣诞',summer:'夏日',pirate:'海盗',chinese:'中国风',western:'西部',military:'军装',beach:'海滩',lunar:'新春',space:'太空',sakura:'樱花',snow:'冰雪',wedding:'婚礼',school:'校园',spring:'春日',superhero:'超级英雄'};
 function variantName(name){const key=name.replace(/[0-9_]+$/,'');return (series[key]??name)+(series[key]?(name.match(/\d+$/)?.[0]??''):'');}
 // Avatar strings are the common path used by shop, storage, lobby and in-game players.
 // Keep each mesh's bone palette separate, as in the source character.
 const checkpoint=path.join(stage,'costumes.json');
-if(process.argv.includes('--reuse-costumes')&&fs.existsSync(checkpoint)){
- const c=readJson(checkpoint);cards.push(...c.cards);excluded.push(...c.excluded);shaders.push(...c.shaders);c.resources.forEach(p=>resources.add(p));for(const [k,v] of c.textures)textures.set(k,v);for(const [k,v] of c.meshes)meshes.set(k,v);
+const previousCostumes=process.argv.includes('--reuse-costumes')&&fs.existsSync(checkpoint)?readJson(checkpoint):null;
+if(previousCostumes&&previousCostumes.rigVersion!==rigVersion)console.log('Regenerating costumes: checkpoint uses an older rig');
+if(previousCostumes?.rigVersion===rigVersion){
+ const c=previousCostumes;cards.push(...c.cards);excluded.push(...c.excluded);shaders.push(...c.shaders);c.resources.forEach(p=>resources.add(p));for(const [k,v] of c.textures)textures.set(k,v);for(const [k,v] of c.meshes)meshes.set(k,v);
 }else{
 for(const c of inventory.characters.filter(c=>/^character\/(leader|officelady|butcher|fireman|firebat|nurse|engineer)_[01]\//.test(c.file)&&/SetMesh\("body"/.test(c.text)).sort((a,b)=>a.file.localeCompare(b.file))){
  const [,job,team,variant]=c.file.match(/^character\/(\w+)_([01])\/(.*?)\.lua.cache$/),key='fca_'+job+'_'+team+'_'+variant;
@@ -68,7 +76,7 @@ for(const c of inventory.characters.filter(c=>/^character\/(leader|officelady|bu
  const missingParts=parts.filter(p=>!index.has(canonical('mesh/character/thirdperson/'+p[2]+'.cache'))).map(p=>p[2]);
  if(missingParts.length){excluded.push({source:c.file,reason:'source costume meshes are absent',missing:missingParts});continue;}
  const skel=c.text.match(/third_person_skeleton = "([^"]+)"/)?.[1]??inventory.characters.find(x=>x.file===`character/${job}_${team}/all.lua.cache`)?.text.match(/third_person_skeleton = "([^"]+)"/)?.[1];
- const bones=readSkeleton(decodeCache(fromSource(skel+'.cache'),false)),avatar=Object.fromEntries(['skin','eye','mouth','nose','ear','beard','hair','helmet','underwear','outerwear','trousers','glove','shoes','decal','movable','immobile','immobileUp','immobileDown'].map(k=>[k,'']));
+ const bones=sourceSkeleton(skel),avatar=Object.fromEntries(['skin','eye','mouth','nose','ear','beard','hair','helmet','underwear','trousers','glove','shoes','decal','movable','immobile','immobileUp','immobileDown'].map(k=>[k,'']));
  avatar.skin="{'fca_hidden_skin',1,-1,0,255,255,255,0,0,0,0,0,0}";
  const models=[];for(let i=0;i<parts.length;i++){const [,part,p]=parts[i],slot=i===0?'helmet':'hair',id=i===0?8:7,name=key+'_'+part+'_lod0',dest=`mesh/character/thirdperson/avatar/head/${slot}/mesh_${name}.mesh`;models.push(mesh('mesh/character/thirdperson/'+p,dest,bones));avatar[slot]=`{'${name}',${id},0,0,255,255,255,255,255,255,255,255,255}`;}
  cards.push({sid:320000+cards.length,resource:'',display:'id_'+key,name:'大冲锋·'+jobs[job]+'·'+variantName(variant)+(team==='0'?'（红）':'（蓝）'),source:c.file,sourceSkeleton:skel,models,avatar});
@@ -77,7 +85,7 @@ for(const c of inventory.characters.filter(c=>/^character\/(leader|officelady|bu
 // The engine uses alpha-cutout shaders for the underlying body/head. Empty face
 // slots already select its built-in transparent onecolor_a texture.
 for(const suffix of ['c','m']){const template=fromNative('mesh/character/thirdperson/avatar/basemodel/tex_onecolor_a_'+suffix+'.dds.cache');cache('mesh/character/thirdperson/avatar/skin/tex_fca_hidden_skin_'+suffix+'.dds',decodeCache(template,false),template);}
-fs.writeFileSync(checkpoint,JSON.stringify({cards,excluded,shaders,resources:[...resources],textures:[...textures],meshes:[...meshes]}));
+fs.writeFileSync(checkpoint,JSON.stringify({rigVersion,cards,excluded,shaders,resources:[...resources],textures:[...textures],meshes:[...meshes]}));
 }
 
 const config=readJson('src/AvatarStar.Server.Game/Resources/shop_config.json');
@@ -130,9 +138,23 @@ for(const w of [...inventory.weapons].sort((a,b)=>a.file.localeCompare(b.file)))
  weapons.push({sid:220000+weapons.length,resource:key,name:'大冲锋·'+label,display:'id_'+key,source:w.file,base,subtype:template.subtype,skeleton,animationSet:set,models,icon,shopIcon:'/'+shopIconPath,killIcon});
  if(weapons.length%50===0)console.log('Prepared weapons',weapons.length);
 }
+// Keep the original 69-bone tracks for native avatars and append an independent
+// normal-proportion chain for costume meshes. Cover shop previews, gestures,
+// and gameplay, including the class-animation copies used by imported weapons.
+const characterClips=new Set([...nativeFiles,...resources].filter(p=>/^animation\/character\/thirdperson\/.*\.anim\.cache$/i.test(p)).map(canonical));
+const sharedAvatarClips=sharedAvatarAnimationPaths(native,targetBones);
+for(const p of sharedAvatarClips)characterClips.add(p);
+const rigAnimations={clips:0,sharedAvatarClips:sharedAvatarClips.length,originalTracks:0,addedTracks:0,metadataTails:0};
+for(const p of characterClips){
+ const template=resources.has(p)?fs.readFileSync(path.join(stage,'resources',p)):fromNative(p),converted=extendAnimation(decodeCache(template,false),rig);
+ cache(p.slice(0,-6),converted.bytes,template);
+ rigAnimations.clips++;rigAnimations.originalTracks+=converted.tracks;rigAnimations.addedTracks+=converted.addedTracks;if(converted.tailBytes)rigAnimations.metadataTails++;
+ if(rigAnimations.clips%500===0)console.log('Extended character animations',rigAnimations.clips);
+}
 const texts=Object.fromEntries([...cards,...weapons].map(c=>[c.display,c.name]));
 texts.id_finalcombat_card_description='大冲锋角色造型卡，可在造型卡界面装备。';texts.id_finalcombat_weapon_description='大冲锋移植武器，使用对应枪种的战斗属性。';
 const hook='local function original() end\nlocal function install()\nReadTextTable({\n'+Object.entries(texts).map(([k,v])=>`[${JSON.stringify(k)}]=${JSON.stringify(v)},`).join('\n')+'\n})\nend\noriginal()\ninstall()\n';
 const textScript='scripts/newsys/custommaps.lua';save(textScript,embedOriginal(compile(hook,textScript),fromNative(textScript)));
-const manifest={version:1,source,baseline:path.resolve(native),generatedAt:new Date().toISOString(),cards,weapons,excluded,warnings,meshes:[...meshes.values()],shaders,animations:[...animations].map(([id,v])=>({id,...v})),resources:[...resources],texts};
+const nativeOverrides=[...resources].filter(p=>nativeIndex.has(p)&&p!=='scripts/newsys/custommaps.lua');
+const manifest={version:2,source,baseline:path.resolve(native),generatedAt:new Date().toISOString(),rig:{version:rigVersion,prefix:rig.prefix,...rig.report,animations:rigAnimations},nativeOverrides,cards,weapons,excluded,warnings,meshes:[...meshes.values()],shaders,animations:[...animations].map(([id,v])=>({id,...v})),resources:[...resources],texts};
 fs.writeFileSync(path.join(stage,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');console.log(JSON.stringify({cards:cards.length,weapons:weapons.length,resources:resources.size,excluded:excluded.length,warnings}));

@@ -76,6 +76,7 @@ internal sealed record InventoryItem
         init => _grade = value;
     }
     public int Quantity { get; init; }
+    public bool IsStarterWeapon { get; init; }
     public int UnitType { get; init; }
     public int Unit { get; init; }
     public int Remain { get; init; }

@@ -17,7 +17,7 @@ export function prototypes(bytes) {
     const lines=u32();offset+=lines*4;
     const locals=u32();for(let i=0;i<locals;i++){string();offset+=8;}
     const upvalues=u32();for(let i=0;i<upvalues;i++)string();
-    return {start,end:offset,children,codeCount};
+    return {start,end:offset,children,codeCount,upvalueCount:descriptors};
   }
   const main=read();if(offset!==bytes.length)throw new Error('Lua prototype bounds mismatch');return main;
 }

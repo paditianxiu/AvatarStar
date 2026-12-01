@@ -3,7 +3,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {PdeArchive,luaStrings,sha256} from './pde-format.mjs';
 import {embedOriginal} from './lua-chunk.mjs';
-import {appendResources} from './pde-batch.mjs';
+import {partitionActorPacks} from './partition-actor-packs.mjs';
 
 const input=path.resolve(process.argv[2]??'.tmpbuild/finalcombat-actors/import');
 const stage=path.resolve(process.argv[3]??'.tmpbuild/finalcombat-actors/split');
@@ -11,32 +11,52 @@ const basePde=path.resolve(process.argv[4]??'.tmpbuild/pde-native-compression/Av
 const manifest=JSON.parse(fs.readFileSync(path.join(input,'manifest.json'),'utf8'));
 const limit=0x80000000;
 const run=(exe,args)=>{const r=spawnSync(exe,args,{stdio:'inherit'});if(r.error||r.status!==0)throw r.error??Error(exe+' exited '+r.status);};
-if(fs.existsSync(path.join(stage,'AvatarStar.pde')))throw Error('Choose a clean output stage');
+if(fs.existsSync(stage)&&fs.readdirSync(stage).length)throw Error('Choose a clean output stage');
 fs.mkdirSync(stage,{recursive:true});
 const extra=path.join(stage,'actor-resources'),hook='scripts/newsys/custommaps.lua';
-for(const file of manifest.resources.filter(p=>p!==hook)){
- const dest=path.join(extra,file);fs.mkdirSync(path.dirname(dest),{recursive:true});
- fs.copyFileSync(path.join(input,'resources',file),dest);
-}
 const marker='finalcombat/actors.mounted';
-fs.mkdirSync(path.join(extra,'finalcombat'),{recursive:true});
-fs.writeFileSync(path.join(extra,marker),'AvatarStar actor resources v1\n');
+const markerBytes=Buffer.from('AvatarStar actor resources v1\n');
 const loader=path.join(stage,'mount-actor-pack.luac');
 run(path.resolve('tools/unpdec/Release/Lua/luac.exe'),['-o',loader,'client-patches/mount-actor-pack.lua']);
 const code=embedOriginal(fs.readFileSync(loader),fs.readFileSync(path.join(input,'resources',hook)));
 luaStrings(code);
 const replacement=path.join(stage,'custommaps.luac');fs.writeFileSync(replacement,code);
 const main=path.join(stage,'AvatarStar.pde'),actors=path.join(stage,'AvatarStar_actors.pde');
-fs.copyFileSync(basePde,main);
-const mainPatch=appendResources(main,new Map([[hook,replacement]]));
-if(fs.statSync(main).size>=limit)throw Error('Main archive exceeds native signed seek limit');
-console.log('Main archive ready',fs.statSync(main).size);
 const adapter=path.resolve('.tmpbuild/pde-rebuild/pack-adapter/bin/Release/net8.0/PackAdapter.dll');
+// Replace native resources in the main archive: character selection needs them
+// before the lobby mounts the actor pack. Move only whitelisted imported map
+// scene meshes to balance size, and keep every virtual path in exactly one pack.
+const mainResources=path.join(stage,'main-resources'),importedPaths=new Set(manifest.resources.map(p=>p.toLowerCase())),nativeOverrides=new Set((manifest.nativeOverrides??[]).map(p=>p.toLowerCase()));
+fs.mkdirSync(mainResources,{recursive:true});fs.mkdirSync(extra,{recursive:true});
+const original=new PdeArchive(basePde),inventory=new Map();let originalFiles=0,partition;
+try{
+ const entries=new Map();
+ for(const entry of original.entries().filter(e=>e.type===1)){
+  const p=entry.path.toLowerCase();if(entries.has(p))throw Error('Duplicate baseline resource '+p);
+  entries.set(p,entry);inventory.set(p,{archive:'AvatarStar.pde',bytes:entry.size});originalFiles++;
+ }
+ if(!entries.has(hook))throw Error('Baseline main archive is missing the startup hook');
+ for(const p of importedPaths)inventory.set(p,{archive:entries.has(p)||nativeOverrides.has(p)||p===hook?'AvatarStar.pde':'AvatarStar_actors.pde',bytes:p===hook?code.length:fs.statSync(path.join(input,'resources',p)).size});
+ inventory.set(marker,{archive:'AvatarStar_actors.pde',bytes:markerBytes.length});
+ partition=partitionActorPacks(inventory);
+ for(const [p,item] of inventory){
+  const folder=item.archive==='AvatarStar.pde'?mainResources:extra,dest=path.join(folder,p);fs.mkdirSync(path.dirname(dest),{recursive:true});
+  if(p===hook)fs.writeFileSync(dest,code);
+  else if(p===marker)fs.writeFileSync(dest,markerBytes);
+  else if(importedPaths.has(p))fs.copyFileSync(path.join(input,'resources',p),dest);
+  else fs.writeFileSync(dest,original.data(entries.get(p)));
+ }
+}finally{original.close();}
+run('dotnet',[adapter,'pack',mainResources,main]);
+const mainPatch={originalFiles,hook,nativeOverrides:[...nativeOverrides],...partition};
+if(fs.statSync(main).size>=limit)throw Error('Main archive exceeds native signed seek limit');
+if(fs.statSync(main).size!==partition.estimates['AvatarStar.pde'].bytes)throw Error('Main archive size differs from block estimate');
+console.log('Main archive ready',fs.statSync(main).size);
 run('dotnet',[adapter,'pack',extra,actors]);
 if(fs.statSync(actors).size>=limit)throw Error('Actor archive exceeds native signed seek limit');
+if(fs.statSync(actors).size!==partition.estimates['AvatarStar_actors.pde'].bytes)throw Error('Actor archive size differs from block estimate');
 
-// Verify the union against the already validated complete build. The only
-// changed original resource is the startup hook that mounts the second archive.
+// Verify the union against the complete build, including native overrides.
 const a=new PdeArchive(main),b=new PdeArchive(actors),index=new Map();
 for(const archive of [a,b])for(const entry of archive.entries().filter(e=>e.type===1)){
  if(index.has(entry.path.toLowerCase()))throw Error('Duplicate resource between split archives: '+entry.path);

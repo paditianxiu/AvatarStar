@@ -52,6 +52,23 @@ export function readSkeleton(bytes){
  return bones;
 }
 
+export function writeSkeleton(bones){
+ if(!bones.length||bones.length>4096)throw Error('Invalid skeleton bone count');
+ const chunks=[],u=n=>{const b=Buffer.alloc(4);b.writeInt32LE(n);chunks.push(b);};
+ u(0x600);u(bones.length);
+ for(let i=0;i<bones.length;i++){
+  const bone=bones[i],name=Buffer.from(bone.name);
+  if(name.length>255||bone.parent>=i||bone.parent< -1)throw Error('Invalid skeleton hierarchy');
+  u(bone.parent);u(name.length);chunks.push(name);
+ }
+ u(bones.length);
+ for(const bone of bones){
+  const values=[...bone.position,...bone.rotation];if(values.length!==7||!values.every(Number.isFinite))throw Error('Invalid skeleton pose');
+  const b=Buffer.alloc(28);values.forEach((v,i)=>b.writeFloatLE(v,i*4));chunks.push(b);
+ }
+ const result=Buffer.concat(chunks);readSkeleton(result);return result;
+}
+
 export function readAnimation(bytes){
  let p=0;const u=()=>{if(p+4>bytes.length)throw Error('Truncated animation');const n=bytes.readUInt32LE(p);p+=4;return n;};
  if(u()!==0x500)throw Error('Unsupported animation');const count=u();if(count>4096)throw Error('Invalid animation joint count');const tracks=[];

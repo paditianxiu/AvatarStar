@@ -1,0 +1,193 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using AvatarStar.Server;
+using AvatarStar.Server.Game;
+using AvatarStar.Server.Game.Config;
+using AvatarStar.Server.Utilities;
+
+internal static class InventoryActionsTests
+{
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    internal static async Task Run(SysAvatarPayloadConfig config, Action<bool, string> check)
+    {
+        var manager = new PracticeRoomManager();
+        var store = new PlayerStore();
+        var player = store.CreateCharacter(1, "测试角色", 0, config);
+        var observer = store.CreateCharacter(2, "Observer", 0, config);
+        using var sending = await LobbySocket.Connect(store, manager, player.Character.Id, 1);
+        using var receiving = await LobbySocket.Connect(store, manager, observer.Character.Id, 2);
+
+        var starter = player.Storages[2].Values.First(player.IsStarterWeapon);
+        check(player.IsStarterWeapon(starter with { IsStarterWeapon = false }), "legacy original weapon protected");
+        var spare = Grant(2, starter.Subtype, starter.Resource, starter.Sid);
+        var equipped = Grant(2, starter.Subtype, starter.Resource, starter.Sid);
+        player.EquipInventoryItem(equipped.Pid, 2);
+        var oddsAndEnds = Grant(3, 100, "loudspeaker_disabled", 20599);
+        var speaker = Grant(3, 100, "loudspeaker_gold", 20600, 2);
+        var secondStack = Grant(3, 100, "loudspeaker_blue", 20598);
+        int Material(string resource) => player.Storages[3].Values.Single(item => item.Resource == resource).Quantity;
+        var steel = Material("wim_steel");
+        var composite = Material("wim_composite");
+
+        var reply = await sending.Rpc("weapon_decomposition", ("itemId", starter.Pid), ("itemType", "2"));
+        check(reply.Contains("conditionkey_182") && player.FindInventoryItemByPid(starter.Pid) is not null,
+            "single decomposition rejects the original weapon without removing it");
+        reply = await sending.Rpc("weapon_decomposition", ("itemIds", $"{spare.Pid};{spare.Pid};{equipped.Pid};{speaker.Pid};999999;"), ("itemType", "2"));
+        check(reply.Contains("done=1\n") && reply.Contains("skipped=3\n") && reply.Contains("list={{") &&
+              reply.Contains("wim_steel") && reply.Contains("wim_composite") && reply.Contains("prizeId"),
+            "batch decomposition reports successful and skipped weapons and returns the loot list");
+        check(player.FindInventoryItemByPid(spare.Pid) is null && player.FindInventoryItemByPid(equipped.Pid) is not null &&
+              Material("wim_steel") == steel + 5 && Material("wim_composite") == composite + 3,
+            "duplicate PIDs yield a single reward and equipped or unrelated items are preserved");
+
+        var weapon = Grant(2, starter.Subtype, starter.Resource, starter.Sid);
+        var material = player.Storages[3].Values.Single(item => item.Resource == "wim_composite");
+        player.Storages[3][material.Slot] = material with { Quantity = int.MaxValue, Unit = int.MaxValue };
+        reply = await sending.Rpc("weapon_decomposition", ("itemId", weapon.Pid), ("itemType", "2"));
+        check(reply.Contains("conditionkey_183") && player.FindInventoryItemByPid(weapon.Pid) is not null &&
+              Material("wim_steel") == steel + 5, "failed material grant rolls back atomically");
+        player.Storages[3][material.Slot] = material;
+        reply = await sending.Rpc("weapon_decomposition", ("itemId", weapon.Pid), ("itemType", "2"));
+        check(reply.Contains("done=1\n") && player.FindInventoryItemByPid(weapon.Pid) is null && Material("wim_steel") == steel + 10,
+            "single decomposition of a separate purchased instance succeeds");
+
+        reply = await sending.Rpc("storage_storage_list", ("t", "3"), ("p", "1"), ("s", "24"));
+        check(reply.Contains("loudspeaker_gold") && reply.Contains("category=101"), "legacy speaker stack offers the Use context menu");
+        foreach (var (pid, text) in new[] { (speaker.Pid, "   "), (speaker.Pid, "line\nbreak"),
+                     (speaker.Pid, new string('字', 61)), (oddsAndEnds.Pid, "disabled"), (starter.Pid, "not an item") })
+        {
+            reply = await sending.Rpc("use_loudspeaker", ("pid", pid), ("msg", text));
+            check(reply.StartsWith("error=") && sending.Pending == 0 && receiving.Pending == 0 &&
+                  player.FindInventoryItemByPid(speaker.Pid)?.Quantity == 2, "invalid speaker request never charges or broadcasts");
+        }
+
+        reply = await sending.Rpc("use_loudspeaker", ("pid", speaker.Pid), ("msg", "中文 \"原话\" \\可见"), ("sender", "Fake"));
+        var ownPush = await sending.Read();
+        var peerPush = await receiving.Read();
+        check(reply == "ok=1" && ownPush.ReadByte() == 0x20 && peerPush.ReadByte() == 0x20, "sender and peer receive a real lobby push");
+        var announcement = ownPush.ReadString();
+        check(announcement == peerPush.ReadString() && announcement ==
+              "cmd=\"loudspeaker\"\nsender=\"测试角色\"\nmessage=\"中文 \\\"原话\\\" \\\\可见\"", "chat uses verified role and preserves escaped Chinese text");
+        var remainingSpeaker = player.FindInventoryItemByPid(speaker.Pid);
+        check(remainingSpeaker is { Quantity: 1, Unit: 1 } && player.FindInventoryItemByPid(secondStack.Pid)?.Quantity == 1,
+            "only the selected stack loses one unit");
+        reply = await sending.Rpc("use_loudspeaker", ("pid", speaker.Pid), ("msg", "最后一个"));
+        _ = await sending.Read();
+        _ = await receiving.Read();
+        check(reply == "ok=1" && player.FindInventoryItemByPid(speaker.Pid) is null, "last use removes only the exhausted stack");
+        reply = await sending.Rpc("use_loudspeaker", ("pid", speaker.Pid), ("msg", "重发"));
+        check(reply.StartsWith("error=") && sending.Pending == 0 && receiving.Pending == 0, "exhausted PID cannot publish again");
+        var restored = PlayerStore.PlayerState.FromSnapshot(player.ToSnapshot());
+        check(restored.FindInventoryItemByPid(speaker.Pid) is null && restored.FindInventoryItemByPid(weapon.Pid) is null &&
+              restored.Storages[3].Values.Single(item => item.Resource == "wim_steel").Quantity == steel + 10,
+            "inventory changes survive a persisted snapshot");
+
+        var refitTarget = Grant(2, 1, "smg_02", 20002, display: "id_datalist_Savage_Terminator");
+        var refitMaterial = Grant(2, 1, "smg_01", 20001);
+        reply = await sending.Rpc("refit_finish", ("playerItemId", refitTarget.Pid), ("materialItemId", refitMaterial.Pid));
+        await CheckRefitAnnouncement(reply, "恭喜 测试角色 将「野蛮终结者」强化至 +12！");
+        check(player.FindInventoryItemByPid(refitTarget.Pid)?.RefitLevel == 12 &&
+              player.FindInventoryItemByPid(secondStack.Pid)?.Quantity == 1,
+            "refit announcement reflects committed weapon level and doesn't consume a loudspeaker");
+
+        reply = await sending.Rpc("refit_finish", ("playerItemId", refitTarget.Pid), ("materialItemId", refitMaterial.Pid));
+        check(reply == "result=1" && sending.Pending == 0 && receiving.Pending == 0,
+            "rejected refit doesn't announce a success");
+
+        player.TryApplyRefitProgress(refitTarget.Pid, 95000, 18);
+        refitMaterial = Grant(2, 1, "smg_01", 20001);
+        reply = await sending.Rpc("refit_finish", ("playerItemId", refitTarget.Pid), ("materialItemId", refitMaterial.Pid));
+        await CheckRefitAnnouncement(reply, "测试角色 成功强化了「野蛮终结者」，获得 12000 点强化经验（当前 +18）。");
+        check(player.FindInventoryItemByPid(refitTarget.Pid)?.RefitTotalExp == 107000,
+            "successful refit without a level change announces its actual experience gain");
+
+        async Task CheckRefitAnnouncement(string rpcReply, string message)
+        {
+            var senderPush = await sending.Read();
+            var observerPush = await receiving.Read();
+            check(rpcReply == "result=0" && senderPush.ReadByte() == 0x20 && observerPush.ReadByte() == 0x20,
+                "successful refit delivers a public push to the player and a second connection");
+            var payload = senderPush.ReadString();
+            check(payload == observerPush.ReadString() &&
+                  payload == $"cmd=\"loudspeaker\"\nsender=\"系统公告\"\nmessage=\"{message}\"\nsystemAnnouncement=true",
+                "both connections get the same system message with the localized weapon name and authoritative result");
+        }
+
+        InventoryItem Grant(int type, int subtype, string resource, int sid, int count = 1, string display = "Purchased")
+        {
+            if (!player.TryGrantInventoryItem(type, subtype, 5, sid, resource, count, 1, count, display: display))
+                throw new InvalidOperationException("Failed to prepare test inventory");
+            return player.Storages[type].Values.Single(item => item.Resource == resource && item.Pid == (player.NextPid - 1).ToString());
+        }
+    }
+
+    private sealed class LobbySocket(Socket sender, Socket receiver, GameClient client) : IDisposable
+    {
+        private readonly NetworkStream _stream = new(receiver, ownsSocket: false);
+        private uint _decode = 0x57495442;
+        internal int Pending => receiver.Available;
+
+        internal static async Task<LobbySocket> Connect(PlayerStore store, PracticeRoomManager manager, int role, long account)
+        {
+            using var listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            listener.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+            listener.Listen(1);
+            var receiver = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            await receiver.ConnectAsync(listener.LocalEndPoint!);
+            var sender = await listener.AcceptAsync();
+            var client = new GameClient(null!, sender, null!, null!, null!, store, manager);
+            typeof(GameClient).GetField("_activeRoleId", Private)!.SetValue(client, (long)role);
+            typeof(GameClient).GetField("_accountId", Private)!.SetValue(client, account);
+            manager.RegisterGameClient(role, client);
+            return new(sender, receiver, client);
+        }
+
+        internal async Task<string> Rpc(string name, params (string Key, string Value)[] args)
+        {
+            using var writer = new PacketWriter();
+            writer.WriteInt(42);
+            writer.WriteString(name);
+            foreach (var (key, value) in args)
+            {
+                writer.WriteString(key);
+                writer.WriteString(value);
+            }
+            var packet = new PacketReader(writer.ToBuffer().ToArray());
+            await (Task)typeof(GameClient).GetMethod("HandleRpcCall", Private)!.Invoke(client, [packet, 0u])!;
+            while (true)
+            {
+                var reply = await Read();
+                var opcode = reply.ReadByte();
+                if (opcode == 0x20 && reply.ReadString().StartsWith("cmd = \"updatePlayer\"", StringComparison.Ordinal))
+                    continue;
+                if (opcode != 0 || reply.ReadInt() != 42) throw new InvalidOperationException("Invalid RPC reply");
+                return reply.ReadString();
+            }
+        }
+
+        internal async Task<PacketReader> Read()
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            var header = new byte[3];
+            for (var i = 0; i < header.Length; i++)
+            {
+                await _stream.ReadExactlyAsync(header.AsMemory(i, 1), timeout.Token);
+                if ((header[i] & 0x80) != 0) continue;
+                var payload = new byte[VLE.Decode(header, out _)];
+                await _stream.ReadExactlyAsync(payload, timeout.Token);
+                XorNetworkCodec.DecodeInPlace(payload, ref _decode);
+                return new(payload);
+            }
+            throw new InvalidOperationException("Invalid lobby frame");
+        }
+
+        public void Dispose()
+        {
+            _stream.Dispose();
+            sender.Dispose();
+            receiver.Dispose();
+        }
+    }
+}

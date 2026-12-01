@@ -80,6 +80,15 @@ internal sealed partial class PracticeRoomManager
         }
     }
 
+    public Task BroadcastPublicChatAsync(string sender, string message, bool systemAnnouncement = false)
+    {
+        GameClient[] recipients;
+        lock (_lock)
+            recipients = _gameClientsByCharacterId.Values.Distinct().ToArray();
+
+        return Task.WhenAll(recipients.Select(client => client.SendPublicChatAsync(sender, message, systemAnnouncement)));
+    }
+
     public void UnregisterGameClient(long characterId, GameClient client)
     {
         if (characterId == 0)
@@ -149,13 +158,19 @@ internal sealed partial class PracticeRoomManager
             var channelToken = _nextChannelToken++;
             var roomUid = (channelToken << 16) | (roomId & 0xFFFF);
 
+            var roomName = request.RoomName;
+            if (string.IsNullOrWhiteSpace(roomName) || roomName.Trim() == "的房间")
+            {
+                roomName = $"{request.HostName}的房间";
+            }
+
             var room = new PracticeRoomSession(
                 roomId: roomId,
                 roomUid: roomUid,
                 channelToken: channelToken,
                 hostCharacterId: request.HostCharacterId,
                 hostName: request.HostName,
-                roomName: request.RoomName,
+                roomName: roomName,
                 mapName: request.MapName,
                 usePassword: request.UsePassword,
                 password: request.Password,

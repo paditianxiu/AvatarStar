@@ -7,6 +7,7 @@ namespace AvatarStar.Server.Game;
 internal sealed partial class PracticeRoomManager
 {
     private const int BotStepMilliseconds = 100;
+    private const string MissingNavigationMessage = "此地图缺少可用导航，暂时无法添加 AI 玩家";
     private readonly Dictionary<int, List<RoomBot>> _botsByRoom = new();
     private readonly Dictionary<long, PlayerStore.PlayerState> _botPlayers = new();
     private readonly Dictionary<int, CancellationTokenSource> _botLoops = new();
@@ -68,7 +69,7 @@ internal sealed partial class PracticeRoomManager
                 room.RefreshCurrentClientNum(); message = $"已移除 {removed} 名 AI 玩家"; return true;
             }
             if (AiNavigation.ForLevel(room.LevelId) is null)
-            { message = "此地图缺少可用导航，请选择地图 50、51、52 或 53"; return false; }
+            { message = MissingNavigationMessage; return false; }
             var slots = Enumerable.Range(team * 8 + 1, 8).Select(i => (byte)i)
                 .Where(i => room.Members.All(m => m.SlotIndex != i)).Take(count).ToArray();
             if (slots.Length != count || room.Members.Count + count > (room.MaxClientNum == 0 ? 16 : room.MaxClientNum))
@@ -87,7 +88,7 @@ internal sealed partial class PracticeRoomManager
             if (room.RoomState != 1) { message = "请在开始比赛前管理 AI 玩家"; return false; }
             if (room.GameType == LobbyLevelCatalog.BossGameType) { message = "远征模式暂不支持房间 AI"; return false; }
             if (AiNavigation.ForLevel(room.LevelId) is null)
-            { message = "此地图缺少可用导航，请选择地图 50、51、52 或 53"; return false; }
+            { message = MissingNavigationMessage; return false; }
             var occupied = room.Members.Select(m => m.SlotIndex).ToHashSet();
             var free = new[] { new Queue<byte>(), new Queue<byte>() };
             for (byte slot = 1; slot <= 16; slot++)

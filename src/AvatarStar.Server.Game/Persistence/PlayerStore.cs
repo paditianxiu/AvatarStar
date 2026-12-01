@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace AvatarStar.Server.Game;
 
-internal sealed class PlayerStore
+internal sealed partial class PlayerStore
 {
     private readonly object _lock = new();
     private readonly Dictionary<int, PlayerState> _players = new();
@@ -310,7 +310,7 @@ internal sealed class PlayerStore
         }
     }
 
-    public sealed class PlayerState
+    public sealed partial class PlayerState
     {
         private sealed record HotKeySlot(
             int Slot,
@@ -679,7 +679,46 @@ internal sealed class PlayerStore
                     hotKey.RefitTotalExp);
             }
 
+            player.RemoveRetiredCostumes();
             return player;
+        }
+
+        private static bool IsRetiredCostumeSid(int sid) => sid is >= 320000 and <= 320335;
+
+        private static bool UsesRetiredCostume(object? avatar) => avatar is not null &&
+            JsonSerializer.SerializeToElement(avatar).GetRawText().Contains("fca_", StringComparison.OrdinalIgnoreCase);
+
+        private void RemoveRetiredCostumes()
+        {
+            var replaceEquipped = UsesRetiredCostume(Character.EquipAvatar);
+            foreach (var storageType in new[] { 5, 6 })
+            {
+                if (!Storages.TryGetValue(storageType, out var slots)) continue;
+                foreach (var (slot, card) in slots.ToArray())
+                {
+                    if (!IsRetiredCostumeSid(card.Sid) && !UsesRetiredCostume(card.Avatar)) continue;
+                    replaceEquipped |= card.Pid == EquippedAvatarPid ||
+                        (string.IsNullOrEmpty(EquippedAvatarPid) && card.IsEquip == "Y");
+                    slots.Remove(slot);
+                }
+            }
+
+            if (!replaceEquipped) return;
+
+            var avatarId = GetAvatarIdFrom(Character.EquipAvatar);
+            if (string.IsNullOrWhiteSpace(avatarId) || avatarId == "0")
+                avatarId = GetOccupationDefaultAvatarId(Character.Occupation);
+            var fallback = Character.Occupation == 4
+                ? SamuraiAppearance.Create(avatarId == SamuraiAppearance.FemaleAvatarId)
+                : SysAvatarPayloadLoader.GetStarterAppearance(Character.Occupation, avatarId) ?? BuildDefaultEquipAvatar(avatarId);
+            EquippedAvatarPid = null;
+
+            var replacement = PickBestEquippedAvatarCandidate();
+            Character = Character with { EquipAvatar = replacement?.Avatar ?? fallback };
+            EnsureStarterSkinCard();
+            replacement = replacement?.Avatar is not null ? replacement :
+                Storages[6].Values.FirstOrDefault(card => card.Avatar is not null);
+            if (replacement is not null) SyncEquippedAvatarState(replacement);
         }
 
         private static InventoryItem NormalizeInventoryItem(InventoryItem item)
@@ -994,7 +1033,7 @@ internal sealed class PlayerStore
                     grade: grade,
                     sid: sid,
                     type: 2,
-                    quantity: 1);
+                    quantity: 1, isStarterWeapon: true);
                 hasStarterWeapon = true;
             }
 
@@ -1008,7 +1047,7 @@ internal sealed class PlayerStore
                     grade: 1,
                     sid: StableSid(2, "smg_01"),
                     type: 2,
-                    quantity: 1);
+                    quantity: 1, isStarterWeapon: true);
             }
 
             const string starterGrenadeResource = "grenade_01";
@@ -1030,7 +1069,7 @@ internal sealed class PlayerStore
                 grade: starterGrenadeGrade,
                 sid: starterGrenadeSid,
                 type: 2,
-                quantity: 1);
+                quantity: 1, isStarterWeapon: true);
 
             // Provide at least one "wing/back device" equipment so equipType=1 can be filled and
             // PersonalInfo UI paths (DoWingRes/independentTrinket) won't break.
@@ -1304,7 +1343,8 @@ internal sealed class PlayerStore
             int remain = 0,
             bool isRenew = false,
             IReadOnlyDictionary<string, double>? attributes = null,
-            int category = 0)
+            int category = 0,
+            bool isStarterWeapon = false)
         {
             if (!Storages.TryGetValue(storageType, out var slots))
             {
@@ -1335,7 +1375,7 @@ internal sealed class PlayerStore
                 Display: display,
                 Designer: designer,
                 Description: description,
-                Attributes: attributes);
+                Attributes: attributes) { IsStarterWeapon = isStarterWeapon };
         }
 
         private static int GetItemCountForConsume(InventoryItem item)
@@ -2278,7 +2318,11 @@ internal sealed class PlayerStore
                 display: display);
         }
 
-        private void GrantRefitMaterialStack(string resource, int fallbackSid, int count, int category, string display)
+        private void GrantRefitMaterialStack(string resource, int fallbackSid, int count, int category, string display) =>
+            GrantRefitMaterialStack(resource, fallbackSid, count, category, display, out _);
+
+        private bool GrantRefitMaterialStack(string resource, int fallbackSid, int count, int category, string display,
+            out DecompositionMaterial material)
         {
             var sid = fallbackSid;
             var subtype = 100;
@@ -2301,8 +2345,9 @@ internal sealed class PlayerStore
                 }
             }
 
-            TryGrantInventoryItem(
-                type: (int)ShopItemDatabase.ItemType.Item,
+            material = new(resource, sid, (int)ShopItemDatabase.ItemType.Item, subtype, grade, count);
+            return TryGrantInventoryItem(
+                type: material.Type,
                 subtype: subtype,
                 grade: grade,
                 sid: sid,
@@ -2892,6 +2937,7 @@ internal sealed class PlayerStore
         {
             EnsureStarterInventory();
             errorKey = null;
+            if (UsesRetiredCostume(avatar)) return false;
 
             var resolvedDisplay = string.IsNullOrWhiteSpace(display) ? Character.Name : display!;
             var resolvedDesigner = string.IsNullOrWhiteSpace(designer) ? Character.Name : designer!;
@@ -3205,7 +3251,10 @@ internal sealed class PlayerStore
                     });
                 if (!existing.Equals(default(KeyValuePair<int, InventoryItem>)))
                 {
-                    var mergedCount = GetItemCountForConsume(existing.Value) + normalizedUnit;
+                    var previousCount = GetItemCountForConsume(existing.Value);
+                    if (previousCount > int.MaxValue - normalizedUnit)
+                        return false;
+                    var mergedCount = previousCount + normalizedUnit;
                     slots[existing.Key] = existing.Value with
                     {
                         Quantity = mergedCount,

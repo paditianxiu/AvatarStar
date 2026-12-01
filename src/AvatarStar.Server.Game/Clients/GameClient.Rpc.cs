@@ -1776,12 +1776,33 @@ internal partial class GameClient
 
         Log.Debug("RPC[{Pid}] rpcId={RpcId} rpcName={RpcName} rpcArgs={RpcArgs}", packetId, rpcId, rpcName, rpcArgs);
 
-        var writer = new PacketWriter();
+        // Refit sends its own update before replying. These RPCs use the same
+        // update when they charge currency or grant rewards, including a batch
+        // that spends money before a later entry is rejected.
+        var walletOwner = rpcName is "shop_buy" or "shop_give" or "skill_reset" or "player_checkin" or "player_checkin_reward"
+            ? GetActivePlayerStateOrDefault()
+            : null;
+        var previousWallet = walletOwner is null ? default : GetWallet(walletOwner);
+
+        using var writer = new PacketWriter();
         writer.WriteByte(0);
         writer.WriteInt(rpcId);
+        await DispatchRpcAsync(rpcId, rpcName, rpcArgs, writer);
 
+        if (walletOwner is not null && previousWallet != GetWallet(walletOwner))
+            await SendPlayerWalletUpdateAsync(walletOwner);
+    }
+
+    private async Task DispatchRpcAsync(int rpcId, string rpcName, Dictionary<string, string> rpcArgs, PacketWriter writer)
+    {
         switch (rpcName)
         {
+            case "weapon_decomposition":
+                await HandleWeaponDecompositionAsync(rpcArgs, writer);
+                return;
+            case "use_loudspeaker":
+                await HandleLoudspeakerAsync(rpcArgs, writer);
+                return;
             case "room_ai_fill":
             {
                 var message = "参数无效";
@@ -1818,6 +1839,8 @@ internal partial class GameClient
                 for (var i = 0; i < characters.Count; i++)
                 {
                     var c = characters[i];
+                    var player = _playerStore.GetOrCreate(c.Id);
+                    var equippedAvatar = player.GetEquippedAvatarItem();
                     characterObjects[i] = new
                     {
                         id = c.Id,
@@ -1831,15 +1854,18 @@ internal partial class GameClient
                         beginCloseRoleTime = 0,
                         endCloseRoleTime = 0,
                         bannedReason = "",
-                        equips = (object?)null,
-                        equipAvatar = c.EquipAvatar
+                        equips = player.GetEquippedItems(),
+                        equipAvatar = equippedAvatar?.Avatar ?? c.EquipAvatar
                     };
                 }
 
+                var walletCharacter = characters.FirstOrDefault(character => character.Id == _activeRoleId)
+                    ?? characters.FirstOrDefault();
+                var mb = walletCharacter is null ? 0 : _playerStore.GetOrCreate(walletCharacter.Id).Mb;
                 var charactersLua = LuaSerializer.Serialize(characterObjects);
                 writer.WriteString(
                     "cost = 1\n" +
-                    "mb = 0\n" +
+                    $"mb = {mb}\n" +
                     "isAuctionClose = false\n" +
                     "isPetClose = false\n" +
                     "isColseAccount = false\n" +
@@ -2383,7 +2409,7 @@ internal partial class GameClient
                     $"  gp = {p.Gp},",
                     $"  mb = {p.Mb},",
                     $"  tb = {p.Tb},",
-                    "  tk = 0,",
+                    $"  tk = {p.Tb},",
                     "  tutorial = 0,",
                     "  exp = 0,",
                     "  expNextLevel = 100,",
@@ -2443,6 +2469,8 @@ internal partial class GameClient
 
                 writer.WriteString(resultText);
                 await SendAsync(writer);
+                // The lobby uses the selection screen's MB until updatePlayer arrives.
+                await SendPlayerWalletUpdateAsync(p);
                 return;
             }
 
@@ -3534,6 +3562,7 @@ internal partial class GameClient
             case "tip_sys_gift":
             case "tip_player_item":
             case "tip_sys_item":
+            case "tip_sys_decomposition_prize":
             case "tip_sys_box_prize":
             {
                 var player = GetActivePlayerStateOrDefault();

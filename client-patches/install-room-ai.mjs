@@ -8,12 +8,13 @@ const [mode, filename, stage = '.tmpbuild/room-ai/client-patch', patch = 'room-a
 const patches = {
   'room-ai': {resource:'scripts/lobby/playgame.lua', marker:'AS_ROOM_AI_V2', hook:'room-ai.lua', output:'playgame-ai', verify:'room_ai_'},
   'kill-feedback': {resource:'scripts/lobby/push_cmd.lua', marker:'AS_KILL_FEEDBACK_V1', hook:'kill-feedback.lua', output:'kill-feedback', verify:'kill_streak'},
+  'room-default-name': {resource:'scripts/lobby/createroom.lua', marker:'AS_ROOM_DEFAULT_NAME_V1', hook:'room-default-name.lua', output:'room-default-name', verify:'UI_battlefield_strings_Room'},
 };
 const config = patches[patch];
 if (!config) throw new Error('Unknown client patch: '+patch);
 const {resource, marker} = config;
 if (!filename || !['prepare','apply','rollback'].includes(mode))
-  throw new Error('Usage: node client-patches/install-room-ai.mjs prepare|apply|rollback <AvatarStar.pde> [stage-directory] [room-ai|kill-feedback]');
+  throw new Error('Usage: node client-patches/install-room-ai.mjs prepare|apply|rollback <AvatarStar.pde> [stage-directory] [room-ai|kill-feedback|room-default-name]');
 
 function encodedWrite(fd, key, offset, bytes) {
   const encrypted = Buffer.from(bytes);

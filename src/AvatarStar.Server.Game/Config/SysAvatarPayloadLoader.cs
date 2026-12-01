@@ -43,6 +43,25 @@ internal static class SysAvatarPayloadLoader
         return loaded;
     }
 
+    internal static Dictionary<string, string>? GetStarterAppearance(int occupation, string preferredAvatarId)
+    {
+        var directory = Path.Combine(AppContext.BaseDirectory, "Config", "SysAvatarPayloads");
+        if (!Directory.Exists(directory)) return null;
+
+        var file = Directory.EnumerateFiles(directory, $"{occupation + 1}_*.lua").FirstOrDefault();
+        if (file is null) return null;
+
+        var payload = File.ReadAllText(file);
+        var avatars = System.Text.RegularExpressions.Regex.Matches(payload,
+            @"(?ms)^\s*avatar\s*=\s*\{(?<fields>.*?)^\s*\},");
+        var presets = avatars.Select(avatar => System.Text.RegularExpressions.Regex.Matches(
+                avatar.Groups["fields"].Value, @"(?m)^\s*(\w+)\s*=\s*""([^""]*)""\s*,")
+            .ToDictionary(field => field.Groups[1].Value, field => field.Groups[2].Value))
+            .Where(fields => fields.ContainsKey("avatarId") && fields.ContainsKey("skin"))
+            .ToArray();
+        return presets.FirstOrDefault(fields => fields["avatarId"] == preferredAvatarId) ?? presets.FirstOrDefault();
+    }
+
     private static bool TryReadJobId(string file, out int jobId)
     {
         jobId = 0;

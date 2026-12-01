@@ -104,6 +104,7 @@ public static class GameTextDatabase
 
             candidates.Add(Path.Combine(AppContext.BaseDirectory, "Resources", "game_text_id_to_text.json"));
             candidates.Add(Path.Combine(AppContext.BaseDirectory, "game_text_id_to_text.json"));
+            candidates.Add(Path.Combine(AppContext.BaseDirectory, "Config", "game_text_id_to_text.json"));
             candidates.Add(Path.Combine(AppContext.BaseDirectory, "Resources", "game_text_extracted.lua"));
             candidates.Add(Path.Combine(AppContext.BaseDirectory, "game_text_extracted.lua"));
             candidates.Add(Path.Combine(Directory.GetCurrentDirectory(), "Config", "game_text_id_to_text.json"));

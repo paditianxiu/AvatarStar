@@ -312,7 +312,13 @@ internal partial class GameClient
         PacketWriter writer,
         IReadOnlyDictionary<string, string> args)
     {
-        var player = GetActivePlayerStateOrDefault();
+        var player = GetInventoryActionPlayer();
+        if (player is null)
+        {
+            await SendRefitFinishResultAsync(writer, result: 1);
+            return;
+        }
+
         var targetPid = args.GetValueOrDefault("playerItemId");
         var materialPid = args.GetValueOrDefault("materialItemId");
         var useFixReel = string.Equals(args.GetValueOrDefault("useFixReel"), "Y", StringComparison.OrdinalIgnoreCase);
@@ -320,8 +326,8 @@ internal partial class GameClient
 
         var target = player.FindInventoryItemByPid(targetPid);
         var material = player.FindInventoryItemByPid(materialPid);
-        if (target is null || material is null ||
-            string.IsNullOrWhiteSpace(targetPid) || string.IsNullOrWhiteSpace(materialPid) ||
+        if (target is not { Type: 2 } || (target.Subtype > 0 ? target.Subtype : target.SubType) is < 1 or > 16 ||
+            material is null || string.IsNullOrWhiteSpace(targetPid) || string.IsNullOrWhiteSpace(materialPid) ||
             string.Equals(targetPid, materialPid, StringComparison.Ordinal))
         {
             Log.Warning(
@@ -403,7 +409,11 @@ internal partial class GameClient
             Log.Warning("refit_finish: material removal failed after validation pid={Pid}", materialPid);
         }
 
-        player.TryApplyRefitProgress(targetPid, newTotalExp, newLevel);
+        if (!player.TryApplyRefitProgress(targetPid, newTotalExp, newLevel))
+        {
+            await SendRefitFinishResultAsync(writer, result: 1);
+            return;
+        }
 
         Log.Information(
             "refit_finish: pid={Pid} sid={Sid} materialSid={MaterialSid} materialGrade={MaterialGrade} support={Support} exp={OldExp}->{NewExp} level={Level} gp={Gp}",
@@ -418,9 +428,34 @@ internal partial class GameClient
             player.Gp);
 
         // 官方行为：先推两次 updatePlayer，再回 result=0。
-        await SendRefitPlayerUpdatePushAsync(player);
-        await SendRefitPlayerUpdatePushAsync(player);
+        await SendPlayerWalletUpdateAsync(player);
+        await SendPlayerWalletUpdateAsync(player);
         await SendRefitFinishResultAsync(writer, result: 0);
+
+        var weaponName = ResolveRefitAnnouncementWeaponName(target);
+        var roleName = player.Character.Name;
+        var announcement = newLevel > level
+            ? $"恭喜 {roleName} 将「{weaponName}」强化至 +{newLevel}！"
+            : $"{roleName} 成功强化了「{weaponName}」，获得 {newTotalExp - totalExp} 点强化经验（当前 +{newLevel}）。";
+        await _practiceRoomManager.BroadcastPublicChatAsync("系统公告", announcement, systemAnnouncement: true);
+    }
+
+    private static string ResolveRefitAnnouncementWeaponName(InventoryItem weapon)
+    {
+        var display = weapon.Display;
+        if (string.IsNullOrWhiteSpace(display))
+        {
+            var shopItem = ShopItemDatabase.GetShopItem(weapon.Sid);
+            if (shopItem is null)
+                ShopItemDatabase.TryGetShopItemByResource(weapon.Resource, out shopItem);
+            display = shopItem?.Display ?? string.Empty;
+        }
+
+        if (GameTextDatabase.TryTranslate(display, out var localized) && !string.IsNullOrWhiteSpace(localized))
+            return localized;
+        return string.IsNullOrWhiteSpace(display) || display.StartsWith("id_", StringComparison.Ordinal)
+            ? weapon.Resource
+            : display;
     }
 
     private static int ResolveRefitSupportExp(
@@ -502,26 +537,4 @@ internal partial class GameClient
         await SendAsync(writer);
     }
 
-    /// <summary>0x20 推送：客户端 push_cmd.lua 的 updatePlayer，用来刷新金币/等级显示。</summary>
-    private async Task SendRefitPlayerUpdatePushAsync(PlayerStore.PlayerState player)
-    {
-        var character = player.Character;
-        var lua =
-            "cmd = \"updatePlayer\"\r\n" +
-            $"playerId=\"{character.Id}\"\r\n" +
-            $"playerName={LuaEscape(character.Name)}\r\n" +
-            $"gp={player.Gp}\r\n" +
-            $"mb={player.Mb}\r\n" +
-            $"tb={player.Tb}\r\n" +
-            "tk=0\r\n" +
-            $"lv={character.Level}\r\n" +
-            "exp=0\r\n" +
-            "expPercent=0\r\n" +
-            "expNextLevel=100";
-
-        using var writer = new PacketWriter();
-        writer.WriteByte(0x20);
-        writer.WriteString(lua);
-        await SendAsync(writer);
-    }
 }

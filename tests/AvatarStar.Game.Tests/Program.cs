@@ -181,6 +181,7 @@ await KillFeedTests.Run(config, Check);
 await AiReplicationTests.Run(config, Check);
 await GameScoreTests.Run(config, Check);
 await KillStreakTests.Run(config, Check);
+await InventoryActionsTests.Run(config, Check);
 await MatchEndTests.Run(config, Check);
 ImportedMapTests.Run(root, Check);
 ImportedActorTests.Run(root, config, Check);

@@ -113,7 +113,7 @@ internal partial class GameClient
                 var effectiveSubType = x.SubType > 0 ? x.SubType : x.Subtype;
                 var payloadSubtype = x.Subtype;
                 var payloadSubType = effectiveSubType;
-                var payloadCategory = x.Category;
+                var payloadCategory = PlayerStore.PlayerState.IsUsableLoudspeaker(x) ? 101 : x.Category;
                 if (TryResolveBoxInventoryIdentity(x, out var boxSubtype, out var boxCategory))
                 {
                     payloadSubtype = boxSubtype;
@@ -186,7 +186,7 @@ internal partial class GameClient
                     designer = x.Designer,
                     description = x.Description,
                     // 造型卡（t=5）官方仓库列表额外下发这些字段，缺了会让卡片按钮/继承面板状态异常。
-                    isDefault = x.Type is 5 or 6 && x.Slot == 1 ? "Y" : "N",
+                    isDefault = (x.Type is 5 or 6 && x.Slot == 1) || player.IsStarterWeapon(x) ? "Y" : "N",
                     useStatus = 0,
                     avatarPurchaseStatus = 0,
                     plus = new Dictionary<string, object>(),
