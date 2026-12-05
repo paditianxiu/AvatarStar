@@ -12,6 +12,7 @@ public static class ShopItemProvider
 {
     private const int DefaultPageSize = 12;
     private const int MaxPageSize = 100;
+    private const string CustomAvatarCardTab = "9001";
 
     public sealed record ShopListQuery(
         int? Type,
@@ -69,7 +70,7 @@ public static class ShopItemProvider
     /// 商城筛选/排序的公共部分（普通商品列表与造型卡列表共用）。
     /// </summary>
     private static (List<ShopItemDatabase.ShopItem> ordered, int pageSize, int page, HashSet<int>? currencySet) SelectShopItems(
-        ShopListQuery query)
+        ShopListQuery query, bool customAvatarCards = false)
     {
         var pageSize = query.PageSize;
         if (pageSize <= 0 || pageSize > MaxPageSize) pageSize = DefaultPageSize;
@@ -79,7 +80,8 @@ public static class ShopItemProvider
         var stSet = ParseIntSet(query.St);
         var currencySet = ParseIntSet(query.Currency);
 
-        IEnumerable<ShopItemDatabase.ShopItem> items = ShopItemDatabase.GetAllShopItems().Values;
+        IEnumerable<ShopItemDatabase.ShopItem> items = ShopItemDatabase.GetAllShopItems().Values
+            .Where(x => (x.Category == ShopItemDatabase.CustomAvatarCardCategory) == customAvatarCards);
 
         if (query.Type is { } t && t > 0)
         {
@@ -126,16 +128,18 @@ public static class ShopItemProvider
         int? occupation,
         string? currency)
     {
+        // The custom tab has its own selector, while its cards retain the normal subtype.
+        var customAvatarCards = st == CustomAvatarCardTab;
         var query = new ShopListQuery(
             Type: (int)ShopItemDatabase.ItemType.AvatarCard,
-            St: st,
+            St: customAvatarCards ? null : st,
             SellState: null,
             Occupation: occupation,
             Currency: currency,
             Page: page,
             PageSize: pageSize);
 
-        var (ordered, size, currentPage, currencySet) = SelectShopItems(query);
+        var (ordered, size, currentPage, currencySet) = SelectShopItems(query, customAvatarCards);
 
         var totalCount = ordered.Count;
         var totalPages = totalCount == 0 ? 1 : (totalCount + size - 1) / size;

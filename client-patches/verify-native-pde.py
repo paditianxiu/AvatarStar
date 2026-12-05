@@ -104,7 +104,7 @@ def verify(filename):
                 if blocks:
                     last, amount = blocks[-1]
                     read(real(last), amount)
-                if name.lower() in ('scripts/newsys/custommaps.lua', 'finalcombat/actors.mounted'):
+                if name.lower() in ('scripts/newsys/custommaps.lua', 'finalcombat/actors.mounted', 'costumes/pack.mounted'):
                     names[name] = hashlib.sha256(payload(start, count)).hexdigest()
 
     try:

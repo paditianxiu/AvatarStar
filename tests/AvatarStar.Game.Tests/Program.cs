@@ -185,5 +185,6 @@ await InventoryActionsTests.Run(config, Check);
 await MatchEndTests.Run(config, Check);
 ImportedMapTests.Run(root, Check);
 ImportedActorTests.Run(root, config, Check);
+CustomAvatarShopTests.Run(config, Check);
 WeaponQualityTests.Run(config, Check);
 Console.WriteLine($"PASS: {checks} total checks including AI navigation, professions, permissions, combat, respawn and cleanup.");

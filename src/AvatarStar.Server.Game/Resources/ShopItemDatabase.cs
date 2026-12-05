@@ -686,6 +686,7 @@ public class ShopItemDatabase
 
     /// <summary>造型卡 (type=5) 在商城/仓库里的分类名。</summary>
     public const string AvatarCardCategory = "AvatarCard";
+    public const string CustomAvatarCardCategory = "CustomAvatarCard";
 
     // 官方抓包（log-2026-10-15.txt）里 5 个继承槽位对所有卡完全一致：
     // 只有 num=0 是 isEnable="Y"，其余为 "N"，sid 全为 "0"。
@@ -762,7 +763,7 @@ public class ShopItemDatabase
                     Avatar = NormalizeAvatarParts(card.Avatar),
                     AvatarLevel = card.AvatarLevel,
                     Quantity = 1,
-                    Category = AvatarCardCategory,
+                    Category = card.IsCustom ? CustomAvatarCardCategory : AvatarCardCategory,
                     BindType = card.BindType,
                     IsSell = string.IsNullOrWhiteSpace(card.IsSell) ? "N" : card.IsSell!,
                     IsSys = card.IsSys,
@@ -860,6 +861,7 @@ public class ShopItemDatabase
 
     private sealed class AvatarCardEntry
     {
+        public bool IsCustom { get; set; }
         public int Sid { get; set; }
         public int Subtype { get; set; }
         public string? Display { get; set; }

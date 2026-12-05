@@ -46,6 +46,30 @@ export function partitionActorPacks(inventory,mapManifest=path.resolve('.tmpbuil
   if(Math.abs(after[main].bytes-after[actors].bytes)>=Math.abs(before)){item.archive=main;continue;}
   relocations.push({path:resource,from:main,to:actors,bytes:item.bytes});estimates=after;
  }
+ if (estimates[main].bytes >= limit) {
+  // Imported map collision loads at match entry along with the scene mesh.
+  // Only use collision belonging to maps whose mesh is in the actor archive.
+  const collision = maps.maps.flatMap(map => {
+   const mesh = map.mesh.toLowerCase();
+   const expected = mesh.replace(/\.mesh$/, '.physx');
+   if (map.physics?.toLowerCase() !== expected || inventory.get(mesh+'.cache')?.archive !== actors) return [];
+   const resource = expected+'.cache';
+   const item = inventory.get(resource);
+   return item?.archive === main ? [[resource, item]] : [];
+  }).sort((a,b) => b[1].bytes-a[1].bytes || a[0].localeCompare(b[0]));
+  const mainTarget = limit - 16*1024*1024;
+  for (const [resource, item] of collision) {
+   if (estimates[main].bytes <= mainTarget) break;
+   item.archive = actors;
+   const after = estimateActorPacks(inventory);
+   if (after[actors].bytes >= limit) {
+    item.archive = main;
+    continue;
+   }
+   relocations.push({path:resource,from:main,to:actors,bytes:item.bytes});
+   estimates = after;
+  }
+ }
  for(const [archive,estimate] of Object.entries(estimates))if(estimate.bytes>=limit)throw Error('Cannot partition below native signed 2 GiB limit: '+archive+' estimated '+estimate.bytes);
  return {relocations,estimates};
 }

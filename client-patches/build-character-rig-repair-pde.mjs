@@ -8,7 +8,7 @@ import {estimateActorPacks,partitionActorPacks} from './partition-actor-packs.mj
 
 // Rebuild from the installed archive inventories so previous weapon/icon fixes
 // survive. Native rig resources stay available before the lobby mounts actors;
-// selected imported map geometry provides safe space in the actor archive.
+// selected imported map resources provide safe space in the actor archive.
 const changes=path.resolve(process.argv[2]);
 const output=path.resolve(process.argv[3]);
 const args=process.argv.slice(2);
@@ -16,6 +16,9 @@ const mainOnly=args.includes('--main-only');
 const preservePlacement=mainOnly||args.includes('--preserve-placement');
 const game=path.resolve(args.slice(2).find(arg=>!arg.startsWith('--'))??'C:/Game/AvatarStar');
 if(!args[0]||!args[1])throw Error('Usage: build-character-rig-repair-pde.mjs <changes/resources> <new-output> [game-directory] [--main-only|--preserve-placement]');
+if (fs.existsSync(path.join(game,'AvatarStar_costumes.pde'))) {
+ throw Error('This two-archive builder cannot update a split costume rig. Use build-costume-pack.mjs for new costumes.');
+}
 if(fs.existsSync(output))throw Error('Choose a new output directory');
 fs.mkdirSync(output,{recursive:true});
 const walk=(root,prefix='')=>fs.readdirSync(root,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(root,e.name),prefix+e.name+'/'):[prefix+e.name]);
@@ -51,7 +54,8 @@ fs.mkdirSync(mainFolder);fs.mkdirSync(actorFolder);
 const inventory=new Map(),installed=[];
 const pending=new Set(changed.keys());
 const nativeBaseline=path.resolve('.tmpbuild/pde-native-compression/all-resources');
-const commonNative=p=>p==='skeleton/basemodel.skel.cache'||(/^animation\/character\/.+\.anim\.cache$/.test(p)&&fs.existsSync(path.join(nativeBaseline,p)));
+const customAvatarAsset = p => /^mesh\/character\/thirdperson\/avatar\/(?:head\/(?:hair|helmet)\/(?:mesh|tex)|skin\/tex)_custom_[a-z0-9_]+\.(?:mesh|dds)\.cache$/.test(p);
+const commonNative=p=>p==='skeleton/basemodel.skel.cache'||customAvatarAsset(p)||(/^animation\/character\/.+\.anim\.cache$/.test(p)&&fs.existsSync(path.join(nativeBaseline,p)));
 for(const [name,folder] of [['AvatarStar.pde',mainFolder],['AvatarStar_actors.pde',actorFolder]]){
  const filename=path.join(game,name),archive=new PdeArchive(filename);let count=0;
  installed.push({name,bytes:archive.size,sha256:sha256(fs.readFileSync(filename))});
