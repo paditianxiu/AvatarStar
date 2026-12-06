@@ -1045,16 +1045,38 @@ internal sealed partial class PracticeRoomManager
         }
     }
 
+    internal bool TryGetGameActorVitals(int roomId, byte uid, out GameActorVitals vitals)
+    {
+        lock (_lock)
+        {
+            vitals = default;
+            if (!_gamePlayersByRoomId.TryGetValue(roomId, out var players) || !players.TryGetValue(uid, out var player))
+                return false;
+
+            vitals = CaptureGameActorVitals(player, Environment.TickCount64);
+            return true;
+        }
+    }
+
+    private static GameActorVitals CaptureGameActorVitals(GamePlayerRuntime player, long now)
+    {
+        var shield = player.Profession;
+        var remaining = shield.ShieldUntil - now;
+        var active = player.CurrentHealth > 0 && remaining > 0 && shield.ShieldHealth > 0;
+        return new(player.CurrentHealth, player.MaxHealth, active ? shield.ShieldHealth : 0,
+            active ? shield.ShieldMaxHealth : 0, active ? remaining / 1000f : 0f);
+    }
+
     public bool TrySetGamePlayerHealth(
         int roomId,
         byte uid,
         int health,
-        out GameDamageAction action,
+        out GameActorVitals vitals,
         bool allowMaxHealthOverride = false)
     {
         lock (_lock)
         {
-            action = default;
+            vitals = default;
             if (!_gamePlayersByRoomId.TryGetValue(roomId, out var playersByUid) ||
                 !playersByUid.TryGetValue(uid, out var player))
             {
@@ -1067,16 +1089,8 @@ internal sealed partial class PracticeRoomManager
                 player.MaxHealth = requestedHealth;
             }
 
-            var clampedHealth = Math.Clamp(requestedHealth, 1, player.MaxHealth);
-            player.CurrentHealth = clampedHealth;
-            action = new GameDamageAction(
-                AttackerUid: uid,
-                VictimUid: uid,
-                Damage: 0,
-                VictimHealth: clampedHealth,
-                VictimMaxHealth: player.MaxHealth,
-                Killed: false,
-                Knockback: null);
+            player.CurrentHealth = Math.Clamp(requestedHealth, 1, player.MaxHealth);
+            vitals = CaptureGameActorVitals(player, Environment.TickCount64);
             return true;
         }
     }
@@ -1147,15 +1161,12 @@ internal sealed partial class PracticeRoomManager
         bool includeSelf,
         string trigger)
     {
-        var bossChanges = new SamuraiCombatBatch();
-        GameHealAction[] heals;
+        var batch = new SamuraiCombatBatch();
         KeyValuePair<PracticeRoomChannelProtocol, byte>[] targets;
         var healerHealth = 0;
         var healerMaxHealth = 0;
         lock (_lock)
         {
-            heals = [];
-            targets = [];
             if (healAmount <= 0)
             {
                 return GameHealBroadcastResult.NotApplied("invalid-heal-amount");
@@ -1182,7 +1193,7 @@ internal sealed partial class PracticeRoomManager
             healerMaxHealth = healer.MaxHealth;
 
             var radiusSquared = radius > 0f ? radius * radius : 0f;
-            var healed = new List<GameHealAction>();
+            var now = Environment.TickCount64;
             foreach (var player in playersByUid.Values.OrderBy(candidate => candidate.Uid))
             {
                 if (player.CurrentHealth <= 0)
@@ -1219,25 +1230,10 @@ internal sealed partial class PracticeRoomManager
                     }
                 }
 
-                if (player.CurrentHealth >= player.MaxHealth)
-                {
-                    continue;
-                }
-
-                var previousHealth = player.CurrentHealth;
-                var now = Environment.TickCount64;
-                var effectiveHeal = player.Profession.ModifyHealing(ApplyBossHealingBonus(healer, healAmount, now), now);
-                player.CurrentHealth = Math.Min(player.MaxHealth, player.CurrentHealth + effectiveHeal);
-                UpdateBossHealthNoLock(player, bossChanges, now);
-                healed.Add(new GameHealAction(
-                    HealerUid: healerUid,
-                    HealedUid: player.Uid,
-                    HealAmount: player.CurrentHealth - previousHealth,
-                    HealedHealth: player.CurrentHealth,
-                    HealedMaxHealth: player.MaxHealth));
+                ApplyProfessionHealingNoLock(healer, player, healAmount, batch, now);
             }
 
-            if (healed.Count == 0)
+            if (batch.Healing.Count == 0)
             {
                 Log.Warning(
                     "Practice room skill heal skipped: roomId={RoomId} healerUid={HealerUid} amount={Amount} radius={Radius} trigger={Trigger} healerHealth={HealerHealth}/{HealerMaxHealth} reason={Reason}",
@@ -1252,7 +1248,6 @@ internal sealed partial class PracticeRoomManager
                 return GameHealBroadcastResult.NotApplied("no-wounded-ally-in-range");
             }
 
-            heals = healed.ToArray();
             targets = _gameChannelsByRoomId.TryGetValue(roomId, out var channels)
                 ? channels.ToArray()
                 : Array.Empty<KeyValuePair<PracticeRoomChannelProtocol, byte>>();
@@ -1263,15 +1258,9 @@ internal sealed partial class PracticeRoomManager
         {
             try
             {
-                foreach (var heal in heals)
-                {
-                    // Packet184 is the frame that moves the bar - its int32 field is the health the
-                    // victim ends the hit on - so a heal only has to be published once. Republishing
-                    // the healed player's state through packet111 also rewrote that client's maximum
-                    // health and teleported them back to the last position the server knew.
-                    await target.Key.SendPacket184GameHealthAsync(heal.HealerUid, heal.HealedUid, heal.HealedHealth, trigger);
-                }
-                foreach (var buff in bossChanges.BossBuffs) await target.Key.SendBossBuffAsync(buff);
+                foreach (var heal in batch.Healing)
+                    await target.Key.SendGameActorVitalsAsync(heal.HealedUid, heal.Vitals);
+                foreach (var buff in batch.BossBuffs) await target.Key.SendBossBuffAsync(buff);
 
                 sent++;
             }
@@ -1290,12 +1279,12 @@ internal sealed partial class PracticeRoomManager
             trigger,
             healerHealth,
             healerMaxHealth,
-            FormatGameHealSummary(heals),
+            FormatGameHealSummary(batch.Healing),
             sent);
 
         return new GameHealBroadcastResult(
             Applied: true,
-            HealCount: heals.Length,
+            HealCount: batch.Healing.Count,
             BroadcastCount: sent,
             Reason: "applied");
     }
@@ -1724,9 +1713,7 @@ internal sealed partial class PracticeRoomManager
         return sent;
     }
 
-    public async Task<int> BroadcastGameDamageHitAsync(
-        int roomId,
-        GameDamageAction action)
+    public async Task<int> BroadcastGameActorVitalsAsync(int roomId, byte uid, GameActorVitals vitals)
     {
         PracticeRoomChannelProtocol[] targets;
         lock (_lock)
@@ -1744,7 +1731,7 @@ internal sealed partial class PracticeRoomManager
         {
             try
             {
-                await target.SendGameDamageHitAsync(action);
+                await target.SendGameActorVitalsAsync(uid, vitals);
                 sent++;
             }
             catch
@@ -3337,13 +3324,10 @@ internal sealed partial class PracticeRoomManager
             float.MaxValue);
     }
 
-    /// <summary>One health bar the server moved, with the amount that was actually restored.</summary>
-    internal readonly record struct GameHealAction(
-        byte HealerUid,
-        byte HealedUid,
-        int HealAmount,
-        int HealedHealth,
-        int HealedMaxHealth);
+    internal readonly record struct GameActorVitals(int Health, int MaxHealth, int Shield, int MaxShield, float ShieldSeconds);
+
+    /// <summary>The actor vitals at the time a heal or health cost was applied.</summary>
+    internal readonly record struct GameHealAction(byte HealedUid, int HealAmount, GameActorVitals Vitals);
 
     internal readonly record struct GameHealBroadcastResult(
         bool Applied,

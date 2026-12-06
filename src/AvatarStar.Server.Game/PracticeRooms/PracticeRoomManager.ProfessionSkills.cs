@@ -79,7 +79,7 @@ internal sealed partial class PracticeRoomManager
             caster.CurrentHealth -= cost;
             UpdateBossHealthNoLock(caster, batch, now);
             caster.Profession.ConductionUntil = now + 10_000;
-            batch.Healing.Add(new(casterUid, casterUid, -cost, caster.CurrentHealth, caster.MaxHealth));
+            batch.Healing.Add(new(casterUid, -cost, CaptureGameActorVitals(caster, now)));
             ApplyProfessionHealingNoLock(caster, ally, caster.Profession.ResolveConductionHeal(cost), batch, now);
         }
 
@@ -95,7 +95,7 @@ internal sealed partial class PracticeRoomManager
         var effectiveHeal = target.Profession.ModifyHealing(ApplyBossHealingBonus(healer, amount, now), now);
         target.CurrentHealth = Math.Min(target.MaxHealth, previous + effectiveHeal);
         UpdateBossHealthNoLock(target, batch, now);
-        batch.Healing.Add(new(healer.Uid, target.Uid, target.CurrentHealth - previous, target.CurrentHealth, target.MaxHealth));
+        batch.Healing.Add(new(target.Uid, target.CurrentHealth - previous, CaptureGameActorVitals(target, now)));
     }
 
     private void StartProfessionEffectLoopIfNeeded(int roomId)
@@ -116,7 +116,8 @@ internal sealed partial class PracticeRoomManager
 
     private static bool HasPendingProfessionEffects(GamePlayerRuntime player) =>
         player.CurrentHealth > 0 && (player.Profession.NextRecoveryAt > 0 || player.Profession.Poison is not null ||
-            player.Profession.CanReleaseStoredDamage(player.MaxHealth) || HasPendingPetHealing(player) || HasPendingBossEffects(player));
+            player.Profession.CanReleaseStoredDamage(player.MaxHealth) || HasPendingPetHealing(player) || HasPendingBossEffects(player) ||
+            player.Profession.MedicineHeals.Count > 0);
 
     private static bool HasPendingPetHealing(GamePlayerRuntime player) => player.Profession.PetSkillLevel > 0 &&
         (player.Profession.PetHealTicksLeft > 0 || player.CurrentHealth <= player.MaxHealth / 2);
@@ -188,7 +189,7 @@ internal sealed partial class PracticeRoomManager
                         if (hasSource && player.CurrentHealth > 0 &&
                             IsEnemyTeam(ResolveGamePlayerTeamId(room, source!), ResolveGamePlayerTeamId(room, player)))
                         {
-                            ApplyCombatDamageNoLock(room, source!, player, player.Profession.ResistPoison(poison.Damage),
+                            ApplyCombatDamageNoLock(room, source!, player, player.Profession.ResistPoison(poison.Damage, now),
                                 false, null, batch, now, players);
                             if (room.Scores.Result is not null) break;
                         }
@@ -199,6 +200,7 @@ internal sealed partial class PracticeRoomManager
                     TryReleaseStoredDamageNoLock(room, players, player, batch, now);
                     if (room.Scores.Result is not null) break;
 
+                    TickBattleMedicineNoLock(player, batch, now);
                     UpdatePetHealingNoLock(player, batch, now);
                     if (player.Profession.NextRecoveryAt == 0 || player.Profession.NextRecoveryAt > now) continue;
                     if (player.Profession.PerseveranceLevel > 0 && player.CurrentHealth > 0 && player.CurrentHealth * 2 < player.MaxHealth)

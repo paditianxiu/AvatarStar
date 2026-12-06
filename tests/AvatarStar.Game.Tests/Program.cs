@@ -206,6 +206,7 @@ Console.WriteLine($"PASS: {checks} Samurai checks (geometry, cooldown, persisten
 await AiTests.Run(config, Check);
 await SkillOwnershipTests.Run(config, Check);
 await BattleEffectsTests.Run(config, Check);
+await BattleMedicineTests.Run(config, Check);
 var casts = new ProfessionSkillCasts();
 var trap = SkillCatalog.FindSkill(13)!;
 Check(!casts.TryRelease(13, 8, 100), "trap cannot release without an activation");

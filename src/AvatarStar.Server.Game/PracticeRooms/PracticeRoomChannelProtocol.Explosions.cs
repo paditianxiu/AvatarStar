@@ -316,25 +316,25 @@ internal sealed partial class PracticeRoomChannelProtocol
     private async Task SendWeaponExplosionImpactAsync(PracticeRoomManager.GameDamageAction hit,
         PracticeRoomManager.GameExplosionImpact impact)
     {
-        var vitals = default(PracticeRoomManager.BlastVitals);
+        var vitals = default(PracticeRoomManager.GameActorVitals);
         var hasVitals = _currentGameRoom is { } room &&
-            _practiceRoomManager.TryGetBlastVitals(room.RoomId, hit.VictimUid, out vitals);
+            _practiceRoomManager.TryGetGameActorVitals(room.RoomId, hit.VictimUid, out vitals);
         await SendExplosion121Async(hit.AttackerUid, hit.VictimUid, hit.VictimHealth,
             hit.Killed ? 0 : vitals.Shield, hit.Killed, impact, "damage");
         if (!hit.Killed && hit.VictimUid == _localGameUid && hasVitals)
-            await SendBlastVitalsAsync(hit.VictimUid, vitals);
+            await SendGameActorVitalsAsync(hit.VictimUid, vitals);
     }
 
     internal async Task SendBlastPushOnlyAsync(int roomId, PracticeRoomManager.GameBlastPush blast)
     {
         if (_currentGameRoom?.RoomId != roomId || blast.VictimUid != _localGameUid ||
-            !_practiceRoomManager.TryGetBlastVitals(roomId, blast.VictimUid, out var vitals) || vitals.Health <= 0) return;
+            !_practiceRoomManager.TryGetGameActorVitals(roomId, blast.VictimUid, out var vitals) || vitals.Health <= 0) return;
 
         // Use the native launch shape with unchanged health and shield and zero kill flags.
         // This event stays out of the combat damage path, including guard, poison and scoring.
         await SendExplosion121Async(blast.AttackerUid, blast.VictimUid, vitals.Health, vitals.Shield,
             false, blast.Impact, "push-only");
-        await SendBlastVitalsAsync(blast.VictimUid, vitals);
+        await SendGameActorVitalsAsync(blast.VictimUid, vitals);
         if (vitals.ShieldSeconds > 0f)
         {
             using var shield = new PacketWriter();
@@ -350,21 +350,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         }
     }
 
-    private Task SendBlastVitalsAsync(byte uid, PracticeRoomManager.BlastVitals vitals)
-    {
-        using var writer = new PacketWriter();
-        writer.WriteShort(158);
-        writer.WriteByte(uid);
-        writer.WriteByte(0);
-        writer.WriteInt(vitals.MaxHealth);
-        writer.WriteInt(vitals.Health);
-        // Capture #1224 has 4c 02 | 06 02 after a 0x024c shield was partially consumed.
-        writer.WriteShort(ToBlastShieldWord(vitals.MaxShield));
-        writer.WriteShort(ToBlastShieldWord(vitals.Shield));
-        return SendPacketAsync(writer);
-    }
-
-    private static short ToBlastShieldWord(int shield) => unchecked((short)Math.Clamp(shield, 0, ushort.MaxValue));
+    private static short ToGameShieldWord(int shield) => unchecked((short)Math.Clamp(shield, 0, ushort.MaxValue));
 
     private async Task SendExplosion121Async(byte attackerUid, byte victimUid, int health, int shield, bool killed,
         PracticeRoomManager.GameExplosionImpact impact, string reason)
@@ -380,7 +366,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         writer.WriteByte(impact.Slot);
         writer.WriteByte(0);
         // In capture #650 this word is 0x024c, matching the active shield in #239.
-        writer.WriteShort(ToBlastShieldWord(shield));
+        writer.WriteShort(ToGameShieldWord(shield));
         for (var i = 0; i < 4; i++) writer.WriteShort(killed ? (short)1 : (short)0);
         writer.WriteInt(health);
         var first = impact.FirstVelocity;

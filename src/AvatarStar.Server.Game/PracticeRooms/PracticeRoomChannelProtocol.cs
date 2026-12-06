@@ -70,7 +70,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     // Guardian support skills. Packets 160/162 only make the client play the ability; the effect
     // itself has to be resolved by the server, because every client draws its health bar from the
-    // health the server publishes (packet 184, see SendPacket184GameHealthAsync). The shipped
+    // health the server publishes (packet 158, see SendGameActorVitalsAsync). The shipped
     // client text (AvatarStar_cache/scripts/game_text.lua) is the only authority for the numbers:
     // tips_abilities_Battlefield_Heal_modeN = 600/700/800/900/1000 HP inside an 8m radius
     // ("immediately heals the caster and the teammates around them"), tips_abilities_Shockwave_modeN
@@ -2814,10 +2814,7 @@ internal sealed partial class PracticeRoomChannelProtocol
     }
 
     /// <summary>
-    /// The in-game /set health command. The bar moves through packet184 - the damage frame whose
-    /// int32 field is the victim's resulting health - so no packet111 is sent: that frame carries the
-    /// actor's full HP plus the spawn position, and publishing a health change through it rewrote the
-    /// client's max health and snapped the player back to the last position the server knew.
+    /// The in-game /set health command publishes the actor's vitals through packet 158.
     /// </summary>
     private async Task SetLocalHealthAsync(int health, short packetId)
     {
@@ -2831,7 +2828,7 @@ internal sealed partial class PracticeRoomChannelProtocol
                 _currentGameRoom.RoomId,
                 _localGameUid,
                 health,
-                out var action,
+                out var vitals,
                 allowMaxHealthOverride: true))
         {
             Log.Warning(
@@ -2844,9 +2841,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             return;
         }
 
-        // The new health travels as packet184 only (BroadcastGameDamageHitAsync above); see
-        // SendPacket111GameTeleportAsync for why packet111 must not carry a health change.
-        var broadcastCount = await _practiceRoomManager.BroadcastGameDamageHitAsync(_currentGameRoom.RoomId, action);
+        var broadcastCount = await _practiceRoomManager.BroadcastGameActorVitalsAsync(_currentGameRoom.RoomId, _localGameUid, vitals);
         Log.Information(
             "In-game command {Command} handled from {Remote}: packetId={PacketId} localUid={LocalUid} health={Health} broadcastCount={BroadcastCount}",
             SetCommandName,
@@ -3573,6 +3568,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
         var room = _currentGameRoom;
         if (room is null || !_practiceRoomManager.CanCastProfessionSkill(room.RoomId, _localGameUid)) return;
+        if (await TryActivateBattleMedicineAsync(room, slot)) return;
 
         var slotSummary = DescribeGameEquipmentSlot(room, slot);
         var definition = ResolveGameEquipmentSkillDefinition(room, slot);
@@ -6802,28 +6798,18 @@ internal sealed partial class PracticeRoomChannelProtocol
         return SendPacketAsync(writer);
     }
 
-    /// <summary>
-    /// Packet 184: publishes the current health of a player. It is the frame the verified damage
-    /// path uses (its int32 field is the resulting health, so damage lowers the bar and a heal
-    /// raises it) and the frame the in-game /set health command already uses to move the bar.
-    /// </summary>
-    internal Task SendPacket184GameHealthAsync(byte attackerUid, byte victimUid, int health, string trigger)
+    /// <summary>Packet 158 synchronizes health and shield without invoking the hit reaction.</summary>
+    internal Task SendGameActorVitalsAsync(byte uid, PracticeRoomManager.GameActorVitals vitals)
     {
         using var writer = new PacketWriter();
-
-        writer.WriteShort(GameRemoteDamageHitPacketId);
-        WriteGameObjectDeltaFlags(writer, GameRemoteDamageHitObjectDeltaFlags);
-        writer.WriteByte(attackerUid);
-        writer.WriteByte(victimUid);
-        writer.WriteInt(health);
-
-        Log.Information(
-            "Channel packet184 -> {Remote}: health update attackerUid={AttackerUid} victimUid={VictimUid} health={Health} trigger={Trigger}",
-            _remoteLabel,
-            attackerUid,
-            victimUid,
-            health,
-            trigger);
+        writer.WriteShort(158);
+        writer.WriteByte(uid);
+        writer.WriteByte(0);
+        writer.WriteInt(vitals.MaxHealth);
+        writer.WriteInt(vitals.Health);
+        // Capture #1224 has 4c 02 | 06 02 after a 0x024c shield was partially consumed.
+        writer.WriteShort(ToGameShieldWord(vitals.MaxShield));
+        writer.WriteShort(ToGameShieldWord(vitals.Shield));
         return SendPacketAsync(writer);
     }
 
@@ -7397,7 +7383,8 @@ internal sealed partial class PracticeRoomChannelProtocol
             writer.WriteShort(GameScoreShort(score.Kills));
             writer.WriteShort(GameScoreShort(score.Deaths));
             WriteGamePlayerTransform(writer, room, player.LastPosition);
-            WriteGameEquipmentBlock(writer, player.EquipmentItems);
+            // The captured packet106 player list omits medicine. The character-create block supplies it.
+            WriteGameEquipmentBlock(writer, player.EquipmentItems.Where(item => !IsBattleMedicineEntry(item)).ToArray());
             writer.WriteByte(InitialGamePlayerActive);
             writer.WriteByte(InitialGamePlayerNotEntering);
             writer.WriteByte(InitialGamePlayerTransformReady);
@@ -7408,7 +7395,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     private static int CountGamePlayerEquipmentEntries(IReadOnlyList<GamePacketPlayer> gamePlayers)
     {
-        return gamePlayers.Sum(player => player.EquipmentItems.Count);
+        return gamePlayers.Sum(player => player.EquipmentItems.Count(item => !IsBattleMedicineEntry(item)));
     }
 
     private static string FormatGamePlayerTailSummary()
@@ -7748,7 +7735,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         // the player placed on the hotbar (type 1). The client builds the in-game skill bar from
         // those type-1 entries, so they must not be filtered out here.
         return loadoutItems
-            .Where(item => IsSupportedGameEquipmentItem(item) || IsSkillGameEquipmentItem(item))
+            .Where(item => IsSupportedGameEquipmentItem(item) || IsSkillGameEquipmentItem(item) || IsBattleMedicineEntry(item))
             .OrderBy(item => item.Slot)
             .Take(EquipmentBlockMaxEntries)
             .ToArray();
@@ -7864,6 +7851,12 @@ internal sealed partial class PracticeRoomChannelProtocol
         PacketWriter writer,
         PlayerStore.PlayerState.GameLoadoutItem item)
     {
+        if (IsBattleMedicineEntry(item) && BattleMedicine.Find(item.Resource) is { } medicine)
+        {
+            WriteBattleMedicineEntry(writer, item, medicine);
+            return;
+        }
+
         if (item.ItemType == (byte)ShopItemDatabase.ItemType.Skill)
         {
             WriteGameSkillEquipmentEntry(writer, item);
@@ -9250,8 +9243,7 @@ internal sealed partial class PracticeRoomChannelProtocol
     /// spawn frame ships the maximum (`6F 00 40 FC 08 00 00` = 2300) - and the client adopts that word
     /// as the actor's health, so the value written here is always the maximum. Turning it into a health
     /// update is what made the heals teleport (the frame also carries the position) and rewrote the
-    /// client's max health (the bar read 1400/1400 after a heal). Health changes travel as packet184
-    /// only, see SendPacket184GameHealthAsync.
+    /// client's max health (the bar read 1400/1400 after a heal). Use SendGameActorVitalsAsync to heal.
     /// </summary>
     private Task SendPacket111GameTeleportAsync(
         float x,

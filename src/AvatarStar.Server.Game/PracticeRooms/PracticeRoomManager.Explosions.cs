@@ -8,24 +8,6 @@ internal sealed partial class PracticeRoomManager
     internal readonly record struct ExplosionOwner(PracticeRoomSession Room, long Generation, byte Uid, object PlayerIdentity);
     internal readonly record struct GameExplosionImpact(byte Slot, Vector3 FirstVelocity, Vector3 Push);
     internal readonly record struct GameBlastPush(byte AttackerUid, byte VictimUid, GameExplosionImpact Impact);
-    internal readonly record struct BlastVitals(int Health, int MaxHealth, int Shield, int MaxShield, float ShieldSeconds);
-
-    internal bool TryGetBlastVitals(int roomId, byte uid, out BlastVitals vitals)
-    {
-        lock (_lock)
-        {
-            vitals = default;
-            if (!_gamePlayersByRoomId.TryGetValue(roomId, out var players) || !players.TryGetValue(uid, out var player))
-                return false;
-
-            var shield = player.Profession;
-            var remaining = shield.ShieldUntil - Environment.TickCount64;
-            var active = player.CurrentHealth > 0 && remaining > 0 && shield.ShieldHealth > 0;
-            vitals = new(player.CurrentHealth, player.MaxHealth, active ? shield.ShieldHealth : 0,
-                active ? shield.ShieldMaxHealth : 0, active ? remaining / 1000f : 0f);
-            return true;
-        }
-    }
 
     internal sealed record BlastMotion(GamePlayerRuntime Player, long Generation, Vector3 Start, Vector3 Velocity)
     {

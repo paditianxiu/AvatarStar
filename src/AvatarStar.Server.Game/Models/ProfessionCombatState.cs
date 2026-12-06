@@ -49,7 +49,16 @@ internal sealed class ProfessionCombatState
         return 0;
     }
 
-    internal int ResistPoison(int damage) => damage * (100 - AtLevel(PoisonPierceChance, PoisonPierceLevel)) / 100;
+    internal Dictionary<string, long> MedicineReadyAt { get; } = new(StringComparer.OrdinalIgnoreCase);
+    internal List<MedicineHeal> MedicineHeals { get; } = [];
+    internal long PoisonResistanceUntil { get; set; }
+    internal sealed record MedicineHeal(int Amount, long Interval, long NextTick, int TicksLeft);
+
+    internal int ResistPoison(int damage, long now)
+    {
+        var reduced = damage * (100 - AtLevel(PoisonPierceChance, PoisonPierceLevel)) / 100;
+        return PoisonResistanceUntil > now ? reduced * 70 / 100 : reduced;
+    }
     internal int ConductionLevel { get; set; }
     internal long ConductionUntil { get; set; }
     internal long NextRecoveryAt { get; set; }
@@ -114,6 +123,8 @@ internal sealed class ProfessionCombatState
         NextPetHealAt = 0;
         PetHealReadyAt = 0;
         Poison = null;
+        PoisonResistanceUntil = 0;
+        MedicineHeals.Clear();
         _storedDamage = 0;
     }
 

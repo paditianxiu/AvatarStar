@@ -353,7 +353,8 @@ internal sealed partial class PlayerStore
             // 进局后仍然要按等级显示角标。
             int RefitLevel = 0,
             int Sid = 0,
-            int MachineGunSkillLevel = 0);
+            int MachineGunSkillLevel = 0,
+            int Quantity = 0);
 
         public sealed record GameIndependentTrinketItem(
             int Slot,
@@ -2398,7 +2399,7 @@ internal sealed partial class PlayerStore
 
                 var result = (hasEquipmentEntries
                     ? hotKeyLoadout
-                    : MergeSkillLoadoutIntoBackpackFallback(GetBackpackGameLoadoutItems())).ToList();
+                    : MergeBackpackLoadout(hotKeyLoadout, GetBackpackGameLoadoutItems())).ToList();
                 if (Character.Occupation == 4 && GetSkillLevel(SamuraiSkills.BladeGuard) is > 0 and var guardLevel)
                 {
                     result.Add(new GameLoadoutItem(SamuraiSkills.CounterSlot, 1, 0, "samurai_counter", 0,
@@ -2408,30 +2409,12 @@ internal sealed partial class PlayerStore
             }
         }
 
-        /// <summary>
-        /// The backpack fallback only knows about weapons, so the profession skills of the quick bar
-        /// are appended to keep the in-game skill bar populated when the weapon quick slots are empty.
-        /// </summary>
-        private IReadOnlyList<GameLoadoutItem> MergeSkillLoadoutIntoBackpackFallback(
-            IReadOnlyList<GameLoadoutItem> backpackItems)
+        private static IEnumerable<GameLoadoutItem> MergeBackpackLoadout(
+            IReadOnlyList<GameLoadoutItem> hotKeys, IReadOnlyList<GameLoadoutItem> backpackItems)
         {
-            lock (_stateLock)
-            {
-                var skillItems = _hotKeySlots.Values
-                    .Where(slot => slot is not null && slot.Type == (int)ShopItemDatabase.ItemType.Skill)
-                    .OrderBy(slot => slot.Slot)
-                    .Select(CreateHotKeyLoadoutItem)
-                    .ToArray();
-                if (skillItems.Length == 0)
-                {
-                    return backpackItems;
-                }
-
-                var merged = new List<GameLoadoutItem>(backpackItems.Count + skillItems.Length);
-                merged.AddRange(backpackItems);
-                merged.AddRange(skillItems);
-                return merged;
-            }
+            // Preserve the assigned slots when the backpack supplies fallback weapons.
+            var occupied = hotKeys.Select(item => item.Slot).ToHashSet();
+            return hotKeys.Concat(backpackItems.Where(item => !occupied.Contains(item.Slot))).OrderBy(item => item.Slot);
         }
 
         public string GetGameLoadoutSource()
@@ -2484,7 +2467,8 @@ internal sealed partial class PlayerStore
                 Subtype: (byte)Math.Clamp(item?.Subtype ?? slot.Subtype, 0, byte.MaxValue),
                 RefitLevel: Math.Max(0, item?.RefitLevel ?? slot.RefitLevel),
                 Sid: item?.Sid ?? 0,
-                MachineGunSkillLevel: (item?.Subtype ?? slot.Subtype) == 3 && Character.Occupation == 1 ? GetSkillLevel(10) : 0);
+                MachineGunSkillLevel: (item?.Subtype ?? slot.Subtype) == 3 && Character.Occupation == 1 ? GetSkillLevel(10) : 0,
+                Quantity: item is { Type: (int)ShopItemDatabase.ItemType.Item } ? GetItemCountForConsume(item) : 0);
         }
 
         private InventoryItem? FindBackpackItemForHotKeySlot(HotKeySlot slot)
@@ -2562,8 +2546,8 @@ internal sealed partial class PlayerStore
                        !string.IsNullOrWhiteSpace(slot.Resource);
             }
 
-            return slot.Type == (int)ShopItemDatabase.ItemType.Equipment &&
-                   IsBattleLoadoutResource(slot.Resource);
+            return FindBattleMedicine(slot) is not null ||
+                   slot.Type == (int)ShopItemDatabase.ItemType.Equipment && IsBattleLoadoutResource(slot.Resource);
         }
 
         private static bool IsBattleLoadoutResource(string? resource)

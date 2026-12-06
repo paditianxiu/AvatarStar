@@ -221,12 +221,12 @@ internal static class BattleEffectsTests
 
         Equip(3, 11, 20237, "rpg_21");
         manager.ApplyProfessionShield(room.RoomId, uid, 1, 0f);
-        manager.TryGetBlastVitals(room.RoomId, uid, out var shieldBefore);
+        manager.TryGetGameActorVitals(room.RoomId, uid, out var shieldBefore);
         var beforeShieldBlast = sent.Count;
         await FireSlotThree(x: 100, directionX: 1f);
         await ReportImpact(source, uid, 3, -.5f);
         var shieldFrames = sent.Skip(beforeShieldBlast).Where(p => Opcode(p) is 121 or 158 or 162).ToArray();
-        manager.TryGetBlastVitals(room.RoomId, uid, out var shieldAfter);
+        manager.TryGetGameActorVitals(room.RoomId, uid, out var shieldAfter);
         check(shieldBefore.Shield > 0 && shieldAfter.Shield == shieldBefore.Shield && shieldAfter.Health == shieldBefore.Health &&
             shieldFrames.Select(Opcode).SequenceEqual(new short[] { 121, 158, 162 }) &&
             BitConverter.ToUInt16(shieldFrames[0], 10) == shieldAfter.Shield &&

@@ -115,8 +115,13 @@ internal static class BossSkillTests
         var low = await manager.BroadcastGameDamageAsync(room.RoomId, enemy, attacker, 100, clientTargetUid: uid);
         check(crossing.Damage == 100 && low.Damage == 75 && packets.Any(f => f.Length == 10 && f[0] == 162 && f[8] == 0x35),
             "iron wall opens on crossing below 30% and then mitigates damage");
+        var beforeHeal = packets.Count;
         await manager.HealGamePlayersAroundAsync(room.RoomId, uid, null, 300, 0, true, "test");
-        check(packets.Any(f => f.Length == 8 && f[0] == 155 && f[6] == 0x35), "healing above the threshold closes iron wall");
+        var healFrames = packets.Skip(beforeHeal).ToArray();
+        check(healFrames.Select(f => BitConverter.ToInt16(f)).SequenceEqual(new short[] { 158, 155 }) &&
+            healFrames[0][2] == uid && BitConverter.ToInt32(healFrames[0], 8) == 775 &&
+            healFrames[1].Length == 8 && healFrames[1][6] == 0x35,
+            "area healing publishes health without a hit reaction and closes iron wall above the threshold");
 
         player.TryActivateBossSkill(92);
         manager.ConfigureProfessionSkills(room.RoomId, uid, player);

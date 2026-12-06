@@ -248,7 +248,7 @@ internal sealed partial class PracticeRoomManager
                 foreach (var push in batch.NativeBlastPushes.Where(p => p.VictimUid == uid))
                     await target.SendBlastPushOnlyAsync(roomId, push);
                 foreach (var heal in batch.Healing)
-                    await target.SendPacket184GameHealthAsync(heal.HealerUid, heal.HealedUid, heal.HealedHealth, "profession-health");
+                    await target.SendGameActorVitalsAsync(heal.HealedUid, heal.Vitals);
                 foreach (var buff in batch.BossBuffs) await target.SendBossBuffAsync(buff);
                 foreach (var buff in batch.Buffs)
                 {

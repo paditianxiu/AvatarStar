@@ -850,6 +850,19 @@ internal partial class GameClient : Client, IDisconnectAwareClient
         }
     }
 
+    internal async Task SaveBattleMedicineUseAsync(long characterId)
+    {
+        if (!_accountDataLoaded || !_playerStore.OwnsCharacter(_accountId, characterId)) return;
+        try
+        {
+            await SaveActiveAccountAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to save battle medicine use for character {CharacterId}", characterId);
+        }
+    }
+
     private async Task SaveActiveAccountAsync()
     {
         if (_accountId <= 0)
