@@ -8903,11 +8903,19 @@ internal sealed partial class PracticeRoomChannelProtocol
         WriteCharacterMoveInfo(writer, characterMoveInfo);
         writer.WriteByte(GameCharacterTrailingReservedFlag);
         writer.WriteByte(GameCharacterModelReadyFlag);
-        writer.WriteString(DefaultModelReadyResource);
-        writer.WriteString(DefaultModelReadyResource);
-        writer.WriteInt(DefaultModelReadyLevel);
-        WriteGameEquipmentBlock(writer, equipmentItems);
-        writer.WriteInt(0);
+        var equippedPet = playerState?.GetEquippedPet();
+        if (equippedPet is not null && PetCatalogue.Find(equippedPet.Sid) is { } petSpecies)
+        {
+            WriteGamePetBlock(writer, equippedPet, petSpecies);
+        }
+        else
+        {
+            writer.WriteString(DefaultModelReadyResource);
+            writer.WriteString(DefaultModelReadyResource);
+            writer.WriteInt(DefaultModelReadyLevel);
+            WriteGameEquipmentBlock(writer, equipmentItems);
+            writer.WriteInt(0);
+        }
 
         Log.Information(
             "Channel packet{PacketId} -> {Remote}: uid={Uid} teamId={TeamId} characterId={CharacterId} level={Level} rankType={RankType} rankLevel={RankLevel} career={Career} maxHealth={MaxHealth} movementScalars=({WalkSpeed},{RollSlide},{JumpAir},{Gravity}) movementTuning={MovementTuning} equipmentBlockCount={EquipmentBlockCount} avatarBlobCount={AvatarBlobCount} independentTrinketCount={IndependentTrinketCount} moveInfoCount={MoveInfoCount} modelReady={ModelReady} modelReadyResource={ModelReadyResource} modelReadyLevel={ModelReadyLevel} loadoutSource={LoadoutSource} backpackStats=True independentTrinkets={IndependentTrinkets} loadout={Loadout}",
@@ -8931,8 +8939,8 @@ internal sealed partial class PracticeRoomChannelProtocol
             CountIndependentTrinketResources(independentTrinketResources),
             characterMoveInfo.Length,
             GameCharacterModelReadyFlag,
-            DefaultModelReadyResource,
-            DefaultModelReadyLevel,
+            PetCatalogue.Find(equippedPet?.Sid ?? 0)?.Resource ?? DefaultModelReadyResource,
+            equippedPet?.Grade ?? DefaultModelReadyLevel,
             loadoutSource,
             FormatIndependentTrinketResourceSummary(independentTrinketResources),
             FormatGameLoadoutSummary(loadoutItems));

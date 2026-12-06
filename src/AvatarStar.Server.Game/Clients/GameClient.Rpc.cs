@@ -203,8 +203,6 @@ internal partial class GameClient
         "player_pet_expand_slot",
         "player_pet_feed",
         "player_pet_fight",
-        "player_pet_list",
-        "player_pet_open",
         "player_pet_placate",
         "player_pet_rename",
         "player_pet_skill",
@@ -248,7 +246,6 @@ internal partial class GameClient
         "sys_avatar_part_get",
         "sys_avatar_pose_list",
         "sys_checkin_list",
-        "sys_pet_list",
         "sys_quest_list",
         "sys_vip_list",
         "sysavatar_list",
@@ -1847,6 +1844,12 @@ internal partial class GameClient
 
     private async Task DispatchRpcAsync(int rpcId, string rpcName, Dictionary<string, string> rpcArgs, PacketWriter writer)
     {
+        if (IsPetRpc(rpcName))
+        {
+            await HandlePetRpcAsync(rpcName, rpcArgs, writer);
+            return;
+        }
+
         switch (rpcName)
         {
             case "weapon_decomposition":

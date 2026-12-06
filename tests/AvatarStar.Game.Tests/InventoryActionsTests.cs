@@ -20,6 +20,13 @@ internal static class InventoryActionsTests
         using var sending = await LobbySocket.Connect(store, manager, player.Character.Id, 1);
         using var receiving = await LobbySocket.Connect(store, manager, observer.Character.Id, 2);
 
+        typeof(GameClient).GetField("_accountDataLoaded", Private)!.SetValue(sending.Client, true);
+        var pets = await sending.Rpc("sys_pet_list", ("p", "1"), ("pageSize", "5"));
+        var warehouse = await sending.Rpc("player_pet_open");
+        typeof(GameClient).GetField("_accountDataLoaded", Private)!.SetValue(sending.Client, false);
+        check(pets == player.BuildPetCatalogue(1) && warehouse == player.BuildPetWarehouse(1),
+            "lobby RPC routes the pet catalogue and warehouse to their actual payload builders");
+
         var wing = Grant(2, 102, "wing23_indie", 20060, display: "翅膀 23", grade: 1);
         var wingTip = await sending.Rpc("tip_player_item", ("pid", wing.Pid));
         var shopWingTip = await sending.Rpc("tip_sys_item", ("sid", "20060"));
@@ -168,6 +175,7 @@ internal static class InventoryActionsTests
         private readonly NetworkStream _stream = new(receiver, ownsSocket: false);
         private uint _decode = 0x57495442;
         internal int Pending => receiver.Available;
+        internal GameClient Client => client;
 
         internal static async Task<LobbySocket> Connect(PlayerStore store, PracticeRoomManager manager, int role, long account)
         {

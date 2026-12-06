@@ -20,6 +20,7 @@ internal sealed partial class PracticeRoomManager
             actor.Profession.LifeDrainLevel = occupation == 3 ? state!.GetSkillLevel(39) : 0;
             actor.Profession.PoisonPierceLevel = occupation == 2 ? state!.GetSkillLevel(8) : 0;
             actor.Profession.GasBombLevel = occupation == 3 ? state!.GetSkillLevel(41) : 0;
+            actor.Profession.PetSkillLevel = character?.Id == actor.CharacterId ? state!.GetEquippedPet()?.SkillLevel ?? 0 : 0;
         }
     }
 
@@ -111,7 +112,30 @@ internal sealed partial class PracticeRoomManager
 
     private static bool HasPendingProfessionEffects(GamePlayerRuntime player) =>
         player.CurrentHealth > 0 && (player.Profession.NextRecoveryAt > 0 || player.Profession.Poison is not null ||
-            player.Profession.CanReleaseStoredDamage(player.MaxHealth));
+            player.Profession.CanReleaseStoredDamage(player.MaxHealth) || HasPendingPetHealing(player));
+
+    private static bool HasPendingPetHealing(GamePlayerRuntime player) => player.Profession.PetSkillLevel > 0 &&
+        (player.Profession.PetHealTicksLeft > 0 || player.CurrentHealth <= player.MaxHealth / 2);
+
+    private static void UpdatePetHealingNoLock(GamePlayerRuntime player, SamuraiCombatBatch batch, long now)
+    {
+        if (player.CurrentHealth <= 0 || !HasPendingPetHealing(player)) return;
+
+        var effect = player.Profession;
+        if (effect.PetHealTicksLeft == 0)
+        {
+            if (now < effect.PetHealReadyAt) return;
+            effect.PetHealTicksLeft = PlayerStore.PlayerState.PetHealTicks;
+            effect.NextPetHealAt = now + PlayerStore.PlayerState.PetHealIntervalMs;
+            effect.PetHealReadyAt = now + PlayerStore.PlayerState.PetHealCooldownMs;
+            return;
+        }
+        if (now < effect.NextPetHealAt) return;
+
+        effect.PetHealTicksLeft--;
+        effect.NextPetHealAt = now + PlayerStore.PlayerState.PetHealIntervalMs;
+        ApplyProfessionHealingNoLock(player, player, PlayerStore.PlayerState.PetHealAmount(effect.PetSkillLevel), batch, now);
+    }
 
     private static void TryReleaseStoredDamageNoLock(PracticeRoomSession room, Dictionary<byte, GamePlayerRuntime> players,
         GamePlayerRuntime actor, SamuraiCombatBatch batch, long now)
@@ -169,6 +193,7 @@ internal sealed partial class PracticeRoomManager
                     TryReleaseStoredDamageNoLock(room, players, player, batch, now);
                     if (room.Scores.Result is not null) break;
 
+                    UpdatePetHealingNoLock(player, batch, now);
                     if (player.Profession.NextRecoveryAt == 0 || player.Profession.NextRecoveryAt > now) continue;
                     if (player.Profession.PerseveranceLevel > 0 && player.CurrentHealth > 0 && player.CurrentHealth * 2 < player.MaxHealth)
                         ApplyProfessionHealingNoLock(player, player, ProfessionCombatState.ResolvePerseveranceHealing(player.Profession.PerseveranceLevel), batch, now);

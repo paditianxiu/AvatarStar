@@ -27,6 +27,8 @@ internal sealed class PlayerStateSnapshot
     public Dictionary<int, string> EquippedItemsByType { get; set; } = new();
     public Dictionary<int, int> SkillLevels { get; set; } = new();
     public Dictionary<int, HotKeySlotSnapshot> HotKeySlots { get; set; } = new();
+    public int PetUnlockedSlots { get; set; } = 5;
+    public List<PetSnapshot> Pets { get; set; } = new();
 }
 
 internal sealed record HotKeySlotSnapshot(
@@ -44,3 +46,9 @@ internal sealed record HotKeySlotSnapshot(
     int RefitLevel = 0,
     int PlusLevel = 0,
     int RefitTotalExp = 0);
+
+internal sealed record PetSnapshot(string Id, int Sid, int Seq, string Name,
+    int Grade = 4, int Exp = 0, int SkillLevel = 1, bool Equipped = false,
+    int StarterFood = 45, bool NeedPlacate = false, PetShortcut[]? Shortcuts = null);
+
+internal sealed record PetShortcut(int Slot, int Condition, int PackSlot, bool Active);

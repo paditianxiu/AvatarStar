@@ -53,6 +53,10 @@ internal sealed class ProfessionCombatState
     internal int ConductionLevel { get; set; }
     internal long ConductionUntil { get; set; }
     internal long NextRecoveryAt { get; set; }
+    internal int PetSkillLevel { get; set; }
+    internal int PetHealTicksLeft { get; set; }
+    internal long NextPetHealAt { get; set; }
+    internal long PetHealReadyAt { get; set; }
 
     internal int ResolveLifeDrain(int damage) => (int)((long)damage * AtLevel(LifeDrainPercent, LifeDrainLevel) / 100);
     internal int ResolveConductionHeal(int cost) => (int)((long)cost * AtLevel(ConductionHealPercent, ConductionLevel) / 100);
@@ -106,6 +110,9 @@ internal sealed class ProfessionCombatState
         ShieldUntil = 0;
         ConductionUntil = 0;
         NextRecoveryAt = 0;
+        PetHealTicksLeft = 0;
+        NextPetHealAt = 0;
+        PetHealReadyAt = 0;
         Poison = null;
         _storedDamage = 0;
     }

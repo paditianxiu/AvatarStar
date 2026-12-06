@@ -525,32 +525,37 @@ internal sealed partial class PlayerStore
 
         public PlayerStateSnapshot ToSnapshot()
         {
-            return new PlayerStateSnapshot
+            lock (_stateLock)
             {
-                Character = Character,
-                Gp = Gp,
-                Mb = Mb,
-                Tb = Tb,
-                NextPid = NextPid,
-                EquippedAvatarPid = EquippedAvatarPid,
-                BoxPoints = new Dictionary<int, int>(BoxPoints),
-                BoxPointClaimCounts = BoxPointClaimCounts.ToDictionary(
-                    pair => pair.Key,
-                    pair => new Dictionary<int, int>(pair.Value)),
-                CheckinMonthKey = CheckinMonthKey,
-                CheckinDays = new HashSet<int>(CheckinDays),
-                CheckinClaimedRewardIds = new HashSet<int>(CheckinClaimedRewardIds),
-                RewardFlags = new HashSet<string>(RewardFlags),
-                ShopPurchasedCounts = ShopPurchasedCounts.ToDictionary(
-                    pair => $"{pair.Key.Sid}:{pair.Key.PriceId}",
-                    pair => pair.Value),
-                Storages = Storages.ToDictionary(
-                    pair => pair.Key,
-                    pair => pair.Value.ToDictionary(slot => slot.Key, slot => slot.Value)),
-                EquippedItemsByType = new Dictionary<int, string>(EquippedItemsByType),
-                SkillLevels = SnapshotSkillLevels(),
-                HotKeySlots = SnapshotHotKeySlots()
-            };
+                return new PlayerStateSnapshot
+                {
+                    Character = Character,
+                    Gp = Gp,
+                    Mb = Mb,
+                    Tb = Tb,
+                    NextPid = NextPid,
+                    EquippedAvatarPid = EquippedAvatarPid,
+                    BoxPoints = new Dictionary<int, int>(BoxPoints),
+                    BoxPointClaimCounts = BoxPointClaimCounts.ToDictionary(
+                        pair => pair.Key,
+                        pair => new Dictionary<int, int>(pair.Value)),
+                    CheckinMonthKey = CheckinMonthKey,
+                    CheckinDays = new HashSet<int>(CheckinDays),
+                    CheckinClaimedRewardIds = new HashSet<int>(CheckinClaimedRewardIds),
+                    RewardFlags = new HashSet<string>(RewardFlags),
+                    ShopPurchasedCounts = ShopPurchasedCounts.ToDictionary(
+                        pair => $"{pair.Key.Sid}:{pair.Key.PriceId}",
+                        pair => pair.Value),
+                    Storages = Storages.ToDictionary(
+                        pair => pair.Key,
+                        pair => pair.Value.ToDictionary(slot => slot.Key, slot => slot.Value)),
+                    EquippedItemsByType = new Dictionary<int, string>(EquippedItemsByType),
+                    SkillLevels = SnapshotSkillLevels(),
+                    HotKeySlots = SnapshotHotKeySlots(),
+                    PetUnlockedSlots = _petSlots,
+                    Pets = [.._pets]
+                };
+            }
         }
 
         private Dictionary<int, int> SnapshotSkillLevels()
@@ -693,6 +698,7 @@ internal sealed partial class PlayerStore
             }
 
             player.RemoveRetiredCostumes();
+            player.RestorePets(snapshot);
             return player;
         }
 
