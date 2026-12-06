@@ -27,6 +27,7 @@ internal sealed class PlayerStateSnapshot
     public Dictionary<int, string> EquippedItemsByType { get; set; } = new();
     public Dictionary<int, int> SkillLevels { get; set; } = new();
     public Dictionary<int, HotKeySlotSnapshot> HotKeySlots { get; set; } = new();
+    public Dictionary<int, string> GestureSlots { get; set; } = new();
     public int ActiveBossSkillId { get; set; }
     public Dictionary<int, BossMastery> BossMastery { get; set; } = new();
     public int PetUnlockedSlots { get; set; } = 5;

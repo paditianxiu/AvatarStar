@@ -2762,6 +2762,27 @@ internal partial class GameClient
                 return;
             }
 
+            case "player_gesture_list":
+            {
+                var items = GetActivePlayerStateOrDefault().GetGestureResources()
+                    .Select((resource, index) => new { slot = index + 1, resource });
+                writer.WriteString("ok = 1\nitems = " + LuaSerializer.SerializeSequential(items));
+                await SendAsync(writer);
+                return;
+            }
+
+            case "player_gesture_equip":
+            case "player_gesture_unequip":
+            {
+                var player = GetActivePlayerStateOrDefault();
+                var ok = rpcName == "player_gesture_equip"
+                    ? player.TryEquipGesture(GetIntArg(rpcArgs, "toSlot", 0), rpcArgs.GetValueOrDefault("itemId"))
+                    : player.TryUnequipGesture(GetIntArg(rpcArgs, "fromSlot", 0));
+                writer.WriteString(ok ? "ok = 1" : "ok = 0\nerror = \"msgbox_common_conditionkey_010\"");
+                await SendAsync(writer);
+                return;
+            }
+
             case "slot_get":
             {
                 var player = GetActivePlayerStateOrDefault();

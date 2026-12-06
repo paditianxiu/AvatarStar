@@ -553,6 +553,7 @@ internal sealed partial class PlayerStore
                     EquippedItemsByType = new Dictionary<int, string>(EquippedItemsByType),
                     SkillLevels = SnapshotSkillLevels(),
                     HotKeySlots = SnapshotHotKeySlots(),
+                    GestureSlots = new(_gestureSlots),
                     ActiveBossSkillId = _activeBossSkillId,
                     BossMastery = new(_bossMastery),
                     PetUnlockedSlots = _petSlots,
@@ -701,6 +702,7 @@ internal sealed partial class PlayerStore
             }
 
             player.RemoveRetiredCostumes();
+            player.RestoreGestures(snapshot);
             player.RestorePets(snapshot);
             player.RestoreBossMastery(snapshot);
             return player;

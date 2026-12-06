@@ -39,6 +39,8 @@ internal static class InventoryActionsTests
         check(checkinTip.StartsWith("ok = 1\n") && checkinTip.Contains("leechdom_cardiac"),
             "previewing a check-in reward returns its item details");
 
+        await CheckGesturesAsync();
+
         var wing = Grant(2, 102, "wing23_indie", 20060, display: "翅膀 23", grade: 1);
         var wingTip = await sending.Rpc("tip_player_item", ("pid", wing.Pid));
         var shopWingTip = await sending.Rpc("tip_sys_item", ("sid", "20060"));
@@ -166,6 +168,66 @@ internal static class InventoryActionsTests
         await CheckRefitAnnouncement(reply, "测试角色 成功强化了「野蛮终结者」，获得 12000 点强化经验（当前 +18）。");
         check(player.FindInventoryItemByPid(refitTarget.Pid)?.RefitTotalExp == 107000,
             "successful refit without a level change announces its actual experience gain");
+
+        async Task CheckGesturesAsync()
+        {
+            var salute = Grant(4, 1, "gesture_salute", 41001);
+            var beck = Grant(4, 1, "gesture_beck", 41002);
+            var weapon = player.Storages[2].Values.First();
+            async Task<string> Equip(string pid, string slot) => await sending.Rpc("player_gesture_equip", ("itemId", pid), ("toSlot", slot));
+
+            check(await Equip(weapon.Pid, "2") != "ok = 1" && await Equip(salute.Pid, "7") != "ok = 1",
+                "gesture slots reject other item types and indices outside the six-slot range");
+            check(await Equip(salute.Pid, "1") == "ok = 1" && await Equip(salute.Pid, "2") == "ok = 1" &&
+                  await Equip(beck.Pid, "6") == "ok = 1", "lobby RPC equips and moves owned gestures");
+            string[] equipped = ["", "gesture_salute", "", "", "", "gesture_beck"];
+            var list = await sending.Rpc("player_gesture_list");
+            var expectedList = LuaSerializer.SerializeSequential(equipped.Select((resource, index) => new { slot = index + 1, resource }));
+            check(list == "ok = 1\nitems = " + expectedList && player.GetGestureResources().SequenceEqual(equipped),
+                "the lobby displays all six gesture slots in order without duplicating the moved item");
+            check(PlayerStore.PlayerState.FromSnapshot(player.ToSnapshot()).GetGestureResources().SequenceEqual(equipped),
+                "the slot assignments survive a character snapshot and restore");
+
+            var room = manager.CreateOrReplaceRoom(new(player.Character.Id, player.Character.Name, "gesture test", "LEVEL01",
+                false, "", 1, 4, 16, 3, true, false, 0, false, 0, 30, 0, 0, 0, 0));
+            if (!manager.TryEnterRoom(room.RoomId, "", new(observer.Character.Id, observer.Character.Name, 30, 0, 0, 0, 0), out _, out _))
+                throw new InvalidOperationException("Could not add observer for the gesture packet test.");
+            foreach (var member in room.Members) member.InGame = true;
+            var (source, uid, sourceFrames) = ConnectGame(player);
+            var (peer, _, peerFrames) = ConnectGame(observer);
+            var sendCharacters = typeof(PracticeRoomChannelProtocol).GetMethod("SendPacket103GameCharacterCreateListAsync", Private)!;
+            await (Task)sendCharacters.Invoke(source, [room])!;
+            await (Task)sendCharacters.Invoke(peer, [room])!;
+            using var gestureBlock = new PacketWriter();
+            foreach (var resource in equipped) gestureBlock.WriteString(resource);
+            for (var i = 0; i < 4; i++) gestureBlock.WriteInt(0);
+            var expectedBlock = gestureBlock.ToBuffer().ToArray();
+            check(sourceFrames.Concat(peerFrames).Count(frame => BitConverter.ToInt16(frame) == 103 && frame[2] == uid &&
+                      frame.AsSpan().IndexOf(expectedBlock) >= 0) == 2,
+                "local and peer SC103 character creation carry the equipped resources with empty slots preserved");
+            manager.UnregisterGameChannel(room.RoomId, source, out _);
+            manager.UnregisterGameChannel(room.RoomId, peer, out _);
+
+            check(await sending.Rpc("player_gesture_unequip", ("fromSlot", "2")) == "ok = 1" &&
+                  player.GetGestureResources()[1] == "" && player.FindInventoryItemByPid(salute.Pid) is not null,
+                "unequip clears the requested slot without consuming the gesture");
+
+            (PracticeRoomChannelProtocol Channel, byte Uid, List<byte[]> Frames) ConnectGame(PlayerStore.PlayerState state)
+            {
+                var frames = new List<byte[]>();
+                uint decoder = 0;
+                var channel = new PracticeRoomChannelProtocol(manager, store, packet =>
+                {
+                    var frame = packet.ToArray();
+                    XorNetworkCodec.DecodeInPlace(frame, ref decoder);
+                    frames.Add(frame);
+                    return Task.CompletedTask;
+                }, IPAddress.Loopback, "gesture-test");
+                var actorUid = manager.RegisterGameChannel(room.RoomId, channel, state.Character.Id, state.Character.Name);
+                typeof(PracticeRoomChannelProtocol).GetField("_localGameUid", Private)!.SetValue(channel, actorUid);
+                return (channel, actorUid, frames);
+            }
+        }
 
         async Task CheckRefitAnnouncement(string rpcReply, string message)
         {

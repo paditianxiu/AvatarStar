@@ -8810,10 +8810,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
             WriteGameIndependentTrinketResourceBlock(writer, independentTrinketResources);
 
-            for (var index = 0; index < 6; index++)
-            {
-                writer.WriteString(string.Empty);
-            }
+            WriteCharacterGestures(writer, playerState);
 
             writer.WriteInt(0);
             writer.WriteInt(0);
@@ -8869,10 +8866,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
         WriteGameIndependentTrinketResourceBlock(writer, independentTrinketResources);
 
-        for (var index = 0; index < 6; index++)
-        {
-            writer.WriteString(string.Empty);
-        }
+        WriteCharacterGestures(writer, playerState);
 
         writer.WriteInt(0);
         writer.WriteInt(0);
@@ -8924,6 +8918,14 @@ internal sealed partial class PracticeRoomChannelProtocol
             FormatGameLoadoutSummary(loadoutItems));
 
         return SendPacketAsync(writer);
+    }
+
+    private static void WriteCharacterGestures(PacketWriter writer, PlayerStore.PlayerState? player)
+    {
+        // SC103 has six ordered gesture resources immediately after the independent trinkets.
+        var resources = player?.GetGestureResources();
+        for (var index = 0; index < PlayerStore.PlayerState.GestureSlotCount; index++)
+            writer.WriteString(resources?[index] ?? string.Empty);
     }
 
     private static void WriteGameIndependentTrinketResourceBlock(
