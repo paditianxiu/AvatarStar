@@ -319,7 +319,9 @@ internal sealed partial class PracticeRoomChannelProtocol
     private const short GameCharacterInfoPacketId = 103;
     private const float CharacterWalkSpeed = 5f;
     private const float CharacterRollSlideScale = 8f;
-    private const float CharacterJumpAirSpeed = 8f;
+    // Retail SC103 value for airborne horizontal movement. The client supplies the
+    // normal jump's vertical trajectory in CS105 (about 1.09 m on flat ground).
+    private const float CharacterJumpAirSpeed = 10f;
     private const float CharacterGravityScale = 1.1f;
 
     // MoveInfo order starts with unpacked_scripts/AvatarStar/scripts/move_info_d.lua.
@@ -1075,7 +1077,8 @@ internal sealed partial class PracticeRoomChannelProtocol
     private bool _hasLastGameMovementInputByte;
     private int? _setCurrentHealthOverride;
     private float? _setWalkSpeedOverride;
-    private float? _setJumpHeightOverride;
+    private float? _setJumpAirSpeedOverride;
+    private float? _setJump2EndHeightOverride;
     private readonly Dictionary<long, int> _setBulletAmmoOneClipOverridesByItemId = new();
     private readonly Dictionary<long, float> _setWeaponFireTimeOverridesByItemId = new();
     public PracticeRoomChannelProtocol(
@@ -2049,7 +2052,8 @@ internal sealed partial class PracticeRoomChannelProtocol
         _hasLastGameMovementInputByte = false;
         _setCurrentHealthOverride = null;
         _setWalkSpeedOverride = null;
-        _setJumpHeightOverride = null;
+        _setJumpAirSpeedOverride = null;
+        _setJump2EndHeightOverride = null;
         _setBulletAmmoOneClipOverridesByItemId.Clear();
         _setWeaponFireTimeOverridesByItemId.Clear();
         StopKnifeAutoRearmLoop();
@@ -2698,12 +2702,27 @@ internal sealed partial class PracticeRoomChannelProtocol
 
 
 
-        if (key.Equals("jump", StringComparison.OrdinalIgnoreCase))
+        if (key.Equals("jump", StringComparison.OrdinalIgnoreCase) ||
+            key.Equals("airspeed", StringComparison.OrdinalIgnoreCase))
         {
-            _setJumpHeightOverride = value;
-            await RefreshLocalCharacterCreateWithPositionSaveAsync("set-jump");
+            _setJumpAirSpeedOverride = value;
+            await RefreshLocalCharacterCreateWithPositionSaveAsync("set-airspeed");
             Log.Information(
-                "In-game command {Command} handled from {Remote}: packetId={PacketId} localUid={LocalUid} jump={Jump}",
+                "In-game command {Command} handled from {Remote}: packetId={PacketId} localUid={LocalUid} airspeed={AirSpeed}",
+                SetCommandName,
+                _remoteLabel,
+                packetId,
+                _localGameUid,
+                FormatProtocolFloat(value));
+            return true;
+        }
+
+        if (key.Equals("jump2", StringComparison.OrdinalIgnoreCase))
+        {
+            _setJump2EndHeightOverride = value;
+            await RefreshLocalCharacterCreateWithPositionSaveAsync("set-jump2");
+            Log.Information(
+                "In-game command {Command} handled from {Remote}: packetId={PacketId} localUid={LocalUid} jump2EndHeight={Jump2EndHeight}",
                 SetCommandName,
                 _remoteLabel,
                 packetId,
@@ -8748,17 +8767,17 @@ internal sealed partial class PracticeRoomChannelProtocol
         var rollSlideScale = isLocalPlayer && _setWalkSpeedOverride.HasValue
             ? CharacterRollSlideScale * (walkSpeed / CharacterWalkSpeed)
             : CharacterRollSlideScale;
-        var jumpAirSpeed = isLocalPlayer ? _setJumpHeightOverride ?? CharacterJumpAirSpeed : CharacterJumpAirSpeed;
+        var jumpAirSpeed = isLocalPlayer ? _setJumpAirSpeedOverride ?? CharacterJumpAirSpeed : CharacterJumpAirSpeed;
         var flyMotionProfile = ResolveCharacterFlyMotionProfile(independentTrinketItems);
-        if (isLocalPlayer && _setJumpHeightOverride.HasValue)
+        if (isLocalPlayer && _setJump2EndHeightOverride is { } jump2EndHeight)
         {
-            var jumpInitialVelocityY = ResolveJumpInitialVelocityY(
-                _setJumpHeightOverride.Value,
+            var jump2InitialVelocityY = ResolveJump2InitialVelocityY(
+                jump2EndHeight,
                 flyMotionProfile.RiseAccelerationY,
                 flyMotionProfile.RiseTotalTime);
             flyMotionProfile = flyMotionProfile with
             {
-                RiseInitialVelocityY = jumpInitialVelocityY
+                RiseInitialVelocityY = jump2InitialVelocityY
             };
         }
 
@@ -8939,12 +8958,12 @@ internal sealed partial class PracticeRoomChannelProtocol
     {
         return string.Format(
             CultureInfo.InvariantCulture,
-            "motion=({0},{1},{2},{3}) jump2=(height:{4};v0:{5},{6};a0:{7},{8};aa:{9},{10};time:{11}) flyMode={12} flyPlan=(glideSpeed:{13};fallSpeed:{14};duration:{15};flightSpeed:{16};finalY:{17};cooldown:{18}) fly=(v0:{19},{20};a0:{21},{22};aa:{23},{24};time:{25}) actions=(fly:{26};takeoff:{27}) native=(extra:{28};flyAnim:{29};takeoff:{30})",
+            "motion=({0},{1},{2},{3}) jump2=(endHeight:{4};v0:{5},{6};a0:{7},{8};aa:{9},{10};time:{11}) flyMode={12} flyPlan=(glideSpeed:{13};fallSpeed:{14};duration:{15};flightSpeed:{16};finalY:{17};cooldown:{18}) fly=(v0:{19},{20};a0:{21},{22};aa:{23},{24};time:{25}) actions=(fly:{26};takeoff:{27}) native=(extra:{28};flyAnim:{29};takeoff:{30})",
             CharacterWalkSpeed,
             CharacterRollSlideScale,
             CharacterJumpAirSpeed,
             CharacterGravityScale,
-            EstimateRiseHeight(flyProfile),
+            EstimateRiseEndHeight(flyProfile),
             flyProfile.RiseInitialVelocityX,
             flyProfile.RiseInitialVelocityY,
             flyProfile.RiseAccelerationX,
@@ -8973,16 +8992,16 @@ internal sealed partial class PracticeRoomChannelProtocol
             flyProfile.TakeoffAnimationEnabled);
     }
 
-    private static float EstimateRiseHeight(CharacterFlyMotionProfile flyProfile)
+    private static float EstimateRiseEndHeight(CharacterFlyMotionProfile flyProfile)
     {
         return (flyProfile.RiseInitialVelocityY * flyProfile.RiseTotalTime) +
             (0.5f * flyProfile.RiseAccelerationY * flyProfile.RiseTotalTime * flyProfile.RiseTotalTime);
     }
 
-    private static float ResolveJumpInitialVelocityY(float targetHeight, float accelerationY, float totalTime)
+    private static float ResolveJump2InitialVelocityY(float targetEndHeight, float accelerationY, float totalTime)
     {
         var time = totalTime <= 0.01f ? CharacterJump2TotalTime : totalTime;
-        return (targetHeight - (0.5f * accelerationY * time * time)) / time;
+        return (targetEndHeight - (0.5f * accelerationY * time * time)) / time;
     }
 
     private static float EstimateFinalHorizontalSpeed(CharacterFlyMotionProfile flyProfile)

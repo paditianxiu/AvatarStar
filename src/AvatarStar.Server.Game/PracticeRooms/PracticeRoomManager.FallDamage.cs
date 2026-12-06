@@ -42,6 +42,14 @@ internal sealed partial class PracticeRoomManager
             DeviceUntil = now + 400;
         }
 
+        internal void TrackCannonLaunch()
+        {
+            // A new launch starts a fresh trajectory, even during earlier knockback grace.
+            ResetPosition();
+            KnockbackUntil = 0;
+            PositionSuppressedUntil = 0;
+        }
+
         internal void SuppressKnockback(long now)
         {
             ResetPosition();

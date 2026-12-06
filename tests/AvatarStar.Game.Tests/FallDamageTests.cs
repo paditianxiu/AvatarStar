@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Numerics;
 using System.Reflection;
 using AvatarStar.Server;
 using AvatarStar.Server.Game;
@@ -105,8 +106,131 @@ internal static class FallDamageTests
         }
         check(Health(fallUid) == 2000 && local.Any(p => Opcode(p) == 111) && remote.Any(p => Opcode(p) == 111),
             "a lethal fall uses the normal respawn for both clients");
+        await CheckNormalJumpAsync();
+        await CheckCannonFallAsync();
         manager.UnregisterGameChannel(room.RoomId, fallChannel, out _);
         manager.UnregisterGameChannel(room.RoomId, enemyChannel, out _);
+
+        async Task CheckCannonFallAsync()
+        {
+            manager.UpdateGamePosition(room.RoomId, enemyUid, new(30 * 256, 0, 256, null, null, null, DateTimeOffset.UtcNow));
+            if (!manager.TryGetExplosionOwner(room, fallChannel, fallUid, out var owner, out _))
+                throw new InvalidOperationException("The cannon fall test requires a live shooter.");
+
+            async Task Launch(BlastKind kind)
+            {
+                local.Clear();
+                remote.Clear();
+                manager.UpdateGamePosition(room.RoomId, fallUid, new(0, 0, 256, null, null, null, DateTimeOffset.UtcNow));
+                var blast = new WeaponExplosion(kind, 1, new(.6f, 0, 1), 5f, Vector3.UnitX, new Vector3(.6f, 0, 0), 0, false);
+                var result = await manager.ApplyWeaponExplosionAsync(owner, fallChannel, blast, 100, default);
+                if (!result.SelfPush || result.EnemyHits != 0 || !local.Any(p => Opcode(p) == 121))
+                    throw new InvalidOperationException($"Expected a native {kind} self-launch without splash targets.");
+            }
+
+            await Launch(BlastKind.Grenade);
+            await Report(fallChannel, 20f);
+            check(Health(fallUid) == 2000 && local.All(p => Opcode(p) != 120),
+                "grenade knockback still suppresses fall damage");
+
+            await Launch(BlastKind.Rocket);
+            await Position(16);
+            await Task.Delay(35);
+            await Position(8);
+            await Task.Delay(35);
+            await Position(0);
+            check(Health(fallUid) == 2000 && local.All(p => Opcode(p) != 120),
+                "rocket self-push and in-flight motion do not deal damage before landing");
+            await Task.Delay(35);
+            await Position(0);
+            using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2)))
+            {
+                while (!local.Any(p => Opcode(p) == 120) && !timeout.IsCancellationRequested) await Task.Delay(15);
+            }
+            await Report(fallChannel, 16f);
+            check(Health(fallUid) == 1880 && Health(enemyUid) == 2000 && local.Count(p => Opcode(p) == 120) == 1 &&
+                  remote.All(p => Opcode(p) == 110),
+                "rocket fall tracking supersedes earlier grenade grace and deducts 120 once for a 16m landing");
+
+            await Task.Delay(610);
+            await Launch(BlastKind.Launcher);
+            await Report(fallChannel, 10f);
+            check(Health(fallUid) == 1880 && local.All(p => Opcode(p) != 120),
+                "a low self-launch landing stays below the safe fall threshold");
+            await Launch(BlastKind.Launcher);
+            await Report(fallChannel, 20f);
+            await Report(fallChannel, 20f);
+            check(Health(fallUid) == 1620 && Health(enemyUid) == 2000 && local.Count(p => Opcode(p) == 120) == 1 && remote.IsEmpty,
+                "the client's launcher landing report deducts 260 once and reaches only the shooter");
+        }
+
+        async Task CheckNormalJumpAsync()
+        {
+            local.Clear();
+            remote.Clear();
+            var channelType = typeof(PracticeRoomChannelProtocol);
+            var refresh = channelType.GetMethod("RefreshLocalCharacterCreateAsync", Private)!;
+            var set = channelType.GetMethod("TryHandleSetCommandAsync", Private)!;
+            var sync = channelType.GetMethod("HandlePacket105GameSyncAsync", Private)!;
+            await (Task)refresh.Invoke(fallChannel, ["normal-jump-test"])!;
+            var original = local.Single(p => Opcode(p) == 103);
+            // The name and reserved string are length-prefixed. Air speed follows HP, walk and roll.
+            var nameLength = BitConverter.ToInt32(original, 12);
+            var airSpeedOffset = 51 + nameLength + BitConverter.ToInt32(original, 33 + nameLength);
+            check(BitConverter.ToSingle(original, airSpeedOffset) == 10f &&
+                  BitConverter.ToSingle(original, airSpeedOffset + 4) == 1.1f,
+                "SC103 uses the retail air speed and gravity scaling for ordinary jumps");
+
+            local.Clear();
+            await (Task)set.Invoke(fallChannel, [(short)105, "/set jump 12"])!;
+            var faster = local.Single(p => Opcode(p) == 103);
+            var expected = (byte[])original.Clone();
+            BitConverter.GetBytes(12f).CopyTo(expected, airSpeedOffset);
+            check(faster.SequenceEqual(expected), "the legacy jump override changes only horizontal air speed");
+
+            local.Clear();
+            await (Task)set.Invoke(fallChannel, [(short)105, "/set jump2 5"])!;
+            var jump2 = local.Single(p => Opcode(p) == 103);
+            check(jump2.AsSpan(0, airSpeedOffset + 8).SequenceEqual(faster.AsSpan(0, airSpeedOffset + 8)) &&
+                  !jump2.AsSpan(airSpeedOffset + 8).SequenceEqual(faster.AsSpan(airSpeedOffset + 8)),
+                "jump2 changes the takeoff curve independently of the ordinary movement fields");
+
+            local.Clear();
+            await (Task)set.Invoke(fallChannel, [(short)105, "/set airspeed 10"])!;
+            local.Clear();
+            // 9511, connection C2, normal jump from seq 1919 through landing at 1952.
+            // Strip the opcode to replay the exact CS105 payloads through the live packet handler.
+            string[] jumpFrames =
+            [
+                "0E0E000068F4E5FFA603EAF269BC", "0907518AF4F6FFA003EAF25BBC", "0E04E4F44E008A03",
+                "0D062EF58A007803EAF2F4BB", "100688F5C20064035FF36BB8", "1006E2F5E8005403A1F43EB3",
+                "0E063DF6FB00480372F58FB0", "0407414BF6FD0043037CF577B0", "0E069FF6FB002203CAF507B0",
+                "0E06E5F6EC0006030EF692AF", "0E063AF7C900E50235F66BAF", "10068EF79500C50279F63AAF",
+                "050751ABF77F00BE0283F64EAF", "0E0605F83200B40201F7B9AF", "0E0650F8E6FFAB0285F76DB0",
+                "0207525FF8E3FFA90293F78FB0"
+            ];
+            var expectedMoves = new List<byte[]>();
+            var rawHeights = new List<short>();
+            foreach (var hex in jumpFrames)
+            {
+                var payload = Convert.FromHexString(hex);
+                expectedMoves.Add([110, 0, fallUid, .. payload]);
+                await (Task)sync.Invoke(fallChannel, [new PacketReader(payload)])!;
+                if (!manager.TryFindGamePlayerPositionByName(room.RoomId, faller.Character.Name, out var position))
+                    throw new InvalidOperationException("The jump replay did not update the falling player's position.");
+                rawHeights.Add(position.Position.YRaw);
+            }
+
+            check(local.Count == jumpFrames.Length && remote.Count == jumpFrames.Length &&
+                  local.Zip(expectedMoves).All(pair => pair.First.SequenceEqual(pair.Second)) &&
+                  remote.Zip(expectedMoves).All(pair => pair.First.SequenceEqual(pair.Second)),
+                "ordinary jump CS105 samples echo and broadcast without coordinate or animation changes");
+            check(rawHeights[0] == -27 && rawHeights.Max() == 253 && rawHeights[^1] == -29 &&
+                  Health(fallUid) == 2000 && Health(enemyUid) == 2000,
+                "the 1.094m jump replay updates authority positions and does not damage either player");
+            local.Clear();
+            remote.Clear();
+        }
 
         (PracticeRoomChannelProtocol Channel, byte Uid, ConcurrentQueue<byte[]> Packets) Connect(
             PlayerStore.PlayerState player, byte team, short x)
