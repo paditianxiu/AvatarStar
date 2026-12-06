@@ -27,6 +27,18 @@ internal static class InventoryActionsTests
         check(pets == player.BuildPetCatalogue(1) && warehouse == player.BuildPetWarehouse(1),
             "lobby RPC routes the pet catalogue and warehouse to their actual payload builders");
 
+        foreach (var storageType in new[] { 5, 6 })
+        {
+            var avatarCard = player.Storages[storageType][1];
+            var tip = await sending.Rpc("tip_player_avatar", ("t", storageType.ToString()), ("pid", avatarCard.Pid));
+            check(tip.Contains($"id = \"{avatarCard.Pid}\"") && tip.Contains("type = 5\n") &&
+                  tip.Contains("avatar = {") && tip.Contains("slots = {") && !tip.Contains("error ="),
+                $"hovering a card in avatar storage {storageType} returns its tooltip");
+        }
+        var checkinTip = await sending.Rpc("tip_sys_checkin_reward", ("rewardId", "1"));
+        check(checkinTip.StartsWith("ok = 1\n") && checkinTip.Contains("leechdom_cardiac"),
+            "previewing a check-in reward returns its item details");
+
         var wing = Grant(2, 102, "wing23_indie", 20060, display: "翅膀 23", grade: 1);
         var wingTip = await sending.Rpc("tip_player_item", ("pid", wing.Pid));
         var shopWingTip = await sending.Rpc("tip_sys_item", ("sid", "20060"));
@@ -118,12 +130,17 @@ internal static class InventoryActionsTests
         var card = player.Storages[3].Values.Single(item => item.Sid == 624023);
         reply = await sending.Rpc("player_item_count", ("t", "3"), ("sid", "624023"));
         check(reply.StartsWith("count = 1"), "item count uses actual storage and SID");
+        var discountBeforePreview = player.Character.ShopDiscountUntil;
+        _ = await sending.Rpc("tip_player_avatar", ("pid", card.Pid));
+        check(player.FindInventoryItemByPid(card.Pid) is not null && player.Character.ShopDiscountUntil == discountBeforePreview,
+            "a tooltip request cannot consume a discount card or activate its buff");
         reply = await sending.RpcInMemory("use_card", ("itemId", card.Pid));
         check(reply.StartsWith("ok = 1") && reply.Contains("lobby/card_month_discount") &&
               player.FindInventoryItemByPid(card.Pid) is null, "card consumption activates a real lobby buff");
         var expires = player.Character.ShopDiscountUntil;
         reply = await sending.Rpc("use_card", ("itemId", card.Pid));
-        check(reply.StartsWith("ok = 0") && player.Character.ShopDiscountUntil == expires, "the same card cannot be replayed");
+        check(reply.Contains("msgbox_common_conditionkey_001") && player.Character.ShopDiscountUntil == expires,
+            "using an exhausted discount card returns a generic operation failure");
         check(PlayerStore.PlayerState.FromSnapshot(player.ToSnapshot()).Character.ShopDiscountUntil == expires,
             "the month-card expiration is stored with the character");
         reply = await sending.Rpc("shop_buy", ("buy", $"3,106,624023,{cardPrice.PriceId}"));

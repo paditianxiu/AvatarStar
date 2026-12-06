@@ -3658,8 +3658,6 @@ internal partial class GameClient
                 return;
             }
 
-            case "tip_sys_checkin_reward":
-            case "tip_player_avatar":
             case "use_card":
             {
                 var player = GetActivePlayerStateOrDefault();
@@ -3673,7 +3671,7 @@ internal partial class GameClient
                 }
                 else
                 {
-                    writer.WriteString("ok = 0\nerror = \"msgbox_common_conditionkey_028\"");
+                    writer.WriteString("ok = 0\nerror = \"msgbox_common_conditionkey_001\"");
                 }
                 await SendAsync(writer);
                 return;
@@ -3689,6 +3687,8 @@ internal partial class GameClient
                 return;
             }
 
+            case "tip_sys_checkin_reward":
+            case "tip_player_avatar":
             case "tip_sys_avatar":
             case "tip_sys_gift":
             case "tip_player_item":
