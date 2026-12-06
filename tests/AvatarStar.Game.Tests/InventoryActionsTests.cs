@@ -170,7 +170,7 @@ internal static class InventoryActionsTests
         }
     }
 
-    private sealed class LobbySocket(Socket sender, Socket receiver, GameClient client) : IDisposable
+    internal sealed class LobbySocket(Socket sender, Socket receiver, GameClient client) : IDisposable
     {
         private readonly NetworkStream _stream = new(receiver, ownsSocket: false);
         private uint _decode = 0x57495442;

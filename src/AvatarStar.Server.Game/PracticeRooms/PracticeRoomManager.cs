@@ -1147,6 +1147,7 @@ internal sealed partial class PracticeRoomManager
         bool includeSelf,
         string trigger)
     {
+        var bossChanges = new SamuraiCombatBatch();
         GameHealAction[] heals;
         KeyValuePair<PracticeRoomChannelProtocol, byte>[] targets;
         var healerHealth = 0;
@@ -1224,8 +1225,10 @@ internal sealed partial class PracticeRoomManager
                 }
 
                 var previousHealth = player.CurrentHealth;
-                var effectiveHeal = player.Profession.ModifyHealing(healAmount, Environment.TickCount64);
+                var now = Environment.TickCount64;
+                var effectiveHeal = player.Profession.ModifyHealing(ApplyBossHealingBonus(healer, healAmount, now), now);
                 player.CurrentHealth = Math.Min(player.MaxHealth, player.CurrentHealth + effectiveHeal);
+                UpdateBossHealthNoLock(player, bossChanges, now);
                 healed.Add(new GameHealAction(
                     HealerUid: healerUid,
                     HealedUid: player.Uid,
@@ -1268,6 +1271,7 @@ internal sealed partial class PracticeRoomManager
                     // health and teleported them back to the last position the server knew.
                     await target.Key.SendPacket184GameHealthAsync(heal.HealerUid, heal.HealedUid, heal.HealedHealth, trigger);
                 }
+                foreach (var buff in bossChanges.BossBuffs) await target.Key.SendBossBuffAsync(buff);
 
                 sent++;
             }
@@ -2550,7 +2554,7 @@ internal sealed partial class PracticeRoomManager
         }
 
         var action = ApplyCombatDamageNoLock(room, attacker, victim, damage, true,
-            ResolveKnockback(attacker, victim, hitRule), combat, Environment.TickCount64, weaponHit, hitRule);
+            ResolveKnockback(attacker, victim, hitRule), combat, Environment.TickCount64, playersByUid, weaponHit, hitRule);
         return new GameDamageAttempt(
             action,
             reason,
@@ -3413,6 +3417,7 @@ internal sealed partial class PracticeRoomManager
         public BlastMotion? ActiveBlastMotion { get; set; }
         public SamuraiCombatState Samurai { get; } = new();
         public ProfessionCombatState Profession { get; } = new();
+        public BossCombatState Boss { get; } = new();
     }
 
     internal sealed class PracticeRoomSession

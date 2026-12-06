@@ -3,6 +3,243 @@
     "version": "generated",
     "lastUpdated": "2026-11-07",
     "categories": {
+      "Item_book": {
+        "items": [
+          {
+            "sid": 823,
+            "resource": "book_worldview01",
+            "display": "远征之路",
+            "description": "为了协助冒险者，指引他们的远征之路，范尼教授编写了这本书，里面详细阐述了冒险远征的要点和远征的必备条件。",
+            "grade": 3,
+            "type": 3,
+            "subtype": 104,
+            "subType": 104,
+            "level": 1,
+            "occupation": 0,
+            "quantity": 10,
+            "isLimited": false,
+            "prices": [
+              {
+                "priceId": 345,
+                "currency": 1,
+                "price": 11000,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0,
+                "count": 10
+              },
+              {
+                "priceId": 346,
+                "currency": 2,
+                "price": 10,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0,
+                "count": 10
+              },
+              {
+                "priceId": 347,
+                "currency": 4,
+                "price": 10,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0,
+                "count": 10
+              }
+            ],
+            "tip": {
+              "display": "远征之路",
+              "battleForce": 0,
+              "effect": ""
+            },
+            "count": 10,
+            "num": 10
+          },
+          {
+            "sid": 624021,
+            "resource": "book_boss_01",
+            "display": "笔记:蓝魔前哨",
+            "description": "这应该是一些冒险家留下来的笔记，上面记述着他们在冒险过程中的经验，还有应对boss的策略和打法。",
+            "grade": 3,
+            "type": 3,
+            "subtype": 104,
+            "level": 1,
+            "occupation": 0,
+            "quantity": 10,
+            "prices": [
+              {
+                "priceId": 1000008243,
+                "currency": 1,
+                "price": 300,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0,
+                "count": 10
+              }
+            ],
+            "subType": 104,
+            "tip": {
+              "effect": "鼠标右键点击可以打开此书，阅读它，会让你更加了解boss的战斗特点和对应打法。这本书也可以做为\"副本精通\"的强化材料，并在副本通关后的翻牌系统中获得。",
+              "display": "笔记:蓝魔前哨"
+            },
+            "count": 10,
+            "num": 10
+          },
+          {
+            "sid": 624022,
+            "resource": "book_boss_02",
+            "display": "笔记:炼狱谷",
+            "description": "这应该是一些冒险家留下来的笔记，上面记述着他们在冒险过程中的经验，还有应对boss的策略和打法。",
+            "grade": 3,
+            "type": 3,
+            "subtype": 104,
+            "level": 1,
+            "occupation": 0,
+            "quantity": 10,
+            "prices": [
+              {
+                "priceId": 1000008733,
+                "currency": 1,
+                "price": 300,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0,
+                "count": 10
+              }
+            ],
+            "subType": 104,
+            "tip": {
+              "effect": "鼠标右键点击可以打开此书，阅读它，会让你更加了解boss的战斗特点和对应打法。这本书也可以做为\"副本精通\"的强化材料，并在副本通关后的翻牌系统中获得。",
+              "display": "笔记:炼狱谷"
+            },
+            "count": 10,
+            "num": 10
+          },
+          {
+            "sid": 624024,
+            "resource": "book_boss_03",
+            "display": "冒险笔记之“巨颚奴役者”战报",
+            "description": "这应该是一些冒险家留下来的笔记，上面记述着他们在冒险过程中的经验，还有应对boss的策略和打法。",
+            "grade": 3,
+            "type": 3,
+            "subtype": 104,
+            "level": 1,
+            "occupation": 0,
+            "quantity": 10,
+            "prices": [
+              {
+                "priceId": 1000013273,
+                "currency": 1,
+                "price": 300,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0,
+                "count": 10
+              }
+            ],
+            "subType": 104,
+            "tip": {
+              "effect": "鼠标右键点击可以打开此书，阅读它，会让你更加了解boss的战斗特点和对应打法。这本书也可以做为\"副本精通\"的强化材料，并在副本通关后的翻牌系统中获得。",
+              "display": "冒险笔记之“巨颚奴役者”战报"
+            },
+            "count": 10,
+            "num": 10
+          },
+          {
+            "sid": 624025,
+            "resource": "book_boss_04",
+            "display": "冒险笔记之“奔塔蒂斯号”战报",
+            "description": "这应该是一些冒险家留下来的笔记，上面记述着他们在冒险过程中的经验，还有应对boss的策略和打法。",
+            "grade": 3,
+            "type": 3,
+            "subtype": 104,
+            "level": 1,
+            "occupation": 0,
+            "quantity": 10,
+            "prices": [
+              {
+                "priceId": 1000015483,
+                "currency": 1,
+                "price": 300,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0,
+                "count": 10
+              }
+            ],
+            "subType": 104,
+            "tip": {
+              "effect": "鼠标右键点击可以打开此书，阅读它，会让你更加了解boss的战斗特点和对应打法。这本书也可以做为\"副本精通\"的强化材料，并在副本通关后的翻牌系统中获得。",
+              "display": "冒险笔记之“奔塔蒂斯号”战报"
+            },
+            "count": 10,
+            "num": 10
+          }
+        ]
+      },
       "Equip_stick_sh": {
         "items": [
           {

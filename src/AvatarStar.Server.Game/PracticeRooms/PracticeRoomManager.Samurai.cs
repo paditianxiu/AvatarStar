@@ -13,6 +13,7 @@ internal sealed partial class PracticeRoomManager
         public List<BlastMotion> BlastMotions { get; } = [];
         public List<GameBlastPush> NativeBlastPushes { get; } = [];
         public List<GameHealAction> Healing { get; } = [];
+        public List<BossBuffChange> BossBuffs { get; } = [];
         public List<SamuraiBuffChange> Buffs { get; } = [];
         public List<SamuraiMove> Moves { get; } = [];
     }
@@ -70,7 +71,7 @@ internal sealed partial class PracticeRoomManager
                 var push = skillId is SamuraiSkills.IaiSlash or SamuraiSkills.WindCut
                     ? new GameKnockbackAction(GameKnockbackAction.BlowUpBuffType, forward.X * 3f, 0.5f, forward.Y * 3f)
                     : (GameKnockbackAction?)null;
-                ApplyCombatDamageNoLock(room, player, enemy, SamuraiSkills.Damage(skillId, level), false, push, batch, now);
+                ApplyCombatDamageNoLock(room, player, enemy, SamuraiSkills.Damage(skillId, level), false, push, batch, now, players);
             }
             if (skillId == SamuraiSkills.WindStep && player.CurrentHealth > 0 && room.Scores.Result is null)
                 MoveSamuraiNoLock(player, start + new Vector3(forward.X, 0, forward.Y) * SamuraiSkills.StepDistance, batch);
@@ -116,7 +117,7 @@ internal sealed partial class PracticeRoomManager
 
     private static GameDamageAction ApplyCombatDamageNoLock(PracticeRoomSession room, GamePlayerRuntime attacker, GamePlayerRuntime victim,
         int damage, bool weapon, GameKnockbackAction? push, SamuraiCombatBatch batch, long now,
-        GameWeaponHit? weaponHit = null, GameDamageHitRule? hitRule = null, GameExplosionImpact? explosion = null,
+        Dictionary<byte, GamePlayerRuntime> roomPlayers, GameWeaponHit? weaponHit = null, GameDamageHitRule? hitRule = null, GameExplosionImpact? explosion = null,
         bool weaponDamagePrepared = false)
     {
         batch.Generation = room.Scores.Generation;
@@ -126,6 +127,8 @@ internal sealed partial class PracticeRoomManager
             if (hitRule is { } rule)
                 damage = attacker.Profession.ApplyCritical(damage, rule.CriticalRate, rule.CriticalMultiplier, Random.Shared.NextDouble());
         }
+        if (weapon && attacker != victim && attacker.Boss.SkillId == BossSkillCatalog.HellFire && IsBossLowHealth(attacker))
+            damage = Math.Max(1, (int)MathF.Round(damage * 1.20f));
         var incomingDamage = damage;
         var guard = 0;
         Vector3 counterTarget = default;
@@ -143,7 +146,10 @@ internal sealed partial class PracticeRoomManager
             }
         }
         var health = victim.CurrentHealth;
-        damage = Math.Min(victim.MaxHealth, victim.Profession.Mitigate(damage, now));
+        if (victim.Boss.SkillId == BossSkillCatalog.IronWall && IsBossLowHealth(victim))
+            damage = Math.Max(1, (int)MathF.Round(damage * .75f));
+        damage = victim.Profession.Mitigate(damage, now);
+        damage = Math.Min(victim.MaxHealth, ApplyBossBarrierNoLock(victim, damage, batch, out var barrierBurst));
         victim.CurrentHealth = Math.Max(0, health - damage);
         var killed = health > 0 && victim.CurrentHealth == 0;
         if (!killed && attacker != victim) victim.Profession.StoreDamage(incomingDamage, victim.MaxHealth);
@@ -164,10 +170,22 @@ internal sealed partial class PracticeRoomManager
         var action = new GameDamageAction(attacker.Uid, victim.Uid, damage, victim.CurrentHealth,
             victim.MaxHealth, killed, push, weapon ? weaponHit : null, killScore, explosion);
         batch.Damage.Add(action);
+        UpdateBossHealthNoLock(victim, batch, now);
+        if (barrierBurst && !killed && room.Scores.Result is null)
+        {
+            foreach (var enemy in roomPlayers.Values.OrderBy(player => player.Uid))
+            {
+                if (enemy.CurrentHealth <= 0 || !IsEnemyTeam(ResolveGamePlayerTeamId(room, victim), ResolveGamePlayerTeamId(room, enemy)) ||
+                    !BossTargetsInRange(victim, enemy, BossAreaRadius)) continue;
+                ApplyCombatDamageNoLock(room, victim, enemy, BossBarrierCapacity, false, null, batch, now, roomPlayers);
+                if (room.Scores.Result is not null || victim.CurrentHealth <= 0) break;
+            }
+        }
         if (killed)
         {
             ClearSamuraiEffects(victim, batch);
             victim.Profession.ClearLifeEffects();
+            ClearBossLifeNoLock(victim, batch, now);
             if (attacker.Samurai.OnKill(now))
                 batch.Buffs.Add(new(attacker.Uid, SamuraiSkills.BushidoBuff, attacker.Samurai.BushidoUntil, attacker.Samurai));
         }
@@ -176,7 +194,7 @@ internal sealed partial class PracticeRoomManager
             MoveSamuraiNoLock(victim, counterTarget, batch);
             // Each guard is consumed before the follow-up; two guarded players cannot loop forever.
             ApplyCombatDamageNoLock(room, victim, attacker, SamuraiSkills.Damage(SamuraiSkills.BladeGuard, guard),
-                false, null, batch, now);
+                false, null, batch, now, roomPlayers);
         }
         return action;
     }
@@ -231,6 +249,7 @@ internal sealed partial class PracticeRoomManager
                     await target.SendBlastPushOnlyAsync(roomId, push);
                 foreach (var heal in batch.Healing)
                     await target.SendPacket184GameHealthAsync(heal.HealerUid, heal.HealedUid, heal.HealedHealth, "profession-health");
+                foreach (var buff in batch.BossBuffs) await target.SendBossBuffAsync(buff);
                 foreach (var buff in batch.Buffs)
                 {
                     if (buff.Deadline > 0)

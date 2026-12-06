@@ -1982,6 +1982,36 @@ internal partial class GameClient
                 return;
             }
 
+            case "boss_skill_list":
+                writer.WriteString(BuildBossSkillGallery());
+                await SendAsync(writer);
+                return;
+            case "boss_skill_activate":
+                await ActivateBossSkillAsync(writer, rpcArgs);
+                return;
+            case "tip_sys_skill" when ResolveBossSkillTipPayload(GetIntArg(rpcArgs, "sid", 0)) is { } bossTip:
+                writer.WriteString(bossTip);
+                await SendAsync(writer);
+                return;
+            case "proficient_local_info":
+            case "rpc_get_area":
+                writer.WriteString(BuildMasteryArea(GetActivePlayerStateOrDefault()));
+                await SendAsync(writer);
+                return;
+            case "proficient_level_info":
+            case "rpc_get_map":
+                writer.WriteString(BuildMasteryMaps());
+                await SendAsync(writer);
+                return;
+            case "proficient_property":
+            case "rpc_get_master_property":
+                await HandleBossMasteryAsync(writer, rpcArgs, change: false);
+                return;
+            case "player_level_proficient":
+            case "rpc_get_after_press_master_btn":
+                await HandleBossMasteryAsync(writer, rpcArgs, change: true);
+                return;
+
             case "skill_list":
             {
                 var player = GetActivePlayerStateOrDefault();
@@ -1989,7 +2019,9 @@ internal partial class GameClient
                 var occupation = Math.Clamp(player.Character.Occupation, 0, 4);
                 var definitions = SkillCatalog.GetSkills(occupation);
 
-                var skills = new object[definitions.Count];
+                var bossSkills = GetUnlockedBossSkillEntries(player);
+                var skills = new object[definitions.Count + bossSkills.Length];
+                bossSkills.CopyTo(skills, definitions.Count);
                 for (var i = 0; i < definitions.Count; i++)
                 {
                     var definition = definitions[i];
@@ -2016,7 +2048,7 @@ internal partial class GameClient
                     $"resetMaxLevel = {SkillCatalog.ResetMaxLevel}\n" +
                     "costMap = " + LuaSerializer.Serialize(costMap) + "\n" +
                     "skills = " + LuaSerializer.Serialize(skills) + "\n" +
-                    "bossList = {}");
+                    "bossList = " + LuaSerializer.Serialize(bossSkills));
                 await SendAsync(writer);
                 return;
             }
@@ -3688,6 +3720,10 @@ internal partial class GameClient
                     ? ShopItemDatabase.MatchWeapon(invItem.Sid, invItem.Resource, invItem.Subtype)
                     : null;
                 var item = weapon ?? ShopItemDatabase.GetShopItem(sid);
+                if (item is null && BossSkillCatalog.Maps.FirstOrDefault(skill => skill.BookSid == sid) is { } masteryBook)
+                {
+                    ShopItemDatabase.TryGetShopItemByResource(masteryBook.BookResource, out item);
+                }
                 if (item == null && invItem is { Resource.Length: > 0 } && ShopItemDatabase.TryGetShopItemByResource(invItem.Resource, out var byRes))
                 {
                     item = byRes;

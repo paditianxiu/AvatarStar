@@ -404,7 +404,7 @@ internal sealed partial class PracticeRoomManager
             actor.LastShoot = shoot; frame.Shots.Add(shoot);
             if (offset.Length() <= (weapon.Subtype == 4 ? 1.1f : .65f))
                 ApplyCombatDamageNoLock(room, actor, target, PracticeRoomChannelProtocol.ResolveGameWeaponDamage(weapon), true,
-                    null, frame.Combat, now, new GameWeaponHit(shoot, PlayShot: true),
+                    null, frame.Combat, now, players, new GameWeaponHit(shoot, PlayShot: true),
                     PracticeRoomChannelProtocol.ResolveGameWeaponHitRule(weapon));
         }
         return frame;

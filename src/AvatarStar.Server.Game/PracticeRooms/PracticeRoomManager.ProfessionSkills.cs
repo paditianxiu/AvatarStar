@@ -13,6 +13,7 @@ internal sealed partial class PracticeRoomManager
 
             var character = state?.Character;
             var occupation = character?.Id == actor.CharacterId ? character.Occupation : -1;
+            actor.Boss.SkillId = character?.Id == actor.CharacterId ? state!.ActiveBossSkillId : 0;
             actor.Profession.PerseveranceLevel = occupation == 1 ? state!.GetSkillLevel(7) : 0;
             actor.Profession.DamageConverterLevel = occupation == 1 ? state!.GetSkillLevel(12) : 0;
             actor.Profession.FatalShotLevel = occupation == 2 ? state!.GetSkillLevel(5) : 0;
@@ -76,6 +77,7 @@ internal sealed partial class PracticeRoomManager
             var now = Environment.TickCount64;
             batch.Generation = room.Scores.Generation;
             caster.CurrentHealth -= cost;
+            UpdateBossHealthNoLock(caster, batch, now);
             caster.Profession.ConductionUntil = now + 10_000;
             batch.Healing.Add(new(casterUid, casterUid, -cost, caster.CurrentHealth, caster.MaxHealth));
             ApplyProfessionHealingNoLock(caster, ally, caster.Profession.ResolveConductionHeal(cost), batch, now);
@@ -90,7 +92,9 @@ internal sealed partial class PracticeRoomManager
         if (amount <= 0 || target.CurrentHealth <= 0 || target.CurrentHealth >= target.MaxHealth) return;
 
         var previous = target.CurrentHealth;
-        target.CurrentHealth = Math.Min(target.MaxHealth, previous + target.Profession.ModifyHealing(amount, now));
+        var effectiveHeal = target.Profession.ModifyHealing(ApplyBossHealingBonus(healer, amount, now), now);
+        target.CurrentHealth = Math.Min(target.MaxHealth, previous + effectiveHeal);
+        UpdateBossHealthNoLock(target, batch, now);
         batch.Healing.Add(new(healer.Uid, target.Uid, target.CurrentHealth - previous, target.CurrentHealth, target.MaxHealth));
     }
 
@@ -112,7 +116,7 @@ internal sealed partial class PracticeRoomManager
 
     private static bool HasPendingProfessionEffects(GamePlayerRuntime player) =>
         player.CurrentHealth > 0 && (player.Profession.NextRecoveryAt > 0 || player.Profession.Poison is not null ||
-            player.Profession.CanReleaseStoredDamage(player.MaxHealth) || HasPendingPetHealing(player));
+            player.Profession.CanReleaseStoredDamage(player.MaxHealth) || HasPendingPetHealing(player) || HasPendingBossEffects(player));
 
     private static bool HasPendingPetHealing(GamePlayerRuntime player) => player.Profession.PetSkillLevel > 0 &&
         (player.Profession.PetHealTicksLeft > 0 || player.CurrentHealth <= player.MaxHealth / 2);
@@ -150,7 +154,7 @@ internal sealed partial class PracticeRoomManager
         var damage = actor.Profession.ReleaseStoredDamage(actor.MaxHealth);
         foreach (var (enemy, _) in enemies)
         {
-            ApplyCombatDamageNoLock(room, actor, enemy, damage, false, null, batch, now);
+            ApplyCombatDamageNoLock(room, actor, enemy, damage, false, null, batch, now, players);
             if (room.Scores.Result is not null) break;
         }
     }
@@ -185,11 +189,13 @@ internal sealed partial class PracticeRoomManager
                             IsEnemyTeam(ResolveGamePlayerTeamId(room, source!), ResolveGamePlayerTeamId(room, player)))
                         {
                             ApplyCombatDamageNoLock(room, source!, player, player.Profession.ResistPoison(poison.Damage),
-                                false, null, batch, now);
+                                false, null, batch, now, players);
                             if (room.Scores.Result is not null) break;
                         }
                     }
 
+                    TickBossEffectsNoLock(room, players, player, batch, now);
+                    if (room.Scores.Result is not null) break;
                     TryReleaseStoredDamageNoLock(room, players, player, batch, now);
                     if (room.Scores.Result is not null) break;
 
@@ -202,7 +208,8 @@ internal sealed partial class PracticeRoomManager
                 }
             }
 
-            if (batch.Healing.Count > 0 || batch.Damage.Count > 0) await BroadcastSamuraiCombatAsync(key.RoomId, batch);
+            if (batch.Healing.Count > 0 || batch.Damage.Count > 0 || batch.BossBuffs.Count > 0)
+                await BroadcastSamuraiCombatAsync(key.RoomId, batch);
         }
     }
 
@@ -243,7 +250,7 @@ internal sealed partial class PracticeRoomManager
                 {
                     var scale = Math.Clamp(1f - Vector3.Distance(position, targetPosition) / 8f, 0f, 1f);
                     var damage = Math.Max(1, (int)MathF.Round(baseDamage * scale));
-                    ApplyCombatDamageNoLock(room, caster, target, damage, false, null, batch, Environment.TickCount64);
+                    ApplyCombatDamageNoLock(room, caster, target, damage, false, null, batch, Environment.TickCount64, players);
                     if (room.Scores.Result is not null) break;
                 }
             }

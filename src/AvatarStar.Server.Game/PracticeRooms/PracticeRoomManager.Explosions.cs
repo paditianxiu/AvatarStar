@@ -260,7 +260,7 @@ internal sealed partial class PracticeRoomManager
                 var splashDamage = MathF.Round(baseDamage * falloff * wallFactor);
                 var adjustedDamage = Math.Max(1, (int)MathF.Round(splashDamage * armorFactor));
                 ApplyCombatDamageNoLock(room, attacker, victim, adjustedDamage, true, null, batch, now,
-                    hitRule: rule, explosion: impact, weaponDamagePrepared: true);
+                    players, hitRule: rule, explosion: impact, weaponDamagePrepared: true);
                 if (!nativePush && hasPush && victim.CurrentHealth > 0)
                     QueueBlastMotion(victim, owner.Generation, feet, push, batch);
                 if (room.Scores.Result is not null) break;
