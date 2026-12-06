@@ -1355,6 +1355,16 @@ public class ShopItemDatabase
     }
 
     /// <summary>获取单个商品</summary>
+    internal static ShopItem? MatchWeapon(int sid, string resource, int subtype)
+    {
+        var exact = GetShopItem(sid);
+        if (exact?.Type == ItemType.Equipment && exact.Subtype == subtype &&
+            string.Equals(exact.Resource, resource, StringComparison.OrdinalIgnoreCase)) return exact;
+
+        return TryGetShopItemByResource(resource, out var fallback) && fallback.Type == ItemType.Equipment &&
+            fallback.Subtype == subtype ? fallback : null;
+    }
+
     public static ShopItem? GetShopItem(int sid)
     {
         return Items.TryGetValue(sid, out var item) ? item : null;

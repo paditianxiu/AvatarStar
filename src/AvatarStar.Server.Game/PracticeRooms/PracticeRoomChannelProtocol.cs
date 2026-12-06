@@ -1213,6 +1213,9 @@ internal sealed partial class PracticeRoomChannelProtocol
             case ChannelState.InGame when packetId == 106:
                 await HandlePacket106GameActionPoseAsync(reader);
                 break;
+            case ChannelState.InGame when packetId == 107:
+                await HandleGrenadeLauncherDetonationAsync(reader);
+                break;
             case ChannelState.InGame when packetId == 112:
                 await HandlePacket112GameActionVectorAsync(reader);
                 break;
@@ -1239,6 +1242,9 @@ internal sealed partial class PracticeRoomChannelProtocol
                 break;
             case ChannelState.InGame when packetId == GameSkillActivateRequestPacketId:
                 await HandlePacket136GameSkillActivateAsync(reader);
+                break;
+            case ChannelState.InGame when packetId == 151:
+                _pendingProfessionDevice?.TryReport(reader.RemainingSpan, Environment.TickCount64);
                 break;
             case ChannelState.InGame when packetId == GameSkillCastRequestPacketId:
                 await HandlePacket152GameSkillCastAsync(reader);
@@ -2050,6 +2056,8 @@ internal sealed partial class PracticeRoomChannelProtocol
         StopKnifeAutoRearmLoop();
         StopGameMatchTimerLoop();
         StopHealingBeaconLoops();
+        _professionSkillCasts.Clear();
+        _pendingProfessionDevice = null;
     }
 
     private async Task HandlePacket6RoomChangeOptionAsync(PacketReader reader)
@@ -2340,6 +2348,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             ResolveGameTeamId(localMember),
             ResolveLocalGamePlayerMaxHealth(localPlayerState?.Character));
         _practiceRoomManager.ConfigureSamurai(room.RoomId, _localGameUid, localPlayerState);
+        _practiceRoomManager.ConfigureProfessionSkills(room.RoomId, _localGameUid, localPlayerState);
         UpdateLocalGameSpawnPosition(room, overwriteExisting: true, source);
         _localPlayerEnterPacketSent = false;
         _gameScoreSnapshotSent = false;
@@ -2371,6 +2380,8 @@ internal sealed partial class PracticeRoomChannelProtocol
         StopKnifeAutoRearmLoop();
         StopGameMatchTimerLoop();
         StopHealingBeaconLoops();
+        _professionSkillCasts.Clear();
+        _pendingProfessionDevice = null;
 
         if (!UseLegacyHotbarBootstrapSequence)
         {
@@ -3562,34 +3573,36 @@ internal sealed partial class PracticeRoomChannelProtocol
         }
 
         var room = _currentGameRoom;
-        var slotSummary = DescribeGameEquipmentSlot(room, slot);
-        var skillId = ResolveGameEquipmentSkillId(room, slot);
-        var definition = ResolveGameEquipmentSkillDefinition(room, slot);
+        if (room is null || !_practiceRoomManager.CanCastProfessionSkill(room.RoomId, _localGameUid)) return;
 
-        if (definition?.Id == SamuraiSkills.Counter) return;
-        if (definition is not null && SamuraiSkills.IsSamurai(definition.Id))
+        var slotSummary = DescribeGameEquipmentSlot(room, slot);
+        var definition = ResolveGameEquipmentSkillDefinition(room, slot);
+        var skillLevel = ResolveGameEquipmentSkillLevel(room, slot);
+        if (definition is null || definition.Id == SamuraiSkills.Counter || skillLevel <= 0) return;
+        var skillId = definition.Id;
+
+        if (SamuraiSkills.IsSamurai(skillId))
         {
-            var state = room is null ? null : GetLocalPlayerState(room);
-            var level = ResolveGameEquipmentSkillLevel(room, slot);
-            if (room is null || state is null || !_practiceRoomManager.TryActivateSamurai(
-                    room.RoomId, this, _localGameUid, state, definition.Id, level, out var combat))
+            var state = GetLocalPlayerState(room);
+            if (state is null || !_practiceRoomManager.TryActivateSamurai(
+                    room.RoomId, this, _localGameUid, state, skillId, skillLevel, out var combat))
                 return;
             await SendPacket160GameSkillActivateAsync(_localGameUid, slot, "samurai");
             await _practiceRoomManager.BroadcastGameSkillActivateAsync(room.RoomId, this,
-                _localGameUid, slot, definition.Id, -1, level, "samurai");
+                _localGameUid, slot, skillId, -1, skillLevel, "samurai");
             await _practiceRoomManager.BroadcastSamuraiCombatAsync(room.RoomId, combat);
             return;
         }
+
+        if (!_professionSkillCasts.TryActivate(definition, skillLevel, slot, Environment.TickCount64)) return;
 
         // Packet155 closes ability states, so whatever the previous quick slot left open is closed
         // first, exactly like the retail server (its packet155 for the old ability id arrives right
         // before the packet160 acknowledgement of the new slot).
         var closedAbilityCount = await CloseOpenSkillAbilitiesAsync("packet136");
         await SendPacket160GameSkillActivateAsync(_localGameUid, slot, "packet136-local");
-        var buffId = definition?.BuffId ?? -1;
-        var skillLevel = ResolveGameEquipmentSkillLevel(room, slot);
-        var effectOpenSent = definition is not null &&
-            await SendPacket162SkillEffectOpenAsync(definition.Id, slot, buffId, skillLevel, "packet136-local");
+        var buffId = definition.BuffId;
+        var effectOpenSent = await SendPacket162SkillEffectOpenAsync(definition.Id, slot, buffId, skillLevel, "packet136-local");
         // The packet162 frame carries the ability parameters and is what opens the ability on the
         // client, so the ability id it opened is remembered and closed when a later activation
         // replaces it - but only for the abilities the retail server really replaces (see
@@ -3598,7 +3611,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         // until the match ends, so closing them on the next press would end an effect the retail
         // server keeps running.
         var abilityOpened = effectOpenSent && buffId >= 0;
-        if (abilityOpened && definition is not null && SkillAbilityReplacedOnNextActivation(definition.Id))
+        if (abilityOpened && SkillAbilityReplacedOnNextActivation(definition.Id))
         {
             _openSkillAbilityIds.Add((byte)buffId);
         }
@@ -3619,7 +3632,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         var castSeconds = 0f;
         if (abilityStateReply && buffId >= 0)
         {
-            castSeconds = SkillAbilityMode == GameSkillAbilityMode.CastTime && definition is not null
+            castSeconds = SkillAbilityMode == GameSkillAbilityMode.CastTime
                 ? ResolveSkillEffectCastTimeSeconds(definition.Id)
                 : 0f;
             ScheduleSkillAbilityOpen((byte)buffId, castSeconds, "packet136-ability");
@@ -3703,29 +3716,32 @@ internal sealed partial class PracticeRoomChannelProtocol
         // payload, and their quick slot opened no packet162/155 ability state at all. The packet185
         // frame itself is per ability (kind + parameter), so the skill and its invested level travel
         // with the relay instead of every placement reusing the Trap frame.
-        var castBuffId = ResolveGameEquipmentSkillBuffId(room, castSlot);
-        var castSkillId = ResolveGameEquipmentSkillId(room, castSlot);
+        var definition = ResolveGameEquipmentSkillDefinition(room, castSlot);
+        if (room is null || definition is null || ResolveGameSkillCastWorldPosition(payload) is not { } position ||
+            !_practiceRoomManager.CanCastProfessionSkill(room.RoomId, _localGameUid) ||
+            !_professionSkillCasts.TryRelease(definition.Id, castSlot, Environment.TickCount64)) return;
+
+        var device = new PlacedProfessionDevice(new System.Numerics.Vector3(position.X, position.Y, position.Z), Environment.TickCount64);
+        _pendingProfessionDevice = device;
+
+        var castBuffId = definition.BuffId;
+        var castSkillId = definition.Id;
         var castSkillLevel = ResolveGameEquipmentSkillLevel(room, castSlot);
-        // Samurai effects resolve atomically on 136; a replayed 152 cannot repeat the hit.
-        if (SamuraiSkills.IsSamurai(castSkillId) || castSkillId == SamuraiSkills.Counter) return;
-        var broadcastCount = room is null
-            ? 0
-            : await _practiceRoomManager.BroadcastGameSkillCastAsync(
-                room.RoomId,
-                _localGameUid,
-                payload,
-                castSkillId,
-                castSkillLevel,
-                "packet152");
-        if (room is not null && castSkillId == GuardianHealingBeaconSkillId)
+        var broadcastCount = await _practiceRoomManager.BroadcastGameSkillCastAsync(
+            room.RoomId, _localGameUid, payload, castSkillId, castSkillLevel, "packet152");
+        if (castSkillId == GuardianHealingBeaconSkillId)
         {
             // The device pulses where it landed, not where the caster stands, so the landing
             // position travels with the release payload.
             StartHealingBeaconLoop(
                 castSkillId,
                 castSkillLevel,
-                ResolveGameSkillCastWorldPosition(payload),
+                device,
                 "packet152");
+        }
+        else if (castSkillId == 13)
+        {
+            _ = _practiceRoomManager.RunProfessionTrapAsync(room.RoomId, _localGameUid, castSkillLevel, device);
         }
 
         Log.Information(
@@ -3951,40 +3967,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         return "unknown-slot";
     }
 
-    /// <summary>Resolves the profession skill id held by a character equipment block slot (0 when the
-    /// slot holds a weapon or is empty).</summary>
-    private int ResolveGameEquipmentSkillId(PracticeRoomManager.PracticeRoomSession? room, byte slot)
-    {
-        if (room is null)
-        {
-            return 0;
-        }
-
-        var playerState = GetLocalPlayerState(room);
-        var loadoutItems = playerState?.GetGameLoadoutItems() ??
-            Array.Empty<PlayerStore.PlayerState.GameLoadoutItem>();
-        foreach (var item in GetSupportedGameEquipmentBlockItems(loadoutItems))
-        {
-            if (item.Slot == slot && item.ItemType == (byte)ShopItemDatabase.ItemType.Skill)
-            {
-                return item.SkillId;
-            }
-        }
-
-        return 0;
-    }
-
-    /// <summary>Resolves the in-game ability ("buff") id opened by the skill held in a quick slot (-1 when unknown).</summary>
-    private int ResolveGameEquipmentSkillBuffId(PracticeRoomManager.PracticeRoomSession? room, byte slot)
-    {
-        return ResolveGameEquipmentSkillDefinition(room, slot)?.BuffId ?? -1;
-    }
-
-    /// <summary>
-    /// Resolves the profession skill held by a character equipment block slot, or null when the slot
-    /// holds a weapon or is empty. Unlike <see cref="ResolveGameEquipmentSkillId"/> this can tell the
-    /// guardian's Battlefield Heal (skill id 0) apart from an empty slot.
-    /// </summary>
+    // A missing or non-skill slot must not be confused with skill id 0 (Battlefield Heal).
     private SkillDefinition? ResolveGameEquipmentSkillDefinition(
         PracticeRoomManager.PracticeRoomSession? room,
         byte slot)
@@ -4075,6 +4058,7 @@ internal sealed partial class PracticeRoomChannelProtocol
                 ResolveGameTeamId(localMember),
                 ResolveLocalGamePlayerMaxHealth(localPlayerState?.Character));
             _practiceRoomManager.ConfigureSamurai(_currentGameRoom.RoomId, _localGameUid, localPlayerState);
+            _practiceRoomManager.ConfigureProfessionSkills(_currentGameRoom.RoomId, _localGameUid, localPlayerState);
             UpdateLocalGameSpawnPosition(_currentGameRoom, overwriteExisting: true, "packet141");
         }
 
@@ -4146,6 +4130,16 @@ internal sealed partial class PracticeRoomChannelProtocol
             damageResult.PositionedCandidateCount,
             damageResult.AttackerTeamId,
             FormatGameHitScore(damageResult.BestHitScore));
+    }
+
+    private async Task HandleGrenadeLauncherDetonationAsync(PacketReader reader)
+    {
+        // The retail client detonates one shell at the head of its queue on the 114 echo.
+        if (_currentGameRoom is not { } room || reader.Remaining != sizeof(int) ||
+            !reader.TryReadInt(out var command) || command != 0x40 ||
+            !_practiceRoomManager.CanCastProfessionSkill(room.RoomId, _localGameUid)) return;
+
+        await _practiceRoomManager.BroadcastGrenadeLauncherDetonationAsync(room.RoomId, _localGameUid, command);
     }
 
     private async Task HandlePacket114GameProjectileNotifyAsync(PacketReader reader)
@@ -4273,6 +4267,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             _localGameUid,
             ResolveGameTeamId(localMember),
             maxHealth);
+        _professionSkillCasts.ClearPending();
         UpdateLocalGameSpawnPosition(_currentGameRoom, overwriteExisting: true, "packet162");
 
         await SendPacket111GameSpawnAsync(_currentGameRoom);
@@ -4561,6 +4556,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             vectorZ,
             DateTimeOffset.UtcNow);
         var weaponItem = ResolveLocalLoadoutItem(slotOneBased);
+        if (weaponItem is not { ItemType: (byte)ShopItemDatabase.ItemType.Equipment }) return;
         var weaponDamage = ResolveGameWeaponDamage(weaponItem);
         var hitRule = ResolveGameWeaponHitRule(weaponItem);
         var clientTargetUid = ResolveClientShootTargetUid(optionalTag, optionalValue);
@@ -5036,7 +5032,7 @@ internal sealed partial class PracticeRoomChannelProtocol
     internal static int ResolveGameWeaponDamage(PlayerStore.PlayerState.GameLoadoutItem? item)
     {
         if (item is not null &&
-            TryGetWeaponTipNumber(item.Resource, "output", out var output) &&
+            TryGetWeaponTipNumber(item, "output", out var output) &&
             output > 0f)
         {
             return Math.Clamp((int)MathF.Round(output), 1, MaxGameHurtDamage);
@@ -5077,12 +5073,20 @@ internal sealed partial class PracticeRoomChannelProtocol
             12 or 16 => DefaultShootMaxRange,
             _ => DefaultShootMaxRange
         };
+        var criticalRate = 0f;
+        var criticalMultiplier = 2f;
+        if (item is not null)
+        {
+            if (TryGetWeaponTipNumber(item, "criticalRate", out var rate)) criticalRate = rate;
+            if (TryGetWeaponTipNumber(item, "criticalDamage", out var multiplier)) criticalMultiplier = multiplier;
+        }
+
         var knockbackDistance = 0f;
         var knockbackLift = 0f;
         var allowServerHitWithoutClientTarget = false;
 
         if (item is not null &&
-            TryGetWeaponTipNumber(item.Resource, "distance", out var distance) &&
+            TryGetWeaponTipNumber(item, "distance", out var distance) &&
             distance > 0f)
         {
             maxRange = Math.Clamp(NormalizeWeaponDistance(distance), 0.5f, DefaultShootMaxRange);
@@ -5112,13 +5116,17 @@ internal sealed partial class PracticeRoomChannelProtocol
             MaxRange: maxRange,
             KnockbackDistance: knockbackDistance,
             KnockbackLift: knockbackLift,
-            AllowServerHitWithoutClientTarget: allowServerHitWithoutClientTarget);
+            AllowServerHitWithoutClientTarget: allowServerHitWithoutClientTarget,
+            CriticalRate: criticalRate,
+            CriticalMultiplier: criticalMultiplier,
+            WeaponSubtype: subtype,
+            Knife: item?.Resource.StartsWith("knives_", StringComparison.OrdinalIgnoreCase) == true);
     }
 
     private static bool IsHeavyProjectileWeapon(PlayerStore.PlayerState.GameLoadoutItem item)
     {
         var subtype = NormalizeGameEquipmentSubtype(item.Subtype);
-        return subtype is 11 ||
+        return subtype is 11 or 14 ||
                item.Resource.StartsWith("rpg_", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -5132,19 +5140,14 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     private static float ResolveWeaponDamageRadius(PlayerStore.PlayerState.GameLoadoutItem item, float fallback)
     {
-        if (TryGetWeaponTipNumber(item.Resource, "damageRadius", out var damageRadius) && damageRadius > 0f)
+        if (TryGetWeaponTipNumber(item, "damageRadius", out var damageRadius) && damageRadius > 0f)
         {
             return Math.Clamp(NormalizeWeaponDistance(damageRadius), 0.5f, DefaultShootMaxRange);
         }
 
-        if (TryGetWeaponTipNumber(item.Resource, "damage_radius", out damageRadius) && damageRadius > 0f)
+        if (TryGetWeaponTipNumber(item, "damage_radius", out damageRadius) && damageRadius > 0f)
         {
             return Math.Clamp(NormalizeWeaponDistance(damageRadius), 0.5f, DefaultShootMaxRange);
-        }
-
-        if (TryGetWeaponTipNumber(item.Resource, "distance", out var distance) && distance > 0f)
-        {
-            return Math.Clamp(NormalizeWeaponDistance(distance), 0.5f, DefaultShootMaxRange);
         }
 
         return fallback;
@@ -5155,11 +5158,10 @@ internal sealed partial class PracticeRoomChannelProtocol
         return distance > 100f ? distance / 40f : distance;
     }
 
-    private static bool TryGetWeaponTipNumber(string resource, string propertyName, out float value)
+    private static bool TryGetWeaponTipNumber(PlayerStore.PlayerState.GameLoadoutItem loadoutItem, string propertyName, out float value)
     {
         value = 0f;
-        if (!ShopItemDatabase.TryGetShopItemByResource(resource, out var item) ||
-            item.Tip is not IReadOnlyDictionary<string, object?> tip ||
+        if (ResolveWeaponDefinition(loadoutItem)?.Tip is not IReadOnlyDictionary<string, object?> tip ||
             !tip.TryGetValue(propertyName, out var propertyValue))
         {
             return false;
@@ -6561,6 +6563,15 @@ internal sealed partial class PracticeRoomChannelProtocol
 
         switch (skillId)
         {
+            case 1:
+                _practiceRoomManager.ApplyProfessionShield(room.RoomId, _localGameUid, skillLevel,
+                    SkillCatalog.FindSkill(skillId)!.ResolveDistance(skillLevel));
+                break;
+
+            case 38:
+                await _practiceRoomManager.ApplyLifeConductionAsync(room.RoomId, _localGameUid, 8f);
+                break;
+
             case GuardianBattlefieldHealSkillId:
             {
                 var amount = ResolveSkillLevelValue(GuardianBattlefieldHealAmounts, skillLevel);
@@ -6654,7 +6665,7 @@ internal sealed partial class PracticeRoomChannelProtocol
     private void StartHealingBeaconLoop(
         int skillId,
         int skillLevel,
-        (float X, float Y, float Z)? position,
+        PlacedProfessionDevice device,
         string trigger)
     {
         var cts = new CancellationTokenSource();
@@ -6663,7 +6674,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             _healingBeaconLoops.Add(cts);
         }
 
-        _ = RunHealingBeaconLoopAsync(skillId, skillLevel, position, trigger, cts);
+        _ = RunHealingBeaconLoopAsync(skillId, skillLevel, device, trigger, cts);
     }
 
     private void StopHealingBeaconLoops()
@@ -6684,7 +6695,7 @@ internal sealed partial class PracticeRoomChannelProtocol
     private async Task RunHealingBeaconLoopAsync(
         int skillId,
         int skillLevel,
-        (float X, float Y, float Z)? position,
+        PlacedProfessionDevice device,
         string trigger,
         CancellationTokenSource cts)
     {
@@ -6710,10 +6721,11 @@ internal sealed partial class PracticeRoomChannelProtocol
 
                 pulses++;
                 var amount = Math.Min(perPulse, remaining);
+                var position = device.Position;
                 var result = await _practiceRoomManager.HealGamePlayersAroundAsync(
                     roomId,
                     _localGameUid,
-                    position,
+                    (position.X, position.Y, position.Z),
                     amount,
                     GuardianHealingBeaconRadius,
                     includeSelf: true,
@@ -6959,7 +6971,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         return SendPacketAsync(writer);
     }
 
-    private Task SendPacket114GameActionScalarAckAsync(int rawValue, string trigger)
+    internal Task SendPacket114GameActionScalarAckAsync(int rawValue, string trigger)
     {
         using var writer = new PacketWriter();
         writer.WriteShort(114);
@@ -8141,9 +8153,15 @@ internal sealed partial class PracticeRoomChannelProtocol
         }
     }
 
+    private readonly ProfessionSkillCasts _professionSkillCasts = new();
+    private PlacedProfessionDevice? _pendingProfessionDevice;
+
+    private static ShopItemDatabase.ShopItem? ResolveWeaponDefinition(PlayerStore.PlayerState.GameLoadoutItem item) =>
+        ShopItemDatabase.MatchWeapon(item.Sid, item.Resource, NormalizeGameEquipmentSubtype(item.Subtype));
+
     private static string ResolveGameEquipmentDisplayName(PlayerStore.PlayerState.GameLoadoutItem item)
     {
-        if (ShopItemDatabase.TryGetShopItemByResource(item.Resource, out var shopItem) &&
+        if (ResolveWeaponDefinition(item) is { } shopItem &&
             !string.IsNullOrWhiteSpace(shopItem.Display))
         {
             return shopItem.Display;
@@ -8159,6 +8177,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         var ammoOneClip = ResolveAmmoOneClip(item);
         var shootBulletCount = ResolveShootBulletCount(item);
         var fireTime = ResolveDefaultFireTime(item);
+        var hasConfiguredFireTime = false;
         var coolDown = ResolveDefaultCoolDown(item);
         var range = ResolveDefaultRange(item);
         var shotSpread = ResolveDefaultShotSpread(item);
@@ -8175,7 +8194,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         var sightMouseSensitivity = 1f;
         var sightMoveSpeedOffset = 0f;
 
-        if (ShopItemDatabase.TryGetShopItemByResource(item.Resource, out var shopItem))
+        if (ResolveWeaponDefinition(item) is { } shopItem)
         {
             if (TryGetTipFirstNumberAny(
                     shopItem.Tip,
@@ -8184,6 +8203,7 @@ internal sealed partial class PracticeRoomChannelProtocol
                     "fireTime",
                     "fire_time"))
             {
+                hasConfiguredFireTime = double.IsFinite(configuredFireTime) && configuredFireTime > 0;
                 fireTime = ClampPositiveFloat(configuredFireTime, fireTime);
             }
 
@@ -8306,7 +8326,9 @@ internal sealed partial class PracticeRoomChannelProtocol
         }
 
         var normalizedSubtype = NormalizeGameEquipmentSubtype(item.Subtype);
-        fireTime = ResolveTunedWeaponFireTime(normalizedSubtype, fireTime);
+        if (!hasConfiguredFireTime) fireTime = ResolveTunedWeaponFireTime(normalizedSubtype, fireTime);
+        if (normalizedSubtype == 3 && item.MachineGunSkillLevel > 0)
+            (fireTime, shotSpread) = ProfessionCombatState.TuneMachineGun(fireTime, shotSpread, item.MachineGunSkillLevel);
 
         var hasExplosionRadius = IsExplosiveProjectileSubtype(normalizedSubtype) && range > 0f;
 
@@ -8341,7 +8363,8 @@ internal sealed partial class PracticeRoomChannelProtocol
         writer.WriteLong(item.ItemId);
         writer.WriteString(TrimProtocolString(item.Resource, 63));
         writer.WriteByte(item.Grade);
-        writer.WriteString(TrimProtocolString(item.DisplayName, 255));
+        writer.WriteString(TrimProtocolString(item.ItemType == (byte)ShopItemDatabase.ItemType.Equipment
+            ? ResolveGameEquipmentDisplayName(item) : item.DisplayName, 255));
         writer.WriteByte(subtype);
         WriteGameLoadoutProperties(writer, item);
     }
@@ -8448,7 +8471,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     private static int ResolveAmmoOneClip(PlayerStore.PlayerState.GameLoadoutItem item)
     {
-        if (ShopItemDatabase.TryGetShopItemByResource(item.Resource, out var shopItem) &&
+        if (ResolveWeaponDefinition(item) is { } shopItem &&
             TryGetTipFirstNumber(shopItem.Tip, "ammoOneClip", out var configuredClip))
         {
             return ClampPositivePropertyValue(configuredClip);
@@ -8465,7 +8488,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     private static int ResolveShootBulletCount(PlayerStore.PlayerState.GameLoadoutItem item)
     {
-        if (ShopItemDatabase.TryGetShopItemByResource(item.Resource, out var shopItem))
+        if (ResolveWeaponDefinition(item) is { } shopItem)
         {
             if (TryGetTipFirstNumber(shopItem.Tip, "shootBulletCount", out var camelValue))
             {

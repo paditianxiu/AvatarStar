@@ -10,6 +10,7 @@ internal sealed partial class PracticeRoomManager
         internal long Generation { get; set; }
         internal GameMatchResult? MatchResult { get; set; }
         public List<GameDamageAction> Damage { get; } = [];
+        public List<GameHealAction> Healing { get; } = [];
         public List<SamuraiBuffChange> Buffs { get; } = [];
         public List<SamuraiMove> Moves { get; } = [];
     }
@@ -113,10 +114,16 @@ internal sealed partial class PracticeRoomManager
 
     private static GameDamageAction ApplyCombatDamageNoLock(PracticeRoomSession room, GamePlayerRuntime attacker, GamePlayerRuntime victim,
         int damage, bool weapon, GameKnockbackAction? push, SamuraiCombatBatch batch, long now,
-        GameWeaponHit? weaponHit = null)
+        GameWeaponHit? weaponHit = null, GameDamageHitRule? hitRule = null)
     {
         batch.Generation = room.Scores.Generation;
-        if (weapon) damage = attacker.Samurai.WeaponDamage(damage, now);
+        if (weapon)
+        {
+            damage = attacker.Samurai.WeaponDamage(damage, now);
+            if (hitRule is { } rule)
+                damage = attacker.Profession.ApplyCritical(damage, rule.CriticalRate, rule.CriticalMultiplier, Random.Shared.NextDouble());
+        }
+        var incomingDamage = damage;
         var guard = 0;
         Vector3 counterTarget = default;
         if (TryResolveProximityWorldPosition(attacker, false, out var a) &&
@@ -133,9 +140,22 @@ internal sealed partial class PracticeRoomManager
             }
         }
         var health = victim.CurrentHealth;
-        damage = Math.Clamp(damage, 1, Math.Max(1, victim.MaxHealth));
+        damage = Math.Min(victim.MaxHealth, victim.Profession.Mitigate(damage, now));
         victim.CurrentHealth = Math.Max(0, health - damage);
         var killed = health > 0 && victim.CurrentHealth == 0;
+        if (!killed && attacker != victim) victim.Profession.StoreDamage(incomingDamage, victim.MaxHealth);
+        if (weapon && hitRule is { WeaponSubtype: 16 } && attacker.CurrentHealth > 0)
+            ApplyProfessionHealingNoLock(attacker, attacker, attacker.Profession.ResolveLifeDrain(health - victim.CurrentHealth), batch, now);
+        if (!killed && victim.Profession.PerseveranceLevel > 0 && victim.CurrentHealth * 2 < victim.MaxHealth &&
+            victim.Profession.NextRecoveryAt == 0)
+            victim.Profession.NextRecoveryAt = now + 2000;
+        if (weapon && hitRule is { } appliedWeapon && !killed && victim.CurrentHealth < health)
+        {
+            var poison = attacker.Profession.RollPoison(appliedWeapon.Knife, appliedWeapon.WeaponSubtype is 10 or 14,
+                Random.Shared.Next(100));
+            if (poison > 0)
+                victim.Profession.Poison = new(attacker.Uid, attacker.CharacterId, poison, now + 2000, 6);
+        }
         var killScore = killed ? RecordGameDeathNoLock(room, attacker, victim) : (GameKillScore?)null;
         batch.MatchResult = room.Scores.Result;
         var action = new GameDamageAction(attacker.Uid, victim.Uid, damage, victim.CurrentHealth,
@@ -144,6 +164,7 @@ internal sealed partial class PracticeRoomManager
         if (killed)
         {
             ClearSamuraiEffects(victim, batch);
+            victim.Profession.ClearLifeEffects();
             if (attacker.Samurai.OnKill(now))
                 batch.Buffs.Add(new(attacker.Uid, SamuraiSkills.BushidoBuff, attacker.Samurai.BushidoUntil, attacker.Samurai));
         }
@@ -202,6 +223,8 @@ internal sealed partial class PracticeRoomManager
                     await target.SendGameDamageHitAsync(action);
                     if (action.Knockback is { } push) await target.SendPacket162RemoteKnockbackAsync(action, push);
                 }
+                foreach (var heal in batch.Healing)
+                    await target.SendPacket184GameHealthAsync(heal.HealerUid, heal.HealedUid, heal.HealedHealth, "profession-health");
                 foreach (var buff in batch.Buffs)
                 {
                     if (buff.Deadline > 0)
@@ -224,6 +247,7 @@ internal sealed partial class PracticeRoomManager
         }
         if (!IsGameFinished(roomId))
         {
+            StartProfessionEffectLoopIfNeeded(roomId);
             foreach (var action in batch.Damage.Where(a => a.Killed))
                 _ = RespawnGamePlayerAfterDelayAsync(roomId, action.VictimUid, GameAutoRespawnDelayMilliseconds, "samurai-combat");
             foreach (var buff in batch.Buffs.Where(b => b.Deadline > 0))

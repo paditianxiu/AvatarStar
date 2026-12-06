@@ -1676,6 +1676,21 @@ internal partial class GameClient
             .Where(id => id is > 0 and <= int.MaxValue);
     }
 
+    private static string SerializeLobbyBuffs(CharacterInfo character, long now)
+    {
+        if (character.ShopDiscountUntil <= now) return "{}";
+
+        return LuaSerializer.Serialize(new[]
+        {
+            new
+            {
+                source = "lobby/card_month_discount",
+                description = "商城购买非打折道具打9折。\n持续时间：30天",
+                leftTime = character.ShopDiscountUntil - now
+            }
+        });
+    }
+
     private static string StageQuitPayload(
         PlayerStore.PlayerState player,
         PracticeRoomManager.PracticeRoomSession? room)
@@ -1776,7 +1791,7 @@ internal partial class GameClient
         // Refit sends its own update before replying. These RPCs use the same
         // update when they charge currency or grant rewards, including a batch
         // that spends money before a later entry is rejected.
-        var walletOwner = rpcName is "shop_buy" or "shop_give" or "skill_reset" or "player_checkin" or "player_checkin_reward"
+        var walletOwner = rpcName is "shop_buy" or "shop_give" or "skill_reset" or "player_checkin" or "player_checkin_reward" or "player_avatar_save"
             ? GetActivePlayerStateOrDefault()
             : null;
         var previousWallet = walletOwner is null ? default : GetWallet(walletOwner);
@@ -1789,6 +1804,9 @@ internal partial class GameClient
         if (walletOwner is not null && previousWallet != GetWallet(walletOwner))
             await SendPlayerWalletUpdateAsync(walletOwner);
     }
+
+    private static string AvatarWorkshopError(string? errorKey = null) =>
+        "ok = 0\nerror = " + LuaEscape(errorKey ?? "msgbox_common_conditionkey_001");
 
     private async Task DispatchRpcAsync(int rpcId, string rpcName, Dictionary<string, string> rpcArgs, PacketWriter writer)
     {
@@ -2423,7 +2441,7 @@ internal partial class GameClient
                     "  configList = false,",
                     "  inviteList = {},",
                     "  inviteTeamMemberList = {},",
-                    "  buffs = {},",
+                    $"  buffs = {SerializeLobbyBuffs(c, DateTimeOffset.UtcNow.ToUnixTimeSeconds())},",
                     "  cureQuantity = 0,",
                     "  cureQuantity_p = 0,",
                     "  cureQuantity_v = 0,",
@@ -2612,54 +2630,48 @@ internal partial class GameClient
                 return;
             }
 
-            case "player_avatar_save":
+            case "player_avatar_edit":
             {
                 var player = GetActivePlayerStateOrDefault();
-                var avatarId = ExtractAvatarId(player.Character.EquipAvatar) ?? "0";
-                var cardPid = rpcArgs.GetValueOrDefault("avatarId");
-                var cardName = rpcArgs.GetValueOrDefault("name");
-                var cardDesigner = rpcArgs.GetValueOrDefault("description");
-                var poseId = GetIntArg(rpcArgs, "poseId", 1);
-
-                string Suit(string key) => rpcArgs.TryGetValue(key, out var v) && !string.IsNullOrWhiteSpace(v) ? v : "{}";
-                var savedAvatar = new
-                {
-                    avatarId,
-                    skin = Suit("skin"),
-                    eye = Suit("eye"),
-                    mouth = Suit("mouth"),
-                    nose = Suit("nose"),
-                    ear = Suit("ear"),
-                    beard = Suit("beard"),
-                    hair = Suit("hair"),
-                    helmet = Suit("helmet"),
-                    underwear = Suit("underwear"),
-                    outerwear = Suit("outerwear"),
-                    trousers = Suit("trousers"),
-                    glove = Suit("glove"),
-                    shoes = Suit("shoes"),
-                    decal = Suit("decal"),
-                    movable = Suit("movable"),
-                    immobile = Suit("immobile"),
-                    immobileUp = Suit("immobileUp"),
-                    immobileDown = Suit("immobileDown")
-                };
-
-                var ok = player.TrySaveAvatarCard(
-                    avatarPid: cardPid,
-                    avatar: savedAvatar,
-                    display: cardName,
-                    designer: cardDesigner,
-                    description: cardDesigner,
-                    position: poseId <= 0 ? 1 : poseId,
-                    out var errorKey);
-
-                writer.WriteString(ok
-                    ? "ok = 1"
-                    : "ok = 0\n" + $"error = {LuaEscape(errorKey ?? "msgbox_common_conditionkey_028")}");
+                var card = player.FindWorkshopAvatarCard(rpcArgs.GetValueOrDefault("avatarId"));
+                writer.WriteString(card is null ? AvatarWorkshopError() : AvatarWorkshopAppearance.EditPayload(card));
                 await SendAsync(writer);
                 return;
             }
+
+            case "player_avatar_save":
+            {
+                var player = GetActivePlayerStateOrDefault();
+                var cardPid = rpcArgs.GetValueOrDefault("avatarId");
+                var existing = player.FindWorkshopAvatarCard(cardPid);
+                var avatarId = ExtractAvatarId(existing?.Avatar ?? player.Character.EquipAvatar) ?? "0";
+                var poseId = GetIntArg(rpcArgs, "poseId", 1);
+                var currency = rpcArgs.GetValueOrDefault("buy") == "Y" ? GetIntArg(rpcArgs, "currency", 0) : (int?)null;
+                string? errorKey = null;
+                var ok = AvatarWorkshopCatalog.TryGetPosePosition(poseId, out var position) &&
+                    AvatarWorkshopAppearance.TryRead(rpcArgs, avatarId, out var appearance) &&
+                    player.TrySaveAvatarCard(cardPid, appearance, rpcArgs.GetValueOrDefault("name"),
+                        player.Character.Name, rpcArgs.GetValueOrDefault("description"), position, out errorKey, currency);
+                writer.WriteString(ok ? "ok = 1" : AvatarWorkshopError(errorKey));
+                await SendAsync(writer);
+                return;
+            }
+
+            case "storage_remove" when GetIntArg(rpcArgs, "t", 0) == 6:
+            {
+                var player = GetActivePlayerStateOrDefault();
+                var ok = player.TryRemoveWorkshopAvatarCard(rpcArgs.GetValueOrDefault("pid"), out var errorKey);
+                writer.WriteString(ok ? "ok = 1" : AvatarWorkshopError(errorKey));
+                await SendAsync(writer);
+                return;
+            }
+
+            case "player_dream_avatar_buy":
+            case "player_dream_avatar_delete":
+                // Saved cards are already present in the backpack. The separate draft operations have no target.
+                writer.WriteString(AvatarWorkshopError());
+                await SendAsync(writer);
+                return;
 
             case "player_equip":
             {
@@ -3504,7 +3516,16 @@ internal partial class GameClient
                     }
 
                     var unitPrice = priceEntry.RebatePrice > 0 ? priceEntry.RebatePrice : priceEntry.Price;
-                    var totalPrice = unitPrice * Math.Max(1, qty);
+                    var grossPrice = (long)unitPrice * Math.Max(1, qty);
+                    if (grossPrice < 0 || grossPrice > int.MaxValue)
+                    {
+                        await Fail("id_abilities_bufuhetiaojian", $"invalid price sid={sid} total={grossPrice}");
+                        return;
+                    }
+
+                    var totalPrice = (int)grossPrice;
+                    if (priceEntry.RebatePrice <= 0 && totalPrice > 1 && buyer.Character.ShopDiscountUntil > nowMs / 1000)
+                        totalPrice = (int)(grossPrice * 9 / 10);
 
                     bool hasBalance = priceEntry.Currency switch
                     {
@@ -3583,6 +3604,35 @@ internal partial class GameClient
 
             case "tip_sys_checkin_reward":
             case "tip_player_avatar":
+            case "use_card":
+            {
+                var player = GetActivePlayerStateOrDefault();
+                var pid = (rpcArgs.GetValueOrDefault("itemId") ?? rpcArgs.GetValueOrDefault("pid") ??
+                    rpcArgs.GetValueOrDefault("id"))?.Trim();
+                var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                if (player.TryUseShopDiscountCard(pid, now))
+                {
+                    await SaveActiveAccountAsync();
+                    writer.WriteString("ok = 1\nbuffs = " + SerializeLobbyBuffs(player.Character, now));
+                }
+                else
+                {
+                    writer.WriteString("ok = 0\nerror = \"msgbox_common_conditionkey_028\"");
+                }
+                await SendAsync(writer);
+                return;
+            }
+
+            case "player_item_count":
+            {
+                var player = GetActivePlayerStateOrDefault();
+                var count = player.CountStorageItems(GetIntArg(rpcArgs, "t", 3), GetIntArg(rpcArgs, "sid", 0),
+                    GetIntArg(rpcArgs, "st", 0), GetIntArg(rpcArgs, "category", 0));
+                writer.WriteString($"count = {count}\nDealItemCount = {count}");
+                await SendAsync(writer);
+                return;
+            }
+
             case "tip_sys_avatar":
             case "tip_sys_gift":
             case "tip_player_item":
@@ -3610,7 +3660,10 @@ internal partial class GameClient
                 }
 
                 var sid = invItem?.Sid ?? GetIntArg(rpcArgs, "sid", GetIntArg(rpcArgs, "prizeId", 0));
-                var item = ShopItemDatabase.GetShopItem(sid);
+                var weapon = invItem is { Type: (int)ShopItemDatabase.ItemType.Equipment }
+                    ? ShopItemDatabase.MatchWeapon(invItem.Sid, invItem.Resource, invItem.Subtype)
+                    : null;
+                var item = weapon ?? ShopItemDatabase.GetShopItem(sid);
                 if (item == null && invItem is { Resource.Length: > 0 } && ShopItemDatabase.TryGetShopItemByResource(invItem.Resource, out var byRes))
                 {
                     item = byRes;
@@ -3637,6 +3690,7 @@ internal partial class GameClient
                             { "currency", (int)price.Currency },
                             { "price", price.Price },
                             { "rebatePrice", price.RebatePrice },
+                            { "canDiscount", price.RebatePrice <= 0 && price.Price > 1 },
                             { "sellState", price.SellState },
                             { "unitType", price.UnitType },
                             { "unit", price.Unit },
@@ -3663,7 +3717,9 @@ internal partial class GameClient
                         invItem?.Resource ?? item?.Resource ?? string.Empty,
                         effectiveType,
                         effectiveSubtype);
-                    var effectiveDisplay = invItem?.Display ?? item?.Display ?? string.Empty;
+                    var effectiveDisplay = weapon is { Display.Length: > 0 }
+                        ? weapon.Display
+                        : invItem?.Display ?? item?.Display ?? string.Empty;
                     var effectiveDescription = invItem?.Description ?? item?.Description ?? string.Empty;
                     var effectiveDesigner = invItem?.Designer ?? string.Empty;
                     var effectiveLevel = item?.Level ?? 0;
@@ -4017,15 +4073,9 @@ internal partial class GameClient
             }
 
             case "sys_avatar_pose_list":
-            {
-                var list = LuaSerializer.Serialize(new[]
-                {
-                    new { poseId = 1, position = "idlea" }
-                });
-                writer.WriteString("price = {}\nlist = " + list);
+                writer.WriteString(AvatarWorkshopCatalog.PosePayload());
                 await SendAsync(writer);
                 return;
-            }
 
             case "stage_quit":
             {
@@ -4092,7 +4142,11 @@ internal partial class GameClient
             }
 
             case "sys_avatar_part_get":
-                writer.WriteString(GenericOkPayload(rpcArgs));
+                writer.WriteString(AvatarWorkshopCatalog.PartPayload(
+                    GetIntArg(rpcArgs, "partId", 0),
+                    GetIntArg(rpcArgs, "p", 1),
+                    GetIntArg(rpcArgs, "size", 15),
+                    GetIntArg(rpcArgs, "sysAvatarPartId", 0)));
                 await SendAsync(writer);
                 return;
         }

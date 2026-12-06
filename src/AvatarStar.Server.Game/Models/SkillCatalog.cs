@@ -129,11 +129,11 @@ internal static class SkillCatalog
 
     private static readonly SkillDefinition[] BiochemicalSkills =
     [
-        new(38, "id_datalist_shengmingchuandao", "conduction", IsActive: true, MaxDisplayLevel: 1, BuffId: 61),
+        new(38, "id_datalist_shengmingchuandao", "conduction", IsActive: true, MaxDisplayLevel: 1, Cooldowns: [20f], BuffId: 61),
         new(39, "id_datalist_shengmingchouqu", "suckblood", IsActive: false, MaxDisplayLevel: 1, BuffId: 72),
         new(40, "id_datalist_wenyichuanbo", "plague", IsActive: false, MaxDisplayLevel: 1, BuffId: 71),
         new(41, "id_datalist_duqidan", "gasbomb", IsActive: false, MaxDisplayLevel: 1, BuffId: 70),
-        new(42, "id_datalist_guojifanying", "overreaction", IsActive: true, MaxDisplayLevel: 1, BuffId: 68)
+        new(42, "id_datalist_guojifanying", "overreaction", IsActive: true, MaxDisplayLevel: 1, Cooldowns: [20f], BuffId: 68)
     ];
 
     // Ordered as observed: diamond (2), ticket (4), gold (1).

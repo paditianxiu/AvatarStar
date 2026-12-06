@@ -8,7 +8,7 @@
           {
             "sid": 20000,
             "resource": "stick_sh01",
-            "display": "id_datalist_stick_sh01",
+            "display": "大力水手",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -37,23 +37,51 @@
               }
             ],
             "tip": {
-              "battleForce": 118,
-              "ventureForce": 0,
+              "battleForce": 410,
+              "ventureForce": 205,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                1345,
+                null
               ],
               "fireSpeed": [
-                1.1
+                2.31,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.25,
+                null
               ],
               "distance": [
-                2.2
+                4,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                100,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           }
         ]
@@ -1589,7 +1617,7 @@
           {
             "sid": 20010,
             "resource": "smg_10",
-            "display": "id_datalist_smg_10",
+            "display": "鬣蜥",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -1618,26 +1646,50 @@
               }
             ],
             "tip": {
-              "battleForce": 103,
-              "ventureForce": 0,
+              "battleForce": 341,
+              "ventureForce": 171,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                160
+                255,
+                null
               ],
               "fireSpeed": [
-                1.15
+                0.2,
+                null
               ],
               "ammoOneClip": [
                 35
               ],
               "criticalRate": [
-                0.06
+                0.08,
+                null
               ],
               "shootSpread": [
-                3.2
+                0.48,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                2,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -3049,7 +3101,7 @@
                 null
               ],
               "plusMap": {},
-              "effect": "",
+              "effect": "+2护甲",
               "templateSource": {
                 "file": "weapon_detail_smg_templates.json",
                 "schemaVersion": 1,
@@ -3334,7 +3386,7 @@
           {
             "sid": 20021,
             "resource": "smg_23",
-            "display": "id_datalist_smg_23",
+            "display": "至尊-MP90",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -3363,32 +3415,57 @@
               }
             ],
             "tip": {
-              "battleForce": 103,
-              "ventureForce": 0,
+              "battleForce": 348,
+              "ventureForce": 174,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                160
+                326,
+                null
               ],
               "fireSpeed": [
-                1.15
+                0.21,
+                null
               ],
               "ammoOneClip": [
-                35
+                30,
+                null
               ],
               "criticalRate": [
-                0.06
+                0.08,
+                null
               ],
               "shootSpread": [
-                3.2
+                0.58,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                2,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20022,
             "resource": "smg_24",
-            "display": "id_datalist_smg_24",
+            "display": "拓荒者-蓝水晶",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -3417,26 +3494,50 @@
               }
             ],
             "tip": {
-              "battleForce": 103,
-              "ventureForce": 0,
+              "battleForce": 336,
+              "ventureForce": 168,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                160
+                326,
+                null
               ],
               "fireSpeed": [
-                1.15
+                0.22,
+                null
               ],
               "ammoOneClip": [
                 35
               ],
               "criticalRate": [
-                0.06
+                0.08,
+                null
               ],
               "shootSpread": [
-                3.2
+                0.58,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                2.29,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -3937,7 +4038,7 @@
           {
             "sid": 20026,
             "resource": "smg_29",
-            "display": "id_datalist_smg_29",
+            "display": "千禧圣诞版拓荒者",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -3966,26 +4067,51 @@
               }
             ],
             "tip": {
-              "battleForce": 103,
-              "ventureForce": 0,
+              "battleForce": 366,
+              "ventureForce": 183,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                160
+                332,
+                null
               ],
               "fireSpeed": [
-                1.15
+                0.22,
+                null
               ],
               "ammoOneClip": [
-                35
+                30,
+                null
               ],
               "criticalRate": [
-                0.06
+                0.09,
+                null
               ],
               "shootSpread": [
-                3.2
+                0.58,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                2,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -4981,7 +5107,7 @@
           {
             "sid": 20033,
             "resource": "smg_38",
-            "display": "id_datalist_smg_38",
+            "display": "铁领主-竞技比赛特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -5010,26 +5136,51 @@
               }
             ],
             "tip": {
-              "battleForce": 103,
-              "ventureForce": 0,
+              "battleForce": 389,
+              "ventureForce": 195,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                160
+                349,
+                null
               ],
               "fireSpeed": [
-                1.15
+                0.205,
+                null
               ],
               "ammoOneClip": [
-                35
+                30,
+                null
               ],
               "criticalRate": [
-                0.06
+                0.04,
+                null
               ],
               "shootSpread": [
-                3.2
+                0.565,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                2,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -5571,7 +5722,7 @@
           {
             "sid": 20037,
             "resource": "smg_42",
-            "display": "id_datalist_smg_42",
+            "display": "野蛮之刺-夏季PK特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -5600,26 +5751,51 @@
               }
             ],
             "tip": {
-              "battleForce": 103,
-              "ventureForce": 0,
+              "battleForce": 398,
+              "ventureForce": 199,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                160
+                361,
+                null
               ],
               "fireSpeed": [
-                1.15
+                0.21,
+                null
               ],
               "ammoOneClip": [
-                35
+                30,
+                null
               ],
               "criticalRate": [
-                0.06
+                0.08,
+                null
               ],
               "shootSpread": [
-                3.2
+                0.58,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                2,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -5955,7 +6131,7 @@
           {
             "sid": 20040,
             "resource": "smg_46",
-            "display": "id_datalist_smg_46",
+            "display": "拓荒者-迷彩版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -5984,32 +6160,57 @@
               }
             ],
             "tip": {
-              "battleForce": 103,
-              "ventureForce": 0,
+              "battleForce": 350,
+              "ventureForce": 175,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                160
+                333,
+                null
               ],
               "fireSpeed": [
-                1.15
+                0.22,
+                null
               ],
               "ammoOneClip": [
-                35
+                40,
+                null
               ],
               "criticalRate": [
-                0.06
+                0.08,
+                null
               ],
               "shootSpread": [
-                3.2
+                0.58,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                2.29,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20041,
             "resource": "smg_51",
-            "display": "id_datalist_smg_51",
+            "display": "M5",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -6038,26 +6239,51 @@
               }
             ],
             "tip": {
-              "battleForce": 103,
-              "ventureForce": 0,
+              "battleForce": 417,
+              "ventureForce": 209,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                160
+                267,
+                null
               ],
               "fireSpeed": [
-                1.15
+                0.195,
+                null
               ],
               "ammoOneClip": [
-                35
+                32,
+                null
               ],
               "criticalRate": [
-                0.06
+                0.04,
+                null
               ],
               "shootSpread": [
-                3.2
+                0.35,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                2,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -30035,23 +30261,51 @@
               }
             ],
             "tip": {
-              "battleForce": 118,
-              "ventureForce": 0,
+              "battleForce": 270,
+              "ventureForce": 135,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                420,
+                null
               ],
               "fireSpeed": [
-                1.1
+                1.7,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.12,
+                null
               ],
               "distance": [
-                2.2
+                1.9,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -31377,7 +31631,7 @@
           {
             "sid": 20084,
             "resource": "knives_10",
-            "display": "id_datalist_knives_10",
+            "display": "野爪子",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -31406,23 +31660,51 @@
               }
             ],
             "tip": {
-              "battleForce": 118,
-              "ventureForce": 0,
+              "battleForce": 341,
+              "ventureForce": 171,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                504,
+                null
               ],
               "fireSpeed": [
-                1.1
+                1.5,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.12,
+                null
               ],
               "distance": [
-                2.2
+                2,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -32834,7 +33116,7 @@
                 null
               ],
               "plusMap": {},
-              "effect": "",
+              "effect": "+2护甲",
               "templateSource": {
                 "file": "weapon_detail_knives_templates.json",
                 "schemaVersion": 1,
@@ -32913,7 +33195,7 @@
           {
             "sid": 20094,
             "resource": "knives_22",
-            "display": "id_datalist_knives_22",
+            "display": "圣诞老人的电锯",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -32942,29 +33224,57 @@
               }
             ],
             "tip": {
-              "battleForce": 118,
-              "ventureForce": 0,
+              "battleForce": 346,
+              "ventureForce": 173,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                158,
+                null
               ],
               "fireSpeed": [
-                1.1
+                0.47,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.125,
+                null
               ],
               "distance": [
-                2.2
+                2,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20095,
             "resource": "knives_25",
-            "display": "id_datalist_knives_25",
+            "display": "暗黑帝皇-1周年纪念版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -32993,23 +33303,51 @@
               }
             ],
             "tip": {
-              "battleForce": 118,
-              "ventureForce": 0,
+              "battleForce": 356,
+              "ventureForce": 178,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                161,
+                null
               ],
               "fireSpeed": [
-                1.1
+                0.45,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.12,
+                null
               ],
               "distance": [
-                2.2
+                2,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -33510,7 +33848,7 @@
           {
             "sid": 20099,
             "resource": "knives_29",
-            "display": "id_datalist_knives_29",
+            "display": "祥云电锯",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -33539,23 +33877,51 @@
               }
             ],
             "tip": {
-              "battleForce": 118,
-              "ventureForce": 0,
+              "battleForce": 346,
+              "ventureForce": 173,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                158,
+                null
               ],
               "fireSpeed": [
-                1.1
+                0.47,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.125,
+                null
               ],
               "distance": [
-                2.2
+                2,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -34386,7 +34752,7 @@
           {
             "sid": 20105,
             "resource": "knives_35",
-            "display": "id_datalist_knives_35",
+            "display": "熔岩屠龙-2周年纪念版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -34415,23 +34781,51 @@
               }
             ],
             "tip": {
-              "battleForce": 118,
-              "ventureForce": 0,
+              "battleForce": 384,
+              "ventureForce": 192,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                587,
+                null
               ],
               "fireSpeed": [
-                1.1
+                1.8,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.139,
+                null
               ],
               "distance": [
-                2.2
+                2,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -34602,7 +34996,7 @@
           {
             "sid": 20107,
             "resource": "knives_38",
-            "display": "id_datalist_knives_38",
+            "display": "剥夺之刃-竞技比赛特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -34631,23 +35025,51 @@
               }
             ],
             "tip": {
-              "battleForce": 118,
-              "ventureForce": 0,
+              "battleForce": 389,
+              "ventureForce": 195,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                593,
+                null
               ],
               "fireSpeed": [
-                1.1
+                1.77,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.13,
+                null
               ],
               "distance": [
-                2.2
+                2,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -35148,7 +35570,7 @@
           {
             "sid": 20111,
             "resource": "knives_42",
-            "display": "id_datalist_knives_42",
+            "display": "斩骨-夏季PK特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -35177,29 +35599,57 @@
               }
             ],
             "tip": {
-              "battleForce": 118,
-              "ventureForce": 0,
+              "battleForce": 398,
+              "ventureForce": 199,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                610,
+                null
               ],
               "fireSpeed": [
-                1.1
+                1.76,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.12,
+                null
               ],
               "distance": [
-                2.2
+                2,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20112,
             "resource": "knives_43",
-            "display": "id_datalist_knives_43",
+            "display": "幻彩反曲刀-3周年纪念版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -35228,23 +35678,51 @@
               }
             ],
             "tip": {
-              "battleForce": 118,
-              "ventureForce": 0,
+              "battleForce": 395,
+              "ventureForce": 198,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                608,
+                null
               ],
               "fireSpeed": [
-                1.1
+                1.8,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.139,
+                null
               ],
               "distance": [
-                2.2
+                2,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -35580,7 +36058,7 @@
           {
             "sid": 20115,
             "resource": "knives_47",
-            "display": "id_datalist_knives_47",
+            "display": "恶魔镰刀",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -35609,23 +36087,51 @@
               }
             ],
             "tip": {
-              "battleForce": 118,
-              "ventureForce": 0,
+              "battleForce": 401,
+              "ventureForce": 201,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                616,
+                null
               ],
               "fireSpeed": [
-                1.1
+                1.81,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.12,
+                null
               ],
               "distance": [
-                2.2
+                2.3,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -42978,23 +43484,51 @@
               }
             ],
             "tip": {
-              "battleForce": 139,
-              "ventureForce": 0,
+              "battleForce": 270,
+              "ventureForce": 135,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                350,
+                null
               ],
               "fireSpeed": [
-                1.1
+                2.4,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.08,
+                null
               ],
               "distance": [
-                2.2
+                2.3,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -44320,7 +44854,7 @@
           {
             "sid": 20125,
             "resource": "shield_10",
-            "display": "id_datalist_shield_10",
+            "display": "银颅骨盾+骨锤",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -44349,23 +44883,51 @@
               }
             ],
             "tip": {
-              "battleForce": 139,
-              "ventureForce": 0,
+              "battleForce": 341,
+              "ventureForce": 171,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                448,
+                null
               ],
               "fireSpeed": [
-                1.1
+                2.4,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.12,
+                null
               ],
               "distance": [
-                2.2
+                2.5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -45777,7 +46339,7 @@
                 null
               ],
               "plusMap": {},
-              "effect": "",
+              "effect": "+2护甲",
               "templateSource": {
                 "file": "weapon_detail_shield_templates.json",
                 "schemaVersion": 1,
@@ -47341,7 +47903,7 @@
           {
             "sid": 20144,
             "resource": "shield_38",
-            "display": "id_datalist_shield_38",
+            "display": "镇压之握+审判之锤-竞技比赛特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -47370,23 +47932,51 @@
               }
             ],
             "tip": {
-              "battleForce": 139,
-              "ventureForce": 0,
+              "battleForce": 389,
+              "ventureForce": 195,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                548,
+                null
               ],
               "fireSpeed": [
-                1.1
+                2.7,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.11,
+                null
               ],
               "distance": [
-                2.2
+                2.7,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -47887,7 +48477,7 @@
           {
             "sid": 20148,
             "resource": "shield_42",
-            "display": "id_datalist_shield_42",
+            "display": "地狱之门-夏季PK特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -47916,23 +48506,51 @@
               }
             ],
             "tip": {
-              "battleForce": 139,
-              "ventureForce": 0,
+              "battleForce": 398,
+              "ventureForce": 199,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                564,
+                null
               ],
               "fireSpeed": [
-                1.1
+                2.66,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.13,
+                null
               ],
               "distance": [
-                2.2
+                2.6,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -48268,7 +48886,7 @@
           {
             "sid": 20151,
             "resource": "shield_47",
-            "display": "id_datalist_shield_47",
+            "display": "魔王南瓜盾+流星南瓜锤",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -48297,23 +48915,51 @@
               }
             ],
             "tip": {
-              "battleForce": 139,
-              "ventureForce": 0,
+              "battleForce": 401,
+              "ventureForce": 201,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                567,
+                null
               ],
               "fireSpeed": [
-                1.1
+                2.71,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.1,
+                null
               ],
               "distance": [
-                2.2
+                2.7,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           }
         ]
@@ -48352,23 +48998,51 @@
               }
             ],
             "tip": {
-              "battleForce": 136,
-              "ventureForce": 0,
+              "battleForce": 270,
+              "ventureForce": 135,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                240
+                400,
+                null
               ],
               "coolDown": [
-                1.6
+                1.1,
+                null
               ],
               "criticalRate": [
-                0.08
+                0.05,
+                null
               ],
               "distance": [
-                3
+                4,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -49694,7 +50368,7 @@
           {
             "sid": 20161,
             "resource": "bow_10",
-            "display": "id_datalist_bow_10",
+            "display": "猛禽",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -49723,23 +50397,51 @@
               }
             ],
             "tip": {
-              "battleForce": 136,
-              "ventureForce": 0,
+              "battleForce": 341,
+              "ventureForce": 171,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                240
+                540,
+                null
               ],
               "coolDown": [
-                1.6
+                1.2,
+                null
               ],
               "criticalRate": [
-                0.08
+                0.05,
+                null
               ],
               "distance": [
-                3
+                4.5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -51151,7 +51853,7 @@
                 null
               ],
               "plusMap": {},
-              "effect": "",
+              "effect": "+2护甲",
               "templateSource": {
                 "file": "weapon_detail_bow_templates.json",
                 "schemaVersion": 1,
@@ -51230,7 +51932,7 @@
           {
             "sid": 20171,
             "resource": "bow_22",
-            "display": "id_datalist_bow_22",
+            "display": "圣诞老人的复合弓",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -51259,29 +51961,57 @@
               }
             ],
             "tip": {
-              "battleForce": 136,
-              "ventureForce": 0,
+              "battleForce": 346,
+              "ventureForce": 173,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                240
+                588,
+                null
               ],
               "coolDown": [
-                1.6
+                1.25,
+                null
               ],
               "criticalRate": [
-                0.08
+                0.055,
+                null
               ],
               "distance": [
-                3
+                4,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20172,
             "resource": "bow_25",
-            "display": "id_datalist_bow_25",
+            "display": "天行者-1周年纪念版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -51310,23 +52040,51 @@
               }
             ],
             "tip": {
-              "battleForce": 136,
-              "ventureForce": 0,
+              "battleForce": 356,
+              "ventureForce": 178,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                240
+                617,
+                null
               ],
               "coolDown": [
-                1.6
+                1.4,
+                null
               ],
               "criticalRate": [
-                0.08
+                0.05,
+                null
               ],
               "distance": [
-                3
+                4,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -51827,7 +52585,7 @@
           {
             "sid": 20176,
             "resource": "bow_29",
-            "display": "id_datalist_bow_29",
+            "display": "祥云冰刺",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -51856,23 +52614,51 @@
               }
             ],
             "tip": {
-              "battleForce": 136,
-              "ventureForce": 0,
+              "battleForce": 346,
+              "ventureForce": 173,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                240
+                588,
+                null
               ],
               "coolDown": [
-                1.6
+                1.25,
+                null
               ],
               "criticalRate": [
-                0.08
+                0.055,
+                null
               ],
               "distance": [
-                3
+                4,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -52703,7 +53489,7 @@
           {
             "sid": 20182,
             "resource": "bow_35",
-            "display": "id_datalist_bow_35",
+            "display": "熔岩飞梭-2周年纪念版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -52732,23 +53518,51 @@
               }
             ],
             "tip": {
-              "battleForce": 136,
-              "ventureForce": 0,
+              "battleForce": 384,
+              "ventureForce": 192,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                240
+                646,
+                null
               ],
               "coolDown": [
-                1.6
+                1.38,
+                null
               ],
               "criticalRate": [
-                0.08
+                0.054,
+                null
               ],
               "distance": [
-                3
+                4,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -52919,7 +53733,7 @@
           {
             "sid": 20184,
             "resource": "bow_38",
-            "display": "id_datalist_bow_38",
+            "display": "征服之翼-竞技比赛特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -52948,23 +53762,51 @@
               }
             ],
             "tip": {
-              "battleForce": 136,
-              "ventureForce": 0,
+              "battleForce": 389,
+              "ventureForce": 195,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                240
+                656,
+                null
               ],
               "coolDown": [
-                1.6
+                1.36,
+                null
               ],
               "criticalRate": [
-                0.08
+                0.055,
+                null
               ],
               "distance": [
-                3
+                4.1,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -53465,7 +54307,7 @@
           {
             "sid": 20188,
             "resource": "bow_42",
-            "display": "id_datalist_bow_42",
+            "display": "巨角-夏季PK特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -53494,29 +54336,57 @@
               }
             ],
             "tip": {
-              "battleForce": 136,
-              "ventureForce": 0,
+              "battleForce": 398,
+              "ventureForce": 199,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                240
+                669,
+                null
               ],
               "coolDown": [
-                1.6
+                1.38,
+                null
               ],
               "criticalRate": [
-                0.08
+                0.05,
+                null
               ],
               "distance": [
-                3
+                4,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20189,
             "resource": "bow_43",
-            "display": "id_datalist_bow_43",
+            "display": "幻彩流光-3周年纪念版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -53545,23 +54415,51 @@
               }
             ],
             "tip": {
-              "battleForce": 136,
-              "ventureForce": 0,
+              "battleForce": 395,
+              "ventureForce": 198,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                240
+                664,
+                null
               ],
               "coolDown": [
-                1.6
+                1.38,
+                null
               ],
               "criticalRate": [
-                0.08
+                0.054,
+                null
               ],
               "distance": [
-                3
+                4,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -53897,7 +54795,7 @@
           {
             "sid": 20192,
             "resource": "bow_47",
-            "display": "id_datalist_bow_47",
+            "display": "恶魔狩猎弓",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -53926,23 +54824,51 @@
               }
             ],
             "tip": {
-              "battleForce": 136,
-              "ventureForce": 0,
+              "battleForce": 401,
+              "ventureForce": 201,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                240
+                676,
+                null
               ],
               "coolDown": [
-                1.6
+                1.41,
+                null
               ],
               "criticalRate": [
-                0.08
+                0.05,
+                null
               ],
               "distance": [
-                3
+                4.1,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           }
         ]
@@ -54999,23 +55925,51 @@
               }
             ],
             "tip": {
-              "battleForce": 133,
-              "ventureForce": 0,
+              "battleForce": 270,
+              "ventureForce": 135,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                420
+                630,
+                null
               ],
               "coolDown": [
-                3.2
+                3,
+                null
               ],
               "criticalRate": [
-                0.02
+                0.08,
+                null
               ],
               "distance": [
-                4.5
+                4,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                15,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -56341,7 +57295,7 @@
           {
             "sid": 20228,
             "resource": "rpg_10",
-            "display": "id_datalist_rpg_10",
+            "display": "棕熊",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -56370,23 +57324,51 @@
               }
             ],
             "tip": {
-              "battleForce": 133,
-              "ventureForce": 0,
+              "battleForce": 341,
+              "ventureForce": 171,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                420
+                884,
+                null
               ],
               "coolDown": [
-                3.2
+                3.5,
+                null
               ],
               "criticalRate": [
-                0.02
+                0.1,
+                null
               ],
               "distance": [
-                4.5
+                4,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                15,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -57798,7 +58780,7 @@
                 null
               ],
               "plusMap": {},
-              "effect": "",
+              "effect": "+2护甲",
               "templateSource": {
                 "file": "weapon_detail_rpg_templates.json",
                 "schemaVersion": 1,
@@ -57877,7 +58859,7 @@
           {
             "sid": 20238,
             "resource": "rpg_22",
-            "display": "id_datalist_rpg_22",
+            "display": "圣诞老人的火箭筒",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -57906,29 +58888,57 @@
               }
             ],
             "tip": {
-              "battleForce": 133,
-              "ventureForce": 0,
+              "battleForce": 346,
+              "ventureForce": 173,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                420
+                956,
+                null
               ],
               "coolDown": [
-                3.2
+                4,
+                null
               ],
               "criticalRate": [
-                0.02
+                0.085,
+                null
               ],
               "distance": [
-                4.5
+                5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                15,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20239,
             "resource": "rpg_25",
-            "display": "id_datalist_rpg_25",
+            "display": "毁灭之怒-1周年纪念版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -57957,23 +58967,51 @@
               }
             ],
             "tip": {
-              "battleForce": 133,
-              "ventureForce": 0,
+              "battleForce": 356,
+              "ventureForce": 178,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                420
+                1011,
+                null
               ],
               "coolDown": [
-                3.2
+                3.9,
+                null
               ],
               "criticalRate": [
-                0.02
+                0.08,
+                null
               ],
               "distance": [
-                4.5
+                5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                15,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -58474,7 +59512,7 @@
           {
             "sid": 20243,
             "resource": "rpg_29",
-            "display": "id_datalist_rpg_29",
+            "display": "祥云双子星",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -58503,23 +59541,51 @@
               }
             ],
             "tip": {
-              "battleForce": 133,
-              "ventureForce": 0,
+              "battleForce": 346,
+              "ventureForce": 173,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                420
+                956,
+                null
               ],
               "coolDown": [
-                3.2
+                4,
+                null
               ],
               "criticalRate": [
-                0.02
+                0.085,
+                null
               ],
               "distance": [
-                4.5
+                5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                15,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -59185,7 +60251,7 @@
           {
             "sid": 20248,
             "resource": "rpg_35",
-            "display": "id_datalist_rpg_35",
+            "display": "熔岩凶兽-2周年纪念版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -59214,23 +60280,51 @@
               }
             ],
             "tip": {
-              "battleForce": 133,
-              "ventureForce": 0,
+              "battleForce": 384,
+              "ventureForce": 192,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                420
+                1060,
+                null
               ],
               "coolDown": [
-                3.2
+                3.84,
+                null
               ],
               "criticalRate": [
-                0.02
+                0.08,
+                null
               ],
               "distance": [
-                4.5
+                4,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                15,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -59401,7 +60495,7 @@
           {
             "sid": 20250,
             "resource": "rpg_38",
-            "display": "id_datalist_rpg_38",
+            "display": "铁蹄践踏者-竞技比赛特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -59430,23 +60524,51 @@
               }
             ],
             "tip": {
-              "battleForce": 133,
-              "ventureForce": 0,
+              "battleForce": 389,
+              "ventureForce": 195,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                420
+                1072,
+                null
               ],
               "coolDown": [
-                3.2
+                3.8,
+                null
               ],
               "criticalRate": [
-                0.02
+                0.09,
+                null
               ],
               "distance": [
-                4.5
+                5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                15,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -59947,7 +61069,7 @@
           {
             "sid": 20254,
             "resource": "rpg_42",
-            "display": "id_datalist_rpg_42",
+            "display": "地狱咆哮者-夏季PK特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -59976,29 +61098,57 @@
               }
             ],
             "tip": {
-              "battleForce": 133,
-              "ventureForce": 0,
+              "battleForce": 398,
+              "ventureForce": 199,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                420
+                1092,
+                null
               ],
               "coolDown": [
-                3.2
+                3.9,
+                null
               ],
               "criticalRate": [
-                0.02
+                0.092,
+                null
               ],
               "distance": [
-                4.5
+                4.8,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                15,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20255,
             "resource": "rpg_43",
-            "display": "id_datalist_rpg_43",
+            "display": "幻彩雄狮-3周年纪念版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -60027,23 +61177,51 @@
               }
             ],
             "tip": {
-              "battleForce": 133,
-              "ventureForce": 0,
+              "battleForce": 395,
+              "ventureForce": 198,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                420
+                1087,
+                null
               ],
               "coolDown": [
-                3.2
+                3.84,
+                null
               ],
               "criticalRate": [
-                0.02
+                0.08,
+                null
               ],
               "distance": [
-                4.5
+                4,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                15,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -62373,26 +63551,50 @@
               }
             ],
             "tip": {
-              "battleForce": 109,
-              "ventureForce": 0,
+              "battleForce": 270,
+              "ventureForce": 135,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                140
+                138,
+                null
               ],
               "fireSpeed": [
-                0.95
+                0.16,
+                null
               ],
               "ammoOneClip": [
-                60
+                100,
+                null
               ],
               "criticalRate": [
                 0.05
               ],
               "shootSpread": [
-                3.8
+                1.3,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -63718,7 +64920,7 @@
           {
             "sid": 20267,
             "resource": "machinegun_10",
-            "display": "id_datalist_machinegun_10",
+            "display": "拦路虎",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -63747,26 +64949,51 @@
               }
             ],
             "tip": {
-              "battleForce": 109,
-              "ventureForce": 0,
+              "battleForce": 341,
+              "ventureForce": 171,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                140
+                202,
+                null
               ],
               "fireSpeed": [
-                0.95
+                0.16,
+                null
               ],
               "ammoOneClip": [
-                60
+                100,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.07,
+                null
               ],
               "shootSpread": [
-                3.8
+                1.2,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -65178,7 +66405,7 @@
                 null
               ],
               "plusMap": {},
-              "effect": "",
+              "effect": "+2护甲",
               "templateSource": {
                 "file": "weapon_detail_machinegun_templates.json",
                 "schemaVersion": 1,
@@ -65257,7 +66484,7 @@
           {
             "sid": 20277,
             "resource": "machinegun_22",
-            "display": "id_datalist_machinegun_22",
+            "display": "祥云火神",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -65286,32 +66513,57 @@
               }
             ],
             "tip": {
-              "battleForce": 109,
-              "ventureForce": 0,
+              "battleForce": 346,
+              "ventureForce": 173,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                140
+                158,
+                null
               ],
               "fireSpeed": [
-                0.95
+                0.14,
+                null
               ],
               "ammoOneClip": [
-                60
+                120,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.055,
+                null
               ],
               "shootSpread": [
-                3.8
+                1.06,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20278,
             "resource": "machinegun_23",
-            "display": "id_datalist_machinegun_23",
+            "display": "至尊-粗口",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -65340,32 +66592,57 @@
               }
             ],
             "tip": {
-              "battleForce": 109,
-              "ventureForce": 0,
+              "battleForce": 348,
+              "ventureForce": 174,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                140
+                253,
+                null
               ],
               "fireSpeed": [
-                0.95
+                0.16,
+                null
               ],
               "ammoOneClip": [
-                60
+                80,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.06,
+                null
               ],
               "shootSpread": [
-                3.8
+                1.35,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20279,
             "resource": "machinegun_24",
-            "display": "id_datalist_machinegun_24",
+            "display": "火神-蓝水晶",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -65394,26 +66671,50 @@
               }
             ],
             "tip": {
-              "battleForce": 109,
-              "ventureForce": 0,
+              "battleForce": 336,
+              "ventureForce": 168,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                140
+                158,
+                null
               ],
               "fireSpeed": [
-                0.95
+                0.14,
+                null
               ],
               "ammoOneClip": [
-                60
+                140,
+                null
               ],
               "criticalRate": [
                 0.05
               ],
               "shootSpread": [
-                3.8
+                1.06,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4.64,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -65914,7 +67215,7 @@
           {
             "sid": 20283,
             "resource": "machinegun_29",
-            "display": "id_datalist_machinegun_29",
+            "display": "千禧圣诞版火神",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -65943,26 +67244,51 @@
               }
             ],
             "tip": {
-              "battleForce": 109,
-              "ventureForce": 0,
+              "battleForce": 366,
+              "ventureForce": 183,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                140
+                180,
+                null
               ],
               "fireSpeed": [
-                0.95
+                0.14,
+                null
               ],
               "ammoOneClip": [
-                60
+                120,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.06,
+                null
               ],
               "shootSpread": [
-                3.8
+                1.06,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -66958,7 +68284,7 @@
           {
             "sid": 20290,
             "resource": "machinegun_38",
-            "display": "id_datalist_machinegun_38",
+            "display": "深渊囚禁者-竞技比赛特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -66987,26 +68313,51 @@
               }
             ],
             "tip": {
-              "battleForce": 109,
-              "ventureForce": 0,
+              "battleForce": 389,
+              "ventureForce": 195,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                140
+                272,
+                null
               ],
               "fireSpeed": [
-                0.95
+                0.16,
+                null
               ],
               "ammoOneClip": [
-                60
+                90,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.055,
+                null
               ],
               "shootSpread": [
-                3.8
+                1.37,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -67507,7 +68858,7 @@
           {
             "sid": 20294,
             "resource": "machinegun_42",
-            "display": "id_datalist_machinegun_42",
+            "display": "钢牙-夏季PK特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -67536,26 +68887,51 @@
               }
             ],
             "tip": {
-              "battleForce": 109,
-              "ventureForce": 0,
+              "battleForce": 398,
+              "ventureForce": 199,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                140
+                280,
+                null
               ],
               "fireSpeed": [
-                0.95
+                0.16,
+                null
               ],
               "ammoOneClip": [
-                60
+                85,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.06,
+                null
               ],
               "shootSpread": [
-                3.8
+                1.4,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -67891,7 +69267,7 @@
           {
             "sid": 20297,
             "resource": "machinegun_46",
-            "display": "id_datalist_machinegun_46",
+            "display": "火神-迷彩版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -67920,32 +69296,56 @@
               }
             ],
             "tip": {
-              "battleForce": 109,
-              "ventureForce": 0,
+              "battleForce": 350,
+              "ventureForce": 175,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                140
+                161,
+                null
               ],
               "fireSpeed": [
-                0.95
+                0.14,
+                null
               ],
               "ammoOneClip": [
-                60
+                160,
+                null
               ],
               "criticalRate": [
                 0.05
               ],
               "shootSpread": [
-                3.8
+                1.06,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4.64,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20298,
             "resource": "machinegun_51",
-            "display": "id_datalist_machinegun_51",
+            "display": "M349Ⅱ",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -67974,26 +69374,51 @@
               }
             ],
             "tip": {
-              "battleForce": 109,
-              "ventureForce": 0,
+              "battleForce": 417,
+              "ventureForce": 209,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                140
+                208,
+                null
               ],
               "fireSpeed": [
-                0.95
+                0.16,
+                null
               ],
               "ammoOneClip": [
-                60
+                130,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.04,
+                null
               ],
               "shootSpread": [
-                3.8
+                0.8,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -70187,7 +71612,7 @@
           {
             "sid": 20299,
             "resource": "knives_sh01",
-            "display": "id_datalist_knives_sh01",
+            "display": "矿工铁镐",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -70216,29 +71641,57 @@
               }
             ],
             "tip": {
-              "battleForce": 118,
-              "ventureForce": 0,
+              "battleForce": 270,
+              "ventureForce": 135,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                90
+                1000,
+                null
               ],
               "fireSpeed": [
-                1.1
+                2.4,
+                null
               ],
               "criticalRate": [
-                0.05
+                0.12,
+                null
               ],
               "distance": [
-                2.2
+                2.5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20300,
             "resource": "knives_sh01_619eb843",
-            "display": "id_datalist_knives_sh01_619eb843",
+            "display": "矿工铁镐",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -70283,7 +71736,31 @@
               "distance": [
                 2.2
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                0,
+                null
+              ]
             }
           },
           {
@@ -70340,7 +71817,7 @@
           {
             "sid": 20302,
             "resource": "knives_sh02_dd8e2857",
-            "display": "id_datalist_knives_sh02_dd8e2857",
+            "display": "僵尸利爪",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -70385,7 +71862,31 @@
               "distance": [
                 2.2
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                0,
+                null
+              ]
             }
           },
           {
@@ -70442,7 +71943,7 @@
           {
             "sid": 20304,
             "resource": "knives_sh03_17a74fda",
-            "display": "id_datalist_knives_sh03_17a74fda",
+            "display": "僵尸利爪",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -70487,7 +71988,31 @@
               "distance": [
                 2.2
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                0,
+                null
+              ]
             }
           },
           {
@@ -70544,7 +72069,7 @@
           {
             "sid": 20306,
             "resource": "knives_sh04_35dc5e28",
-            "display": "id_datalist_knives_sh04_35dc5e28",
+            "display": "畸形的手臂",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -70589,7 +72114,31 @@
               "distance": [
                 2.2
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                0,
+                null
+              ]
             }
           },
           {
@@ -70646,7 +72195,7 @@
           {
             "sid": 20308,
             "resource": "knives_sh05_aaa51eee",
-            "display": "id_datalist_knives_sh05_aaa51eee",
+            "display": "狼爪",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -70691,7 +72240,31 @@
               "distance": [
                 2.2
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                0,
+                null
+              ]
             }
           },
           {
@@ -70748,7 +72321,7 @@
           {
             "sid": 20310,
             "resource": "knives_sh06_ae1fd63a",
-            "display": "id_datalist_knives_sh06_ae1fd63a",
+            "display": "狼爪",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -70793,7 +72366,31 @@
               "distance": [
                 2.2
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                0,
+                null
+              ]
             }
           }
         ]
@@ -70832,26 +72429,51 @@
               }
             ],
             "tip": {
-              "battleForce": 106,
-              "ventureForce": 0,
+              "battleForce": 270,
+              "ventureForce": 135,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                220
+                630,
+                null
               ],
               "fireSpeed": [
-                1.85
+                0.6,
+                null
               ],
               "ammoOneClip": [
-                5
+                10,
+                null
               ],
               "criticalRate": [
-                0.1
+                0.19,
+                null
               ],
               "shootSpread": [
-                2.2
+                0.08,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                3,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -72177,7 +73799,7 @@
           {
             "sid": 20320,
             "resource": "sniperrifle_10",
-            "display": "id_datalist_sniperrifle_10",
+            "display": "狩猎者",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -72206,26 +73828,51 @@
               }
             ],
             "tip": {
-              "battleForce": 106,
-              "ventureForce": 0,
+              "battleForce": 341,
+              "ventureForce": 171,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                220
+                810,
+                null
               ],
               "fireSpeed": [
-                1.85
+                0.63,
+                null
               ],
               "ammoOneClip": [
-                5
+                10,
+                null
               ],
               "criticalRate": [
-                0.1
+                0.21,
+                null
               ],
               "shootSpread": [
-                2.2
+                0.08,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                3,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -73637,7 +75284,7 @@
                 null
               ],
               "plusMap": {},
-              "effect": "",
+              "effect": "+2护甲",
               "templateSource": {
                 "file": "weapon_detail_sniperrifle_templates.json",
                 "schemaVersion": 1,
@@ -73716,7 +75363,7 @@
           {
             "sid": 20330,
             "resource": "sniperrifle_22",
-            "display": "id_datalist_sniperrifle_22",
+            "display": "祥云自由之鹰",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -73745,32 +75392,57 @@
               }
             ],
             "tip": {
-              "battleForce": 106,
-              "ventureForce": 0,
+              "battleForce": 346,
+              "ventureForce": 173,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                220
+                861,
+                null
               ],
               "fireSpeed": [
-                1.85
+                0.67,
+                null
               ],
               "ammoOneClip": [
-                5
+                12,
+                null
               ],
               "criticalRate": [
-                0.1
+                0.195,
+                null
               ],
               "shootSpread": [
-                2.2
+                0.08,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                3,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20331,
             "resource": "sniperrifle_23",
-            "display": "id_datalist_sniperrifle_23",
+            "display": "至尊-魔术师的道具",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -73799,32 +75471,57 @@
               }
             ],
             "tip": {
-              "battleForce": 106,
-              "ventureForce": 0,
+              "battleForce": 348,
+              "ventureForce": 174,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                220
+                898,
+                null
               ],
               "fireSpeed": [
-                1.85
+                0.75,
+                null
               ],
               "ammoOneClip": [
-                5
+                8,
+                null
               ],
               "criticalRate": [
-                0.1
+                0.24,
+                null
               ],
               "shootSpread": [
-                2.2
+                0.1,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                3,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20332,
             "resource": "sniperrifle_24",
-            "display": "id_datalist_sniperrifle_24",
+            "display": "自由之鹰-蓝水晶",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -73853,26 +75550,51 @@
               }
             ],
             "tip": {
-              "battleForce": 106,
-              "ventureForce": 0,
+              "battleForce": 336,
+              "ventureForce": 168,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                220
+                861,
+                null
               ],
               "fireSpeed": [
-                1.85
+                0.67,
+                null
               ],
               "ammoOneClip": [
-                5
+                15,
+                null
               ],
               "criticalRate": [
-                0.1
+                0.19,
+                null
               ],
               "shootSpread": [
-                2.2
+                0.08,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                3.58,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -74373,7 +76095,7 @@
           {
             "sid": 20336,
             "resource": "sniperrifle_29",
-            "display": "id_datalist_sniperrifle_29",
+            "display": "千禧圣诞版自由之鹰",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -74402,26 +76124,51 @@
               }
             ],
             "tip": {
-              "battleForce": 106,
-              "ventureForce": 0,
+              "battleForce": 366,
+              "ventureForce": 183,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                220
+                919,
+                null
               ],
               "fireSpeed": [
-                1.85
+                0.72,
+                null
               ],
               "ammoOneClip": [
-                5
+                12,
+                null
               ],
               "criticalRate": [
-                0.1
+                0.2,
+                null
               ],
               "shootSpread": [
-                2.2
+                0.08,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                3,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -75417,7 +77164,7 @@
           {
             "sid": 20343,
             "resource": "sniperrifle_38",
-            "display": "id_datalist_sniperrifle_38",
+            "display": "强权之怒-竞技比赛特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -75446,26 +77193,51 @@
               }
             ],
             "tip": {
-              "battleForce": 106,
-              "ventureForce": 0,
+              "battleForce": 389,
+              "ventureForce": 195,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                220
+                971,
+                null
               ],
               "fireSpeed": [
-                1.85
+                0.73,
+                null
               ],
               "ammoOneClip": [
-                5
+                10,
+                null
               ],
               "criticalRate": [
-                0.1
+                0.24,
+                null
               ],
               "shootSpread": [
-                2.2
+                0.1,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                3,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -75966,7 +77738,7 @@
           {
             "sid": 20347,
             "resource": "sniperrifle_42",
-            "display": "id_datalist_sniperrifle_42",
+            "display": "破心-夏季PK特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -75995,26 +77767,51 @@
               }
             ],
             "tip": {
-              "battleForce": 106,
-              "ventureForce": 0,
+              "battleForce": 398,
+              "ventureForce": 199,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                220
+                1003,
+                null
               ],
               "fireSpeed": [
-                1.85
+                0.72,
+                null
               ],
               "ammoOneClip": [
-                5
+                9,
+                null
               ],
               "criticalRate": [
-                0.1
+                0.24,
+                null
               ],
               "shootSpread": [
-                2.2
+                0.1,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                3,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -76350,7 +78147,7 @@
           {
             "sid": 20350,
             "resource": "sniperrifle_46",
-            "display": "id_datalist_sniperrifle_46",
+            "display": "自由之鹰-迷彩版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -76379,32 +78176,57 @@
               }
             ],
             "tip": {
-              "battleForce": 106,
-              "ventureForce": 0,
+              "battleForce": 350,
+              "ventureForce": 175,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                220
+                876,
+                null
               ],
               "fireSpeed": [
-                1.85
+                0.67,
+                null
               ],
               "ammoOneClip": [
-                5
+                18,
+                null
               ],
               "criticalRate": [
-                0.1
+                0.19,
+                null
               ],
               "shootSpread": [
-                2.2
+                0.08,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                3.58,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20351,
             "resource": "sniperrifle_51",
-            "display": "id_datalist_sniperrifle_51",
+            "display": "DSR-7",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -76433,26 +78255,51 @@
               }
             ],
             "tip": {
-              "battleForce": 106,
-              "ventureForce": 0,
+              "battleForce": 417,
+              "ventureForce": 209,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                220
+                1010,
+                null
               ],
               "fireSpeed": [
-                1.85
+                0.77,
+                null
               ],
               "ammoOneClip": [
-                5
+                3,
+                null
               ],
               "criticalRate": [
-                0.1
+                0.35,
+                null
               ],
               "shootSpread": [
-                2.2
+                0.059,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                1.8,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -78899,26 +80746,51 @@
               }
             ],
             "tip": {
-              "battleForce": 142,
-              "ventureForce": 0,
+              "battleForce": 270,
+              "ventureForce": 135,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                180
+                323,
+                null
               ],
               "fireSpeed": [
-                1.05
+                0.4,
+                null
               ],
               "criticalRate": [
-                0.04
+                0.12,
+                null
               ],
               "ammoOneClip": [
-                6
+                5,
+                null
               ],
               "distance": [
-                3.8
+                4.5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                8,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -78958,11 +80830,11 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                510,
+                390,
                 null
               ],
               "fireSpeed": [
-                0.6,
+                0.4,
                 null
               ],
               "criticalRate": [
@@ -79288,11 +81160,11 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                576,
+                456,
                 null
               ],
               "fireSpeed": [
-                0.85,
+                0.4,
                 null
               ],
               "criticalRate": [
@@ -79948,11 +81820,11 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                634,
+                514,
                 null
               ],
               "fireSpeed": [
-                0.85,
+                0.4,
                 null
               ],
               "criticalRate": [
@@ -80113,11 +81985,11 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                587,
+                467,
                 null
               ],
               "fireSpeed": [
-                0.6,
+                0.4,
                 null
               ],
               "criticalRate": [
@@ -80278,7 +82150,7 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                510,
+                390,
                 null
               ],
               "fireSpeed": [
@@ -80443,11 +82315,11 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                657,
+                537,
                 null
               ],
               "fireSpeed": [
-                0.85,
+                0.4,
                 null
               ],
               "criticalRate": [
@@ -80773,11 +82645,11 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                666,
+                546,
                 null
               ],
               "fireSpeed": [
-                0.89,
+                0.4,
                 null
               ],
               "criticalRate": [
@@ -80990,7 +82862,7 @@
                 null
               ],
               "plusMap": {},
-              "effect": "",
+              "effect": "+2护甲",
               "templateSource": {
                 "file": "weapon_detail_grenadelauncher_templates.json",
                 "schemaVersion": 1,
@@ -81069,7 +82941,7 @@
           {
             "sid": 20366,
             "resource": "grenadelauncher_22",
-            "display": "id_datalist_grenadelauncher_22",
+            "display": "祥云黑旋风",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -81098,32 +82970,56 @@
               }
             ],
             "tip": {
-              "battleForce": 142,
-              "ventureForce": 0,
+              "battleForce": 346,
+              "ventureForce": 173,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                180
+                550,
+                null
               ],
               "fireSpeed": [
-                1.05
+                0.4,
+                null
               ],
               "criticalRate": [
-                0.04
+                0.11,
+                null
               ],
               "ammoOneClip": [
                 6
               ],
               "distance": [
-                3.8
+                4.5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                8,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20367,
             "resource": "grenadelauncher_24",
-            "display": "id_datalist_grenadelauncher_24",
+            "display": "黑旋风-蓝水晶",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -81152,26 +83048,51 @@
               }
             ],
             "tip": {
-              "battleForce": 142,
-              "ventureForce": 0,
+              "battleForce": 347,
+              "ventureForce": 174,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                180
+                546,
+                null
               ],
               "fireSpeed": [
-                1.05
+                0.4,
+                null
               ],
               "criticalRate": [
-                0.04
+                0.1,
+                null
               ],
               "ammoOneClip": [
-                6
+                7,
+                null
               ],
               "distance": [
-                3.8
+                4.5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                8,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -81376,11 +83297,11 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                688,
+                568,
                 null
               ],
               "fireSpeed": [
-                0.83,
+                0.4,
                 null
               ],
               "criticalRate": [
@@ -81672,7 +83593,7 @@
           {
             "sid": 20371,
             "resource": "grenadelauncher_29",
-            "display": "id_datalist_grenadelauncher_29",
+            "display": "圣诞老人的榴弹炮",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -81701,26 +83622,50 @@
               }
             ],
             "tip": {
-              "battleForce": 142,
-              "ventureForce": 0,
+              "battleForce": 346,
+              "ventureForce": 173,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                180
+                550,
+                null
               ],
               "fireSpeed": [
-                1.05
+                0.4,
+                null
               ],
               "criticalRate": [
-                0.04
+                0.11,
+                null
               ],
               "ammoOneClip": [
                 6
               ],
               "distance": [
-                3.8
+                4.5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                8,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -81925,11 +83870,11 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                698,
+                578,
                 null
               ],
               "fireSpeed": [
-                0.85,
+                0.4,
                 null
               ],
               "criticalRate": [
@@ -82090,11 +84035,11 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                703,
+                583,
                 null
               ],
               "fireSpeed": [
-                0.83,
+                0.4,
                 null
               ],
               "criticalRate": [
@@ -82255,11 +84200,11 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                710,
+                590,
                 null
               ],
               "fireSpeed": [
-                0.83,
+                0.4,
                 null
               ],
               "criticalRate": [
@@ -82420,11 +84365,11 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                712,
+                592,
                 null
               ],
               "fireSpeed": [
-                0.85,
+                0.4,
                 null
               ],
               "criticalRate": [
@@ -82551,7 +84496,7 @@
           {
             "sid": 20377,
             "resource": "grenadelauncher_38",
-            "display": "id_datalist_grenadelauncher_38",
+            "display": "霸道之吼-竞技比赛特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -82580,26 +84525,50 @@
               }
             ],
             "tip": {
-              "battleForce": 142,
-              "ventureForce": 0,
+              "battleForce": 389,
+              "ventureForce": 195,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                180
+                594,
+                null
               ],
               "fireSpeed": [
-                1.05
+                0.4,
+                null
               ],
               "criticalRate": [
-                0.04
+                0.1,
+                null
               ],
               "ammoOneClip": [
                 6
               ],
               "distance": [
-                3.8
+                4.5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                8,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -82804,11 +84773,11 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                719,
+                599,
                 null
               ],
               "fireSpeed": [
-                0.83,
+                0.4,
                 null
               ],
               "criticalRate": [
@@ -82969,11 +84938,11 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                724,
+                604,
                 null
               ],
               "fireSpeed": [
-                0.83,
+                0.4,
                 null
               ],
               "criticalRate": [
@@ -83100,7 +85069,7 @@
           {
             "sid": 20381,
             "resource": "grenadelauncher_42",
-            "display": "id_datalist_grenadelauncher_42",
+            "display": "魂体分离器-夏季PK特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -83129,26 +85098,50 @@
               }
             ],
             "tip": {
-              "battleForce": 142,
-              "ventureForce": 0,
+              "battleForce": 398,
+              "ventureForce": 199,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                180
+                614,
+                null
               ],
               "fireSpeed": [
-                1.05
+                0.4,
+                null
               ],
               "criticalRate": [
-                0.04
+                0.09,
+                null
               ],
               "ammoOneClip": [
                 6
               ],
               "distance": [
-                3.8
+                4.5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                8,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -83353,11 +85346,11 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                745,
+                625,
                 null
               ],
               "fireSpeed": [
-                0.85,
+                0.4,
                 null
               ],
               "criticalRate": [
@@ -83484,7 +85477,7 @@
           {
             "sid": 20384,
             "resource": "grenadelauncher_46",
-            "display": "id_datalist_grenadelauncher_46",
+            "display": "黑旋风-迷彩版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -83532,13 +85525,33 @@
               "distance": [
                 3.8
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                0,
+                null
+              ]
             }
           },
           {
             "sid": 20385,
             "resource": "grenadelauncher_51",
-            "display": "id_datalist_grenadelauncher_51",
+            "display": "M204",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -83567,26 +85580,50 @@
               }
             ],
             "tip": {
-              "battleForce": 142,
-              "ventureForce": 0,
+              "battleForce": 417,
+              "ventureForce": 209,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                180
+                642,
+                null
               ],
               "fireSpeed": [
-                1.05
+                0.4,
+                null
               ],
               "criticalRate": [
-                0.04
+                0.15,
+                null
               ],
               "ammoOneClip": [
                 6
               ],
               "distance": [
-                3.8
+                4.5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                8,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           }
         ]
@@ -83625,23 +85662,51 @@
               }
             ],
             "tip": {
-              "battleForce": 148,
-              "ventureForce": 0,
+              "battleForce": 270,
+              "ventureForce": 135,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                200
+                389,
+                null
               ],
               "fireSpeed": [
-                1.55
+                0.45,
+                null
               ],
               "criticalRate": [
-                0.09
+                0.1,
+                null
               ],
               "ammoOneClip": [
-                1
+                23,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                1.8,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "distance": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -85713,7 +87778,7 @@
                 null
               ],
               "plusMap": {},
-              "effect": "",
+              "effect": "+2护甲",
               "templateSource": {
                 "file": "weapon_detail_crossbow_templates.json",
                 "schemaVersion": 1,
@@ -85792,7 +87857,7 @@
           {
             "sid": 20400,
             "resource": "crossbow_22",
-            "display": "id_datalist_crossbow_22",
+            "display": "圣诞老人的弩",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -85821,23 +87886,51 @@
               }
             ],
             "tip": {
-              "battleForce": 148,
-              "ventureForce": 0,
+              "battleForce": 346,
+              "ventureForce": 173,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                200
+                576,
+                null
               ],
               "fireSpeed": [
-                1.55
+                0.5,
+                null
               ],
               "criticalRate": [
-                0.09
+                0.12,
+                null
               ],
               "ammoOneClip": [
-                1
+                18,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                1.8,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "distance": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -86338,7 +88431,7 @@
           {
             "sid": 20404,
             "resource": "crossbow_29",
-            "display": "id_datalist_crossbow_29",
+            "display": "祥云卡车头复合弩",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -86367,23 +88460,51 @@
               }
             ],
             "tip": {
-              "battleForce": 148,
-              "ventureForce": 0,
+              "battleForce": 346,
+              "ventureForce": 173,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                200
+                576,
+                null
               ],
               "fireSpeed": [
-                1.55
+                0.5,
+                null
               ],
               "criticalRate": [
-                0.09
+                0.12,
+                null
               ],
               "ammoOneClip": [
-                1
+                18,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                1.8,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "distance": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -87049,7 +89170,7 @@
           {
             "sid": 20409,
             "resource": "crossbow_35",
-            "display": "id_datalist_crossbow_35",
+            "display": "熔岩火蝠-2周年纪念版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -87078,23 +89199,51 @@
               }
             ],
             "tip": {
-              "battleForce": 148,
-              "ventureForce": 0,
+              "battleForce": 384,
+              "ventureForce": 192,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                200
+                622,
+                null
               ],
               "fireSpeed": [
-                1.55
+                0.5,
+                null
               ],
               "criticalRate": [
-                0.09
+                0.104,
+                null
               ],
               "ammoOneClip": [
-                1
+                18,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                1.8,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "distance": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -87265,7 +89414,7 @@
           {
             "sid": 20411,
             "resource": "crossbow_38",
-            "display": "id_datalist_crossbow_38",
+            "display": "蹂躏之刺-竞技比赛特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -87294,23 +89443,51 @@
               }
             ],
             "tip": {
-              "battleForce": 148,
-              "ventureForce": 0,
+              "battleForce": 389,
+              "ventureForce": 195,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                200
+                628,
+                null
               ],
               "fireSpeed": [
-                1.55
+                0.5,
+                null
               ],
               "criticalRate": [
-                0.09
+                0.1,
+                null
               ],
               "ammoOneClip": [
-                1
+                18,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                1.8,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "distance": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -87811,7 +89988,7 @@
           {
             "sid": 20415,
             "resource": "crossbow_42",
-            "display": "id_datalist_crossbow_42",
+            "display": "夺魂钩-夏季PK特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -87840,29 +90017,56 @@
               }
             ],
             "tip": {
-              "battleForce": 148,
-              "ventureForce": 0,
+              "battleForce": 398,
+              "ventureForce": 199,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                200
+                647,
+                null
               ],
               "fireSpeed": [
-                1.55
+                0.5,
+                null
               ],
               "criticalRate": [
                 0.09
               ],
               "ammoOneClip": [
-                1
+                20,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                1.8,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "distance": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20416,
             "resource": "crossbow_43",
-            "display": "id_datalist_crossbow_43",
+            "display": "幻彩巨弩-3周年纪念版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -87891,23 +90095,51 @@
               }
             ],
             "tip": {
-              "battleForce": 148,
-              "ventureForce": 0,
+              "battleForce": 395,
+              "ventureForce": 198,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                200
+                643,
+                null
               ],
               "fireSpeed": [
-                1.55
+                0.5,
+                null
               ],
               "criticalRate": [
-                0.09
+                0.104,
+                null
               ],
               "ammoOneClip": [
-                1
+                18,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                1.8,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "distance": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -88243,7 +90475,7 @@
           {
             "sid": 20419,
             "resource": "crossbow_47",
-            "display": "id_datalist_crossbow_47",
+            "display": "魔王大螯弩",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -88272,23 +90504,51 @@
               }
             ],
             "tip": {
-              "battleForce": 148,
-              "ventureForce": 0,
+              "battleForce": 401,
+              "ventureForce": 201,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                200
+                650,
+                null
               ],
               "fireSpeed": [
-                1.55
+                0.5,
+                null
               ],
               "criticalRate": [
-                0.09
+                0.11,
+                null
               ],
               "ammoOneClip": [
-                1
+                20,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                1.81,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "distance": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           }
         ]
@@ -88327,26 +90587,51 @@
               }
             ],
             "tip": {
-              "battleForce": 145,
-              "ventureForce": 0,
+              "battleForce": 270,
+              "ventureForce": 135,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                110
+                166,
+                null
               ],
               "fireSpeed": [
-                0.9
+                0.2,
+                null
               ],
               "criticalRate": [
-                0.03
+                0.05,
+                null
               ],
               "ammoOneClip": [
-                120
+                50,
+                null
               ],
               "distance": [
-                2.5
+                5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "shootSpread": [
+                36,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -90418,7 +92703,7 @@
                 null
               ],
               "plusMap": {},
-              "effect": "",
+              "effect": "+2护甲",
               "templateSource": {
                 "file": "weapon_detail_sprayer_templates.json",
                 "schemaVersion": 1,
@@ -91652,7 +93937,7 @@
           {
             "sid": 20441,
             "resource": "sprayer_38",
-            "display": "id_datalist_sprayer_38",
+            "display": "摧残之障-竞技比赛特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -91681,26 +93966,51 @@
               }
             ],
             "tip": {
-              "battleForce": 145,
-              "ventureForce": 0,
+              "battleForce": 389,
+              "ventureForce": 195,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                110
+                280,
+                null
               ],
               "fireSpeed": [
-                0.9
+                0.232,
+                null
               ],
               "criticalRate": [
-                0.03
+                0.05,
+                null
               ],
               "ammoOneClip": [
-                120
+                45,
+                null
               ],
               "distance": [
-                2.5
+                5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "shootSpread": [
+                36,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -92201,7 +94511,7 @@
           {
             "sid": 20445,
             "resource": "sprayer_42",
-            "display": "id_datalist_sprayer_42",
+            "display": "灵魂引渡者-夏季PK特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -92230,26 +94540,51 @@
               }
             ],
             "tip": {
-              "battleForce": 145,
-              "ventureForce": 0,
+              "battleForce": 398,
+              "ventureForce": 199,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                110
+                288,
+                null
               ],
               "fireSpeed": [
-                0.9
+                0.232,
+                null
               ],
               "criticalRate": [
-                0.03
+                0.05,
+                null
               ],
               "ammoOneClip": [
-                120
+                45,
+                null
               ],
               "distance": [
-                2.5
+                5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "shootSpread": [
+                36,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -94690,26 +97025,51 @@
               }
             ],
             "tip": {
-              "battleForce": 112,
-              "ventureForce": 0,
+              "battleForce": 270,
+              "ventureForce": 135,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                25
+                60,
+                null
               ],
               "fireSpeed": [
-                1.4
+                0.5,
+                null
               ],
               "ammoOneClip": [
-                8
+                6,
+                null
               ],
               "criticalRate": [
-                0.06
+                0.03,
+                null
               ],
               "shootSpread": [
-                4.2
+                1.7,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -96035,7 +98395,7 @@
           {
             "sid": 20457,
             "resource": "shotgun_10",
-            "display": "id_datalist_shotgun_10",
+            "display": "凯尔特火枪",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -96064,26 +98424,51 @@
               }
             ],
             "tip": {
-              "battleForce": 112,
-              "ventureForce": 0,
+              "battleForce": 341,
+              "ventureForce": 171,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                25
+                77,
+                null
               ],
               "fireSpeed": [
-                1.4
+                0.5,
+                null
               ],
               "ammoOneClip": [
-                8
+                6,
+                null
               ],
               "criticalRate": [
-                0.06
+                0.05,
+                null
               ],
               "shootSpread": [
-                4.2
+                1.7,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -97495,7 +99880,7 @@
                 null
               ],
               "plusMap": {},
-              "effect": "",
+              "effect": "+2护甲",
               "templateSource": {
                 "file": "weapon_detail_shotgun_templates.json",
                 "schemaVersion": 1,
@@ -98894,7 +101279,7 @@
           {
             "sid": 20475,
             "resource": "shotgun_38",
-            "display": "id_datalist_shotgun_38",
+            "display": "黑风凌弱者-竞技比赛特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -98923,26 +101308,51 @@
               }
             ],
             "tip": {
-              "battleForce": 112,
-              "ventureForce": 0,
+              "battleForce": 389,
+              "ventureForce": 195,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                25
+                108,
+                null
               ],
               "fireSpeed": [
-                1.4
+                0.5,
+                null
               ],
               "ammoOneClip": [
-                8
+                5,
+                null
               ],
               "criticalRate": [
-                0.06
+                0.03,
+                null
               ],
               "shootSpread": [
-                4.2
+                1.9,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -99443,7 +101853,7 @@
           {
             "sid": 20479,
             "resource": "shotgun_42",
-            "display": "id_datalist_shotgun_42",
+            "display": "铁渣-夏季PK特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -99472,26 +101882,51 @@
               }
             ],
             "tip": {
-              "battleForce": 112,
-              "ventureForce": 0,
+              "battleForce": 398,
+              "ventureForce": 199,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                25
+                112,
+                null
               ],
               "fireSpeed": [
-                1.4
+                0.53,
+                null
               ],
               "ammoOneClip": [
-                8
+                5,
+                null
               ],
               "criticalRate": [
-                0.06
+                0.04,
+                null
               ],
               "shootSpread": [
-                4.2
+                1.88,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                4,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -102828,26 +105263,51 @@
               }
             ],
             "tip": {
-              "battleForce": 115,
-              "ventureForce": 0,
+              "battleForce": 270,
+              "ventureForce": 135,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                120
+                220,
+                null
               ],
               "fireSpeed": [
-                1.25
+                0.27,
+                null
               ],
               "ammoOneClip": [
-                12
+                10,
+                null
               ],
               "criticalRate": [
-                0.07
+                0.05,
+                null
               ],
               "shootSpread": [
-                3
+                0.7,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                2,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -104173,7 +106633,7 @@
           {
             "sid": 20491,
             "resource": "pistol_10",
-            "display": "id_datalist_pistol_10",
+            "display": "便携式簧轮手枪",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -104202,26 +106662,50 @@
               }
             ],
             "tip": {
-              "battleForce": 115,
-              "ventureForce": 0,
+              "battleForce": 341,
+              "ventureForce": 171,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                120
+                272,
+                null
               ],
               "fireSpeed": [
-                1.25
+                0.27,
+                null
               ],
               "ammoOneClip": [
-                12
+                10,
+                null
               ],
               "criticalRate": [
                 0.07
               ],
               "shootSpread": [
-                3
+                0.7,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                2,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -105633,7 +108117,7 @@
                 null
               ],
               "plusMap": {},
-              "effect": "",
+              "effect": "+2护甲",
               "templateSource": {
                 "file": "weapon_detail_pistol_templates.json",
                 "schemaVersion": 1,
@@ -107032,7 +109516,7 @@
           {
             "sid": 20509,
             "resource": "pistol_38",
-            "display": "id_datalist_pistol_38",
+            "display": "折磨之锥-竞技比赛特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -107061,26 +109545,51 @@
               }
             ],
             "tip": {
-              "battleForce": 115,
-              "ventureForce": 0,
+              "battleForce": 389,
+              "ventureForce": 195,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                120
+                350,
+                null
               ],
               "fireSpeed": [
-                1.25
+                0.29,
+                null
               ],
               "ammoOneClip": [
-                12
+                8,
+                null
               ],
               "criticalRate": [
-                0.07
+                0.055,
+                null
               ],
               "shootSpread": [
-                3
+                0.87,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                2,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -107581,7 +110090,7 @@
           {
             "sid": 20513,
             "resource": "pistol_42",
-            "display": "id_datalist_pistol_42",
+            "display": "灵角-夏季PK特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -107610,26 +110119,51 @@
               }
             ],
             "tip": {
-              "battleForce": 115,
-              "ventureForce": 0,
+              "battleForce": 398,
+              "ventureForce": 199,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                120
+                355,
+                null
               ],
               "fireSpeed": [
-                1.25
+                0.31,
+                null
               ],
               "ammoOneClip": [
-                12
+                9,
+                null
               ],
               "criticalRate": [
-                0.07
+                0.06,
+                null
               ],
               "shootSpread": [
-                3
+                0.87,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "coolDown": [
+                2,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -109425,7 +111959,7 @@
           {
             "sid": 20516,
             "resource": "grenade_01",
-            "display": "id_datalist_grenade_01",
+            "display": "STG39木柄手榴弹",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -109454,23 +111988,50 @@
               }
             ],
             "tip": {
-              "battleForce": 130,
-              "ventureForce": 0,
+              "battleForce": 270,
+              "ventureForce": 135,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                260
+                600,
+                null
               ],
               "criticalRate": [
                 0.03
               ],
               "explodeTime": [
-                2.5
+                2,
+                null
               ],
               "distance": [
-                3.5
+                4,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0.8,
+                null
+              ],
+              "coolDown": [
+                5,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -110136,7 +112697,7 @@
           {
             "sid": 20521,
             "resource": "grenade_10",
-            "display": "id_datalist_grenade_10",
+            "display": "红衣炸弹",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -110165,29 +112726,56 @@
               }
             ],
             "tip": {
-              "battleForce": 130,
-              "ventureForce": 0,
+              "battleForce": 341,
+              "ventureForce": 171,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                260
+                770,
+                null
               ],
               "criticalRate": [
                 0.03
               ],
               "explodeTime": [
-                2.5
+                1,
+                null
               ],
               "distance": [
-                3.5
+                5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0.8,
+                null
+              ],
+              "coolDown": [
+                5,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20522,
             "resource": "grenade_101",
-            "display": "id_datalist_grenade_101",
+            "display": "战队赛季军奖杯",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -110216,29 +112804,57 @@
               }
             ],
             "tip": {
-              "battleForce": 130,
-              "ventureForce": 0,
+              "battleForce": 380,
+              "ventureForce": 190,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                260
+                838,
+                null
               ],
               "criticalRate": [
-                0.03
+                0.04,
+                null
               ],
               "explodeTime": [
-                2.5
+                1.2,
+                null
               ],
               "distance": [
-                3.5
+                8,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0.8,
+                null
+              ],
+              "coolDown": [
+                5,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20523,
             "resource": "grenade_102",
-            "display": "id_datalist_grenade_102",
+            "display": "战队赛亚军奖杯",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -110267,29 +112883,57 @@
               }
             ],
             "tip": {
-              "battleForce": 130,
-              "ventureForce": 0,
+              "battleForce": 382,
+              "ventureForce": 191,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                260
+                840,
+                null
               ],
               "criticalRate": [
-                0.03
+                0.04,
+                null
               ],
               "explodeTime": [
-                2.5
+                1.2,
+                null
               ],
               "distance": [
-                3.5
+                8,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0.8,
+                null
+              ],
+              "coolDown": [
+                5,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20524,
             "resource": "grenade_103",
-            "display": "id_datalist_grenade_103",
+            "display": "战队赛冠军奖杯",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -110318,23 +112962,51 @@
               }
             ],
             "tip": {
-              "battleForce": 130,
-              "ventureForce": 0,
+              "battleForce": 384,
+              "ventureForce": 192,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                260
+                842,
+                null
               ],
               "criticalRate": [
-                0.03
+                0.04,
+                null
               ],
               "explodeTime": [
-                2.5
+                1.2,
+                null
               ],
               "distance": [
-                3.5
+                8,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0.8,
+                null
+              ],
+              "coolDown": [
+                5,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -110921,7 +113593,7 @@
                 null
               ],
               "plusMap": {},
-              "effect": "",
+              "effect": "+2护甲",
               "templateSource": {
                 "file": "weapon_detail_grenade_templates.json",
                 "schemaVersion": 1,
@@ -111000,7 +113672,7 @@
           {
             "sid": 20529,
             "resource": "grenade_22",
-            "display": "id_datalist_grenade_22",
+            "display": "爆竹",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -111029,23 +113701,51 @@
               }
             ],
             "tip": {
-              "battleForce": 130,
-              "ventureForce": 0,
+              "battleForce": 346,
+              "ventureForce": 173,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                260
+                750,
+                null
               ],
               "criticalRate": [
-                0.03
+                0.035,
+                null
               ],
               "explodeTime": [
-                2.5
+                1,
+                null
               ],
               "distance": [
-                3.5
+                5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "coolDown": [
+                5,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -111546,7 +114246,7 @@
           {
             "sid": 20533,
             "resource": "grenade_29",
-            "display": "id_datalist_grenade_29",
+            "display": "千禧圣诞版礼花",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -111575,23 +114275,51 @@
               }
             ],
             "tip": {
-              "battleForce": 130,
-              "ventureForce": 0,
+              "battleForce": 366,
+              "ventureForce": 183,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                260
+                815,
+                null
               ],
               "criticalRate": [
-                0.03
+                0.04,
+                null
               ],
               "explodeTime": [
-                2.5
+                1,
+                null
               ],
               "distance": [
-                3.5
+                5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "coolDown": [
+                5,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -112422,7 +115150,7 @@
           {
             "sid": 20539,
             "resource": "grenade_38",
-            "display": "id_datalist_grenade_38",
+            "display": "铁腕爆破弹-竞技比赛特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -112451,23 +115179,51 @@
               }
             ],
             "tip": {
-              "battleForce": 130,
-              "ventureForce": 0,
+              "battleForce": 389,
+              "ventureForce": 195,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                260
+                874,
+                null
               ],
               "criticalRate": [
-                0.03
+                0.04,
+                null
               ],
               "explodeTime": [
-                2.5
+                1,
+                null
               ],
               "distance": [
-                3.5
+                6,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0.8,
+                null
+              ],
+              "coolDown": [
+                5,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -112968,7 +115724,7 @@
           {
             "sid": 20543,
             "resource": "grenade_42",
-            "display": "id_datalist_grenade_42",
+            "display": "铁包弹-夏季PK特别版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -112997,29 +115753,56 @@
               }
             ],
             "tip": {
-              "battleForce": 130,
-              "ventureForce": 0,
+              "battleForce": 398,
+              "ventureForce": 199,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                260
+                890,
+                null
               ],
               "criticalRate": [
                 0.03
               ],
               "explodeTime": [
-                2.5
+                1,
+                null
               ],
               "distance": [
-                3.5
+                5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0.8,
+                null
+              ],
+              "coolDown": [
+                5,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20544,
             "resource": "grenade_43",
-            "display": "id_datalist_grenade_43",
+            "display": "幻彩爆破弹-3周年纪念版",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -113048,23 +115831,50 @@
               }
             ],
             "tip": {
-              "battleForce": 130,
-              "ventureForce": 0,
+              "battleForce": 395,
+              "ventureForce": 198,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                260
+                889,
+                null
               ],
               "criticalRate": [
                 0.03
               ],
               "explodeTime": [
-                2.5
+                1,
+                null
               ],
               "distance": [
-                3.5
+                5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0.8,
+                null
+              ],
+              "coolDown": [
+                5,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -113400,7 +116210,7 @@
           {
             "sid": 20547,
             "resource": "grenade_49",
-            "display": "id_datalist_grenade_49",
+            "display": "爱心抱枕",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -113429,29 +116239,57 @@
               }
             ],
             "tip": {
-              "battleForce": 130,
-              "ventureForce": 0,
+              "battleForce": 404,
+              "ventureForce": 202,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                260
+                893,
+                null
               ],
               "criticalRate": [
-                0.03
+                0.05,
+                null
               ],
               "explodeTime": [
-                2.5
+                1,
+                null
               ],
               "distance": [
-                3.5
+                6.5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0.8,
+                null
+              ],
+              "coolDown": [
+                5.1,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
             "sid": 20548,
             "resource": "grenade_50",
-            "display": "id_datalist_grenade_50",
+            "display": "火鸡大餐",
             "description": "",
             "grade": 5,
             "type": 2,
@@ -113480,23 +116318,51 @@
               }
             ],
             "tip": {
-              "battleForce": 130,
-              "ventureForce": 0,
+              "battleForce": 407,
+              "ventureForce": 204,
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                260
+                899,
+                null
               ],
               "criticalRate": [
-                0.03
+                0.02,
+                null
               ],
               "explodeTime": [
-                2.5
+                1,
+                null
               ],
               "distance": [
-                3.5
+                4.5,
+                null
               ],
-              "grade": 5
+              "grade": 5,
+              "fireSpeed": [
+                0.8,
+                null
+              ],
+              "coolDown": [
+                5,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ]
             }
           },
           {
@@ -120124,6 +122990,46 @@
                 "endDateTime": 0
               }
             ]
+          }
+        ]
+      },
+      "Prop_month_card": {
+        "items": [
+          {
+            "sid": 624023,
+            "resource": "card_month_discount",
+            "display": "9折商城打折卡（月卡）",
+            "description": "使用后，商城购买东西享受打折优惠。商城物品已经有折扣的，不再享受月卡折扣，月卡折扣价显示为绿色。",
+            "grade": 3,
+            "type": 3,
+            "subtype": 106,
+            "level": 1,
+            "occupation": 0,
+            "quantity": 1,
+            "prices": [
+              {
+                "priceId": 1000010063,
+                "currency": 1,
+                "price": 300,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 1,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              }
+            ],
+            "subType": 106,
+            "tip": {
+              "effect": "商城购买非打折道具打9折。持续时间：30天",
+              "display": "9折商城打折卡（月卡）"
+            }
           }
         ]
       }

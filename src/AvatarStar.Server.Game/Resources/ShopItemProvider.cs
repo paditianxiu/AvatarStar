@@ -318,6 +318,7 @@ public static class ShopItemProvider
                     { "currency", (int)p.Currency },
                     { "price", p.Price },
                     { "rebatePrice", p.RebatePrice },
+                    { "canDiscount", p.RebatePrice <= 0 && p.Price > 1 },
                     { "sellState", p.SellState },
                     { "unitType", p.UnitType },
                     { "unit", p.Unit },

@@ -109,7 +109,10 @@ internal partial class GameClient
             .Take(pageBySlot ? int.MaxValue : pageSize)
             .Select(x =>
             {
-                var shopItem = ShopItemDatabase.GetShopItem(x.Sid);
+                var weapon = x.Type == (int)ShopItemDatabase.ItemType.Equipment
+                    ? ShopItemDatabase.MatchWeapon(x.Sid, x.Resource, x.Subtype)
+                    : null;
+                var shopItem = weapon ?? ShopItemDatabase.GetShopItem(x.Sid);
                 var effectiveSubType = x.SubType > 0 ? x.SubType : x.Subtype;
                 var payloadSubtype = x.Subtype;
                 var payloadSubType = effectiveSubType;
@@ -182,7 +185,7 @@ internal partial class GameClient
                     type = x.Type,
                     avatar = LuaSerializer.NormalizeJsonElement(x.Avatar),
                     position = x.Position,
-                    display = x.Display,
+                    display = weapon is { Display.Length: > 0 } ? weapon.Display : x.Display,
                     designer = x.Designer,
                     description = x.Description,
                     // 造型卡（t=5）官方仓库列表额外下发这些字段，缺了会让卡片按钮/继承面板状态异常。

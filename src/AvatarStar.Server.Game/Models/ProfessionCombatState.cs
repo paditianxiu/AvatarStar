@@ -1,0 +1,112 @@
+namespace AvatarStar.Server.Game;
+
+internal sealed class ProfessionCombatState
+{
+    private static readonly int[] PoisonPierceTick = [80, 110, 150, 200, 260];
+    private static readonly int[] PoisonPierceChance = [10, 15, 20, 25, 30];
+    private static readonly int[] GasBombTick = [100, 140, 180, 220, 260];
+    private static readonly int[] GasBombChance = [20, 25, 30, 35, 40];
+    private static readonly int[] LifeDrainPercent = [18, 26, 34, 42, 50];
+    private static readonly int[] ConductionHealPercent = [80, 98, 116, 134, 152];
+    private static readonly int[] ConductionIncomingHealPercent = [45, 58, 71, 84, 100];
+    private static readonly int[] ConverterDamagePercent = [11, 13, 15, 18, 21];
+    private static readonly int[] ShieldPercent = [21, 23, 25, 29, 33];
+    private static readonly int[] PerseverancePercent = [3, 4, 5, 7, 9];
+    private static readonly int[] PerseveranceHealing = [40, 60, 80, 100, 120];
+    private static readonly float[] CriticalRateBonus = [.03f, .05f, .08f, .11f, .15f];
+    private static readonly float[] CriticalDamageBonus = [.20f, .26f, .32f, .40f, .50f];
+    private static readonly float[] MachineGunRateBonus = [.10f, .13f, .16f, .20f, .25f];
+    private static readonly float[] MachineGunSpreadPenalty = [.02f, .03f, .04f, .05f, .06f];
+
+    internal int PerseveranceLevel { get; set; }
+    internal int FatalShotLevel { get; set; }
+    internal int DamageConverterLevel { get; set; }
+    private int _storedDamage;
+
+    internal void StoreDamage(int damage, int maxHealth)
+    {
+        if (DamageConverterLevel > 0)
+            _storedDamage = (int)Math.Min(maxHealth, (long)_storedDamage + damage);
+    }
+
+    internal bool CanReleaseStoredDamage(int maxHealth) => DamageConverterLevel > 0 && _storedDamage >= maxHealth;
+
+    internal int ReleaseStoredDamage(int maxHealth)
+    {
+        _storedDamage = 0;
+        return maxHealth * AtLevel(ConverterDamagePercent, DamageConverterLevel) / 100;
+    }
+    internal int LifeDrainLevel { get; set; }
+    internal int PoisonPierceLevel { get; set; }
+    internal int GasBombLevel { get; set; }
+    internal PoisonEffect? Poison { get; set; }
+    internal sealed record PoisonEffect(byte SourceUid, long SourceCharacterId, int Damage, long NextTick, int TicksLeft);
+
+    internal int RollPoison(bool knife, bool gasBomb, int roll)
+    {
+        if (knife && roll < AtLevel(PoisonPierceChance, PoisonPierceLevel)) return AtLevel(PoisonPierceTick, PoisonPierceLevel);
+        if (gasBomb && roll < AtLevel(GasBombChance, GasBombLevel)) return AtLevel(GasBombTick, GasBombLevel);
+        return 0;
+    }
+
+    internal int ResistPoison(int damage) => damage * (100 - AtLevel(PoisonPierceChance, PoisonPierceLevel)) / 100;
+    internal int ConductionLevel { get; set; }
+    internal long ConductionUntil { get; set; }
+    internal long NextRecoveryAt { get; set; }
+
+    internal int ResolveLifeDrain(int damage) => (int)((long)damage * AtLevel(LifeDrainPercent, LifeDrainLevel) / 100);
+    internal int ResolveConductionHeal(int cost) => (int)((long)cost * AtLevel(ConductionHealPercent, ConductionLevel) / 100);
+    internal int ModifyHealing(int amount, long now) => ConductionUntil > now
+        ? (int)((long)amount * (100 + AtLevel(ConductionIncomingHealPercent, ConductionLevel)) / 100)
+        : amount;
+    internal int ShieldHealth { get; private set; }
+    internal long ShieldUntil { get; private set; }
+
+    internal static int ResolveShieldHealth(int casterMaxHealth, int level) =>
+        Math.Max(1, (int)MathF.Round(casterMaxHealth * AtLevel(ShieldPercent, level) / 100f));
+
+    internal static int ResolvePerseveranceHealing(int level) => AtLevel(PerseveranceHealing, level);
+
+    internal static (float Interval, float Spread) TuneMachineGun(float interval, float spread, int level) =>
+        (interval / (1 + AtLevel(MachineGunRateBonus, level)), spread * (1 + AtLevel(MachineGunSpreadPenalty, level)));
+
+    internal int ApplyCritical(int damage, float rate, float multiplier, double roll)
+    {
+        rate = Math.Clamp(rate + AtLevel(CriticalRateBonus, FatalShotLevel), 0f, 1f);
+        if (roll >= rate) return damage;
+
+        multiplier = Math.Clamp(multiplier + AtLevel(CriticalDamageBonus, FatalShotLevel), 1f, 10f);
+        return Math.Max(1, (int)MathF.Round(damage * multiplier, MidpointRounding.AwayFromZero));
+    }
+
+    internal void ApplyShield(int amount, long now)
+    {
+        if (ShieldUntil > now && ShieldHealth > amount) return;
+        ShieldHealth = amount;
+        ShieldUntil = now + 10_000;
+    }
+
+    internal int Mitigate(int damage, long now)
+    {
+        var reduction = AtLevel(PerseverancePercent, PerseveranceLevel);
+        damage = Math.Max(1, (int)((long)damage * (100 - reduction) / 100));
+        if (ShieldUntil <= now || ShieldHealth <= 0) return damage;
+
+        var absorbed = Math.Min(damage, ShieldHealth);
+        ShieldHealth -= absorbed;
+        return damage - absorbed;
+    }
+
+    internal void ClearLifeEffects()
+    {
+        ShieldHealth = 0;
+        ShieldUntil = 0;
+        ConductionUntil = 0;
+        NextRecoveryAt = 0;
+        Poison = null;
+        _storedDamage = 0;
+    }
+
+    private static T AtLevel<T>(T[] values, int level) where T : struct =>
+        level <= 0 ? default : values[Math.Min(level, values.Length) - 1];
+}

@@ -1036,6 +1036,7 @@ internal sealed partial class PracticeRoomManager
 
             player.TeamId = teamId;
             player.MaxHealth = Math.Max(1, maxHealth);
+            if (player.CurrentHealth <= 0) player.Profession.ClearLifeEffects();
             if (player.CurrentHealth <= 0 || player.CurrentHealth > player.MaxHealth)
             {
                 player.CurrentHealth = player.MaxHealth;
@@ -1222,7 +1223,8 @@ internal sealed partial class PracticeRoomManager
                 }
 
                 var previousHealth = player.CurrentHealth;
-                player.CurrentHealth = Math.Min(player.MaxHealth, player.CurrentHealth + healAmount);
+                var effectiveHeal = player.Profession.ModifyHealing(healAmount, Environment.TickCount64);
+                player.CurrentHealth = Math.Min(player.MaxHealth, player.CurrentHealth + effectiveHeal);
                 healed.Add(new GameHealAction(
                     HealerUid: healerUid,
                     HealedUid: player.Uid,
@@ -1543,6 +1545,30 @@ internal sealed partial class PracticeRoomManager
         }
 
         return sent;
+    }
+
+    internal async Task BroadcastGrenadeLauncherDetonationAsync(int roomId, byte uid, int command)
+    {
+        PracticeRoomChannelProtocol[] targets;
+        lock (_lock)
+        {
+            if (IsGameFinished(roomId) || !_gameChannelsByRoomId.TryGetValue(roomId, out var channels) ||
+                !_recentProjectileDamageByPlayer.TryGetValue((roomId, uid), out var recent) || recent.HitRule.WeaponSubtype != 14 ||
+                (DateTimeOffset.UtcNow - recent.SeenAt).TotalSeconds > RecentProjectileDamageMaxAgeSeconds) return;
+            targets = channels.Keys.ToArray();
+        }
+
+        foreach (var target in targets)
+        {
+            try
+            {
+                await target.SendPacket114GameActionScalarAckAsync(command, "grenade-launcher-detonation");
+            }
+            catch
+            {
+                UnregisterGameChannel(roomId, target, out _);
+            }
+        }
     }
 
     public async Task<int> BroadcastGameShootAsync(
@@ -1923,6 +1949,7 @@ internal sealed partial class PracticeRoomManager
 
             player.CurrentHealth = Math.Max(1, player.MaxHealth);
             player.Samurai.Clear();
+            player.Profession.ClearLifeEffects();
             var bot = _botsByRoom.GetValueOrDefault(roomId)?.FirstOrDefault(b => b.Uid == actorUid);
             if (bot is not null && AiNavigation.ForLevel(room.LevelId) is { } navigation)
                 ResetBotNoLock(bot, player, navigation, bot.SpawnOrdinal, playersByUid.Values
@@ -2546,7 +2573,7 @@ internal sealed partial class PracticeRoomManager
         }
 
         var action = ApplyCombatDamageNoLock(room, attacker, victim, damage, true,
-            ResolveKnockback(attacker, victim, hitRule), combat, Environment.TickCount64, weaponHit);
+            ResolveKnockback(attacker, victim, hitRule), combat, Environment.TickCount64, weaponHit, hitRule);
         return new GameDamageAttempt(
             action,
             reason,
@@ -3263,7 +3290,11 @@ internal sealed partial class PracticeRoomManager
         float MaxRange,
         float KnockbackDistance,
         float KnockbackLift,
-        bool AllowServerHitWithoutClientTarget);
+        bool AllowServerHitWithoutClientTarget,
+        float CriticalRate = 0f,
+        float CriticalMultiplier = 2f,
+        byte WeaponSubtype = 0,
+        bool Knife = false);
 
     private readonly record struct RecentProjectileDamage(
         int Damage,
@@ -3401,6 +3432,7 @@ internal sealed partial class PracticeRoomManager
         public GamePosition? LastPosition { get; set; }
         public GameShootAction? LastShoot { get; set; }
         public SamuraiCombatState Samurai { get; } = new();
+        public ProfessionCombatState Profession { get; } = new();
     }
 
     internal sealed class PracticeRoomSession

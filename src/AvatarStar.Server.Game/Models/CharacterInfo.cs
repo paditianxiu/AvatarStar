@@ -2,6 +2,8 @@ namespace AvatarStar.Server.Game;
 
 internal sealed record CharacterInfo(int Id, string Name, int Level, int Occupation, string BattleForce, object EquipAvatar, int MaxHealth)
 {
+    public long ShopDiscountUntil { get; init; }
+
     public const int DefaultMaxHealth = 2300;
 
     /// <summary>

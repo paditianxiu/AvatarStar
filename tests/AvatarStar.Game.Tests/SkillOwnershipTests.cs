@@ -16,6 +16,7 @@ internal static class SkillOwnershipTests
         var manager = new PracticeRoomManager();
         var room = manager.CreateOrReplaceRoom(new(a.Character.Id, a.Character.Name, "skill isolation", "LEVEL53", false,
             "", 400022, 4, 16, 3, true, false, 0, false, 0, 30, 2, 0, 0, 0));
+        room.RoomState = 2;
         room.TryUpsertMember(new(b.Character.Id, b.Character.Name, 30, 2, 0, 0, 0), out _);
         var channels = new List<(PracticeRoomChannelProtocol Channel, byte Uid, List<byte[]> Packets, PlayerStore.PlayerState Player)>();
         foreach (var player in new[] { a, b })

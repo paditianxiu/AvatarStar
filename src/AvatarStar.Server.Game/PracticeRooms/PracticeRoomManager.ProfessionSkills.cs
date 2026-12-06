@@ -1,0 +1,255 @@
+using System.Numerics;
+
+namespace AvatarStar.Server.Game;
+
+internal sealed partial class PracticeRoomManager
+{
+    internal void ConfigureProfessionSkills(int roomId, byte uid, PlayerStore.PlayerState? state)
+    {
+        lock (_lock)
+        {
+            if (!_gamePlayersByRoomId.TryGetValue(roomId, out var players) || !players.TryGetValue(uid, out var actor))
+                return;
+
+            var character = state?.Character;
+            var occupation = character?.Id == actor.CharacterId ? character.Occupation : -1;
+            actor.Profession.PerseveranceLevel = occupation == 1 ? state!.GetSkillLevel(7) : 0;
+            actor.Profession.DamageConverterLevel = occupation == 1 ? state!.GetSkillLevel(12) : 0;
+            actor.Profession.FatalShotLevel = occupation == 2 ? state!.GetSkillLevel(5) : 0;
+            actor.Profession.ConductionLevel = occupation == 3 ? state!.GetSkillLevel(38) : 0;
+            actor.Profession.LifeDrainLevel = occupation == 3 ? state!.GetSkillLevel(39) : 0;
+            actor.Profession.PoisonPierceLevel = occupation == 2 ? state!.GetSkillLevel(8) : 0;
+            actor.Profession.GasBombLevel = occupation == 3 ? state!.GetSkillLevel(41) : 0;
+        }
+    }
+
+    internal void ApplyProfessionShield(int roomId, byte casterUid, int level, float radius)
+    {
+        lock (_lock)
+        {
+            if (!_roomsById.TryGetValue(roomId, out var room) || room.Scores.Result is not null ||
+                !_gamePlayersByRoomId.TryGetValue(roomId, out var players) ||
+                !players.TryGetValue(casterUid, out var caster) || caster.CurrentHealth <= 0) return;
+
+            var team = ResolveGamePlayerTeamId(room, caster);
+            if (team == GameTeamSpectator) return;
+            var amount = ProfessionCombatState.ResolveShieldHealth(caster.MaxHealth, level);
+            var now = Environment.TickCount64;
+            caster.Profession.ApplyShield(amount, now);
+            if (!TryResolveProximityWorldPosition(caster, false, out var origin)) return;
+
+            foreach (var ally in players.Values)
+            {
+                if (ally.Uid != casterUid && ally.CurrentHealth > 0 && IsSameGameTeam(team, ResolveGamePlayerTeamId(room, ally)) &&
+                    TryResolveProximityWorldPosition(ally, false, out var position) &&
+                    DistanceSquared(origin.X, origin.Y, origin.Z, position.X, position.Y, position.Z) <= radius * radius)
+                {
+                    ally.Profession.ApplyShield(amount, now);
+                }
+            }
+        }
+    }
+
+    private readonly HashSet<(int RoomId, long Generation)> _professionEffectLoops = [];
+
+    internal async Task ApplyLifeConductionAsync(int roomId, byte casterUid, float radius)
+    {
+        var batch = new SamuraiCombatBatch();
+        lock (_lock)
+        {
+            if (!_roomsById.TryGetValue(roomId, out var room) || room.Scores.Result is not null ||
+                !_gamePlayersByRoomId.TryGetValue(roomId, out var players) || !players.TryGetValue(casterUid, out var caster) ||
+                caster.Profession.ConductionLevel <= 0 || !TryResolveProximityWorldPosition(caster, false, out var origin)) return;
+
+            var cost = Math.Max(1, caster.MaxHealth / 10);
+            var team = ResolveGamePlayerTeamId(room, caster);
+            if (caster.CurrentHealth <= cost || team == GameTeamSpectator) return;
+
+            var ally = players.Values.Where(player => player != caster && player.CurrentHealth > 0 && player.CurrentHealth < player.MaxHealth &&
+                    IsSameGameTeam(team, ResolveGamePlayerTeamId(room, player)) &&
+                    TryResolveProximityWorldPosition(player, false, out var pos) &&
+                    DistanceSquared(origin.X, origin.Y, origin.Z, pos.X, pos.Y, pos.Z) <= radius * radius)
+                .OrderBy(player => player.CurrentHealth).ThenBy(player => player.Uid).FirstOrDefault();
+            if (ally is null) return;
+
+            var now = Environment.TickCount64;
+            batch.Generation = room.Scores.Generation;
+            caster.CurrentHealth -= cost;
+            caster.Profession.ConductionUntil = now + 10_000;
+            batch.Healing.Add(new(casterUid, casterUid, -cost, caster.CurrentHealth, caster.MaxHealth));
+            ApplyProfessionHealingNoLock(caster, ally, caster.Profession.ResolveConductionHeal(cost), batch, now);
+        }
+
+        await BroadcastSamuraiCombatAsync(roomId, batch);
+    }
+
+    private static void ApplyProfessionHealingNoLock(GamePlayerRuntime healer, GamePlayerRuntime target, int amount,
+        SamuraiCombatBatch batch, long now)
+    {
+        if (amount <= 0 || target.CurrentHealth <= 0 || target.CurrentHealth >= target.MaxHealth) return;
+
+        var previous = target.CurrentHealth;
+        target.CurrentHealth = Math.Min(target.MaxHealth, previous + target.Profession.ModifyHealing(amount, now));
+        batch.Healing.Add(new(healer.Uid, target.Uid, target.CurrentHealth - previous, target.CurrentHealth, target.MaxHealth));
+    }
+
+    private void StartProfessionEffectLoopIfNeeded(int roomId)
+    {
+        (int RoomId, long Generation) key;
+        lock (_lock)
+        {
+            if (!_roomsById.TryGetValue(roomId, out var room) || room.Scores.Result is not null ||
+                !_gamePlayersByRoomId.TryGetValue(roomId, out var players) ||
+                !players.Values.Any(player => HasPendingProfessionEffects(player))) return;
+
+            key = (roomId, room.Scores.Generation);
+            if (!_professionEffectLoops.Add(key)) return;
+        }
+
+        _ = RunProfessionEffectLoopAsync(key);
+    }
+
+    private static bool HasPendingProfessionEffects(GamePlayerRuntime player) =>
+        player.CurrentHealth > 0 && (player.Profession.NextRecoveryAt > 0 || player.Profession.Poison is not null ||
+            player.Profession.CanReleaseStoredDamage(player.MaxHealth));
+
+    private static void TryReleaseStoredDamageNoLock(PracticeRoomSession room, Dictionary<byte, GamePlayerRuntime> players,
+        GamePlayerRuntime actor, SamuraiCombatBatch batch, long now)
+    {
+        if (actor.CurrentHealth <= 0 || !actor.Profession.CanReleaseStoredDamage(actor.MaxHealth) ||
+            !TryResolveProximityWorldPosition(actor, false, out var position)) return;
+
+        var origin = new Vector3(position.X, position.Y, position.Z);
+        var enemies = FindProfessionEnemies(room, players, actor, origin, 8f);
+        if (!enemies.Any(enemy => Vector3.DistanceSquared(enemy.Position, origin) <= 9f)) return;
+
+        var damage = actor.Profession.ReleaseStoredDamage(actor.MaxHealth);
+        foreach (var (enemy, _) in enemies)
+        {
+            ApplyCombatDamageNoLock(room, actor, enemy, damage, false, null, batch, now);
+            if (room.Scores.Result is not null) break;
+        }
+    }
+
+    private async Task RunProfessionEffectLoopAsync((int RoomId, long Generation) key)
+    {
+        while (true)
+        {
+            await Task.Delay(250);
+            var batch = new SamuraiCombatBatch { Generation = key.Generation };
+            lock (_lock)
+            {
+                if (!_roomsById.TryGetValue(key.RoomId, out var room) || room.Scores.Generation != key.Generation ||
+                    room.RoomState != 2 || room.Scores.Result is not null ||
+                    !_gamePlayersByRoomId.TryGetValue(key.RoomId, out var players) ||
+                    !players.Values.Any(player => HasPendingProfessionEffects(player)))
+                {
+                    _professionEffectLoops.Remove(key);
+                    return;
+                }
+
+                var now = Environment.TickCount64;
+                foreach (var player in players.Values)
+                {
+                    if (player.Profession.Poison is { } poison && poison.NextTick <= now)
+                    {
+                        var hasSource = players.TryGetValue(poison.SourceUid, out var source) && source.CharacterId == poison.SourceCharacterId;
+                        player.Profession.Poison = hasSource && player.CurrentHealth > 0 && poison.TicksLeft > 1
+                            ? poison with { NextTick = now + 2000, TicksLeft = poison.TicksLeft - 1 }
+                            : null;
+                        if (hasSource && player.CurrentHealth > 0 &&
+                            IsEnemyTeam(ResolveGamePlayerTeamId(room, source!), ResolveGamePlayerTeamId(room, player)))
+                        {
+                            ApplyCombatDamageNoLock(room, source!, player, player.Profession.ResistPoison(poison.Damage),
+                                false, null, batch, now);
+                            if (room.Scores.Result is not null) break;
+                        }
+                    }
+
+                    TryReleaseStoredDamageNoLock(room, players, player, batch, now);
+                    if (room.Scores.Result is not null) break;
+
+                    if (player.Profession.NextRecoveryAt == 0 || player.Profession.NextRecoveryAt > now) continue;
+                    if (player.Profession.PerseveranceLevel > 0 && player.CurrentHealth > 0 && player.CurrentHealth * 2 < player.MaxHealth)
+                        ApplyProfessionHealingNoLock(player, player, ProfessionCombatState.ResolvePerseveranceHealing(player.Profession.PerseveranceLevel), batch, now);
+                    player.Profession.NextRecoveryAt = player.CurrentHealth > 0 && player.CurrentHealth * 2 < player.MaxHealth &&
+                        player.Profession.PerseveranceLevel > 0 ? now + 2000 : 0;
+                }
+            }
+
+            if (batch.Healing.Count > 0 || batch.Damage.Count > 0) await BroadcastSamuraiCombatAsync(key.RoomId, batch);
+        }
+    }
+
+    private static readonly int[] TrapDamage = [450, 500, 560, 630, 700];
+
+    internal async Task RunProfessionTrapAsync(int roomId, byte casterUid, int level, PlacedProfessionDevice device)
+    {
+        if (level <= 0) return;
+        var deadline = Environment.TickCount64 + 180_000;
+        PracticeRoomSession initialRoom;
+        GamePlayerRuntime initialCaster;
+        long generation;
+        lock (_lock)
+        {
+            if (!_roomsById.TryGetValue(roomId, out initialRoom!) ||
+                !_gamePlayersByRoomId.TryGetValue(roomId, out var players) || !players.TryGetValue(casterUid, out initialCaster!)) return;
+            generation = initialRoom.Scores.Generation;
+        }
+
+        await Task.Delay(1500);
+        while (Environment.TickCount64 < deadline)
+        {
+            await Task.Delay(100);
+            var batch = new SamuraiCombatBatch { Generation = generation };
+            lock (_lock)
+            {
+                if (!_roomsById.TryGetValue(roomId, out var room) || room != initialRoom || room.Scores.Generation != generation ||
+                    room.RoomState != 2 || room.Scores.Result is not null ||
+                    !_gamePlayersByRoomId.TryGetValue(roomId, out var players) ||
+                    !players.TryGetValue(casterUid, out var caster) || caster != initialCaster) return;
+
+                var position = device.Position;
+                var targets = FindProfessionEnemies(room, players, caster, position, 8f);
+                if (!targets.Any(target => Vector3.DistanceSquared(position, target.Position) <= 9f)) continue;
+
+                var baseDamage = TrapDamage[Math.Min(level, TrapDamage.Length) - 1];
+                foreach (var (target, targetPosition) in targets)
+                {
+                    var scale = Math.Clamp(1f - Vector3.Distance(position, targetPosition) / 8f, 0f, 1f);
+                    var damage = Math.Max(1, (int)MathF.Round(baseDamage * scale));
+                    ApplyCombatDamageNoLock(room, caster, target, damage, false, null, batch, Environment.TickCount64);
+                    if (room.Scores.Result is not null) break;
+                }
+            }
+
+            await BroadcastSamuraiCombatAsync(roomId, batch);
+            return;
+        }
+    }
+
+    private static List<(GamePlayerRuntime Player, Vector3 Position)> FindProfessionEnemies(
+        PracticeRoomSession room, Dictionary<byte, GamePlayerRuntime> players, GamePlayerRuntime caster, Vector3 origin, float radius)
+    {
+        var result = new List<(GamePlayerRuntime, Vector3)>();
+        var team = ResolveGamePlayerTeamId(room, caster);
+        foreach (var player in players.Values)
+        {
+            if (player == caster || player.CurrentHealth <= 0 || !IsEnemyTeam(team, ResolveGamePlayerTeamId(room, player)) ||
+                !TryResolveProximityWorldPosition(player, false, out var position) ||
+                DistanceSquared(position.X, position.Y, position.Z, origin.X, origin.Y, origin.Z) > radius * radius) continue;
+            result.Add((player, new Vector3(position.X, position.Y, position.Z)));
+        }
+        return result;
+    }
+
+    internal bool CanCastProfessionSkill(int roomId, byte uid)
+    {
+        lock (_lock)
+        {
+            return _roomsById.TryGetValue(roomId, out var room) && room.RoomState == 2 && room.Scores.Result is null &&
+                _gamePlayersByRoomId.TryGetValue(roomId, out var players) && players.TryGetValue(uid, out var actor) &&
+                actor.CurrentHealth > 0 && ResolveGamePlayerTeamId(room, actor) != GameTeamSpectator;
+        }
+    }
+}

@@ -89,6 +89,54 @@ internal partial class PlayerStore
             "loudspeaker", "loudspeaker_blue", "loudspeaker_gold", "loudspeaker_green", "loudspeaker_purple", "loudspeaker_red"
         };
 
+        internal bool TryUseShopDiscountCard(string? pid, long now)
+        {
+            lock (_stateLock)
+            {
+                if (!TryLocateInventoryItem(pid, out var storage, out var slot, out var item) ||
+                    storage != 3 || item is not { Type: 3, Sid: 624023 } ||
+                    !string.Equals(item.Resource, "card_month_discount", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                var count = GetItemCountForConsume(item);
+                if (count <= 0) return false;
+
+                if (count == 1)
+                    Storages[storage].Remove(slot);
+                else
+                    Storages[storage][slot] = WithConsumedCount(item, count - 1);
+
+                Character = Character with
+                {
+                    ShopDiscountUntil = Math.Max(now, Character.ShopDiscountUntil) + 30L * 24 * 60 * 60
+                };
+                return true;
+            }
+        }
+
+        internal int CountStorageItems(int storage, int sid, int subtype, int category)
+        {
+            lock (_stateLock)
+            {
+                EnsureStarterInventory();
+                if (!Storages.TryGetValue(storage, out var slots)) return 0;
+
+                var count = 0;
+                foreach (var item in slots.Values)
+                {
+                    var matches = sid > 0
+                        ? item.Sid == sid
+                        : (subtype <= 0 || (item.SubType > 0 ? item.SubType : item.Subtype) == subtype) &&
+                          (category <= 0 || item.Category == category);
+                    if (matches) count += GetItemCountForConsume(item);
+                }
+
+                return count;
+            }
+        }
+
         internal bool TryConsumeLoudspeaker(string? pid)
         {
             lock (_stateLock)

@@ -96,6 +96,7 @@ Check(JsonSerializer.Serialize(custom.Character.EquipAvatar).Contains("custom"),
 var manager = new PracticeRoomManager();
 var room = manager.CreateOrReplaceRoom(new(1, "Samurai-test", "test", "LEVEL01", false, "", 1, 1, 16, 3,
     true, false, 0, false, 0, 30, 4, 0, 0, 0));
+room.RoomState = 2;
 var sent = new Dictionary<byte, List<byte[]>>();
 PracticeRoomChannelProtocol Channel(long characterId, byte team, float x, float z, out byte uid)
 {
@@ -175,6 +176,28 @@ Check(!manager.TryActivateSamurai(room.RoomId, source, caster, samurai, 82, 3, o
 Console.WriteLine($"PASS: {checks} Samurai checks (geometry, cooldown, persistence, combat and broadcasts).");
 await AiTests.Run(config, Check);
 await SkillOwnershipTests.Run(config, Check);
+var casts = new ProfessionSkillCasts();
+var trap = SkillCatalog.FindSkill(13)!;
+Check(!casts.TryRelease(13, 8, 100), "trap cannot release without an activation");
+Check(casts.TryActivate(trap, 5, 8, 100) && !casts.TryActivate(trap, 5, 9, 101), "placement cooldown follows skill across slots");
+Check(!casts.TryRelease(13, 9, 200) && casts.TryRelease(13, 8, 200) && !casts.TryRelease(13, 8, 201), "release authorizes one placement in the activated slot");
+var device = new PlacedProfessionDevice(Vector3.Zero, 100);
+var report = new byte[] { 1, 0, 2, 0, 3, 0, 4, 0, 0, 0, 0 };
+Check(!device.TryReport(report, 5200) && device.TryReport(report, 1200) && !device.TryReport(report, 1201) &&
+    device.Position == new Vector3(2, 3, 4), "placed device accepts exactly one timely landing report");
+var profession = new ProfessionCombatState { FatalShotLevel = 5, PerseveranceLevel = 5 };
+profession.ApplyShield(100, 100);
+Check(profession.Mitigate(100, 101) == 0 && profession.ShieldHealth == 9, "shield absorbs damage after passive reduction");
+Check(profession.Mitigate(100, 10_100) == 91, "expired shield cannot absorb damage");
+Check(profession.ApplyCritical(100, 0f, 2f, .1) == 250 && profession.ApplyCritical(100, 0f, 2f, .2) == 100,
+    "Fatal Shot adds both crit chance and multiplier");
+var iguana = new PlayerStore.PlayerState.GameLoadoutItem(1, 2, 0, "smg_10", 3, "", 1, Sid: 20010);
+Check(PracticeRoomChannelProtocol.ResolveGameWeaponDamage(iguana) == 255 &&
+    MathF.Abs(PracticeRoomChannelProtocol.ResolveGameWeaponRuntimeStats(iguana).FireTime - .2f) < .0001f,
+    "shop output and firing interval reach the live SMG");
+var launcher = new PlayerStore.PlayerState.GameLoadoutItem(1, 2, 0, "grenadelauncher_01", 3, "", 14, Sid: 20352);
+Check(PracticeRoomChannelProtocol.ResolveGameWeaponHitRule(launcher) is { AllowServerHitWithoutClientTarget: true, WeaponSubtype: 14 },
+    "grenade launcher uses projectile confirmation");
 AiCrowdTests.Run(config, Check);
 AiFillTests.Run(config, Check);
 await KillFeedTests.Run(config, Check);
@@ -187,5 +210,6 @@ LeaderboardTests.Run(Check);
 ImportedMapTests.Run(root, Check);
 ImportedActorTests.Run(root, config, Check);
 CustomAvatarShopTests.Run(config, Check);
+AvatarWorkshopTests.Run(config, Check);
 WeaponQualityTests.Run(config, Check);
 Console.WriteLine($"PASS: {checks} total checks including AI navigation, professions, permissions, combat, respawn and cleanup.");

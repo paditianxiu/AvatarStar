@@ -340,7 +340,9 @@ internal sealed partial class PlayerStore
             int SkillLevel = 0,
             // 强化等级：官方局内 103 装备块里每把武器尾部倒数第二个字节就是它，强化过的武器
             // 进局后仍然要按等级显示角标。
-            int RefitLevel = 0);
+            int RefitLevel = 0,
+            int Sid = 0,
+            int MachineGunSkillLevel = 0);
 
         public sealed record GameIndependentTrinketItem(
             int Slot,
@@ -2469,7 +2471,9 @@ internal sealed partial class PlayerStore
                 Grade: (byte)Math.Clamp(item?.Grade ?? WeaponQuality.Resolve(slot.Type, slot.Subtype, slot.Grade), 0, byte.MaxValue),
                 DisplayName: string.IsNullOrWhiteSpace(item?.Display) ? resource : item!.Display,
                 Subtype: (byte)Math.Clamp(item?.Subtype ?? slot.Subtype, 0, byte.MaxValue),
-                RefitLevel: Math.Max(0, item?.RefitLevel ?? slot.RefitLevel));
+                RefitLevel: Math.Max(0, item?.RefitLevel ?? slot.RefitLevel),
+                Sid: item?.Sid ?? 0,
+                MachineGunSkillLevel: (item?.Subtype ?? slot.Subtype) == 3 && Character.Occupation == 1 ? GetSkillLevel(10) : 0);
         }
 
         private InventoryItem? FindBackpackItemForHotKeySlot(HotKeySlot slot)
@@ -2510,7 +2514,7 @@ internal sealed partial class PlayerStore
                 .ToList();
         }
 
-        private static GameLoadoutItem CreateBattleLoadoutItem(InventoryItem item, int slot)
+        private GameLoadoutItem CreateBattleLoadoutItem(InventoryItem item, int slot)
         {
             var resource = item.Resource;
             return new GameLoadoutItem(
@@ -2521,7 +2525,9 @@ internal sealed partial class PlayerStore
                 Grade: (byte)Math.Clamp(item.Grade, 0, byte.MaxValue),
                 DisplayName: string.IsNullOrWhiteSpace(item.Display) ? resource : item.Display,
                 Subtype: (byte)Math.Clamp(item.Subtype, 0, byte.MaxValue),
-                RefitLevel: Math.Max(0, item.RefitLevel));
+                RefitLevel: Math.Max(0, item.RefitLevel),
+                Sid: item.Sid,
+                MachineGunSkillLevel: item.Subtype == 3 && Character.Occupation == 1 ? GetSkillLevel(10) : 0);
         }
 
         private static bool IsBattleLoadoutItem(InventoryItem? item)
@@ -2933,7 +2939,8 @@ internal sealed partial class PlayerStore
             string? designer,
             string? description,
             int position,
-            out string? errorKey)
+            out string? errorKey,
+            int? currency = null)
         {
             EnsureStarterInventory();
             errorKey = null;
@@ -2970,11 +2977,13 @@ internal sealed partial class PlayerStore
                 return true;
             }
 
-            if (!string.IsNullOrWhiteSpace(avatarPid))
+            if (!string.IsNullOrWhiteSpace(avatarPid) && avatarPid is not ("-1" or "0"))
             {
-                var existing = FindItemByPid(avatarPid, 5, 6);
+                var existing = FindWorkshopAvatarCard(avatarPid);
                 if (existing is not null)
                 {
+                    if (!TryPayForAvatarCard(currency, out errorKey)) return false;
+
                     var slot = existing.Slot;
                     var updatedBag = UpdateCardAtSlot(5, slot);
                     var updatedRoom = UpdateCardAtSlot(6, slot);
@@ -3032,6 +3041,8 @@ internal sealed partial class PlayerStore
 
                     return true;
                 }
+
+                return false;
             }
 
             if (!Storages.TryGetValue(5, out var cardsBag))
@@ -3056,6 +3067,8 @@ internal sealed partial class PlayerStore
                     : "msgbox_common_conditionkey_028";
                 return false;
             }
+
+            if (!TryPayForAvatarCard(currency, out errorKey)) return false;
 
             var sidSeedNew = $"saved:{Character.Occupation}:{avatarId}:{targetSlot}";
             AddItem(
@@ -3095,6 +3108,46 @@ internal sealed partial class PlayerStore
                 _ = EquipAvatarCard(createdCard.Pid);
             }
 
+            return true;
+        }
+
+        private bool TryPayForAvatarCard(int? currency, out string? errorKey)
+        {
+            errorKey = null;
+            if (currency is null) return true;
+            if (currency is 2 or 4 && TrySpendCurrency(currency.Value, AvatarWorkshopCatalog.CurrencyPrice)) return true;
+            errorKey = currency switch
+            {
+                2 => "msgbox_common_conditionkey_131,msgbox_common_conditionkey_129",
+                4 => "msgbox_common_conditionkey_131,msgbox_common_conditionkey_195",
+                _ => "msgbox_common_conditionkey_001"
+            };
+            return false;
+        }
+
+        internal InventoryItem? FindWorkshopAvatarCard(string? pid)
+        {
+            EnsureStarterInventory();
+            return FindItemByPid(pid, 6);
+        }
+
+        internal bool TryRemoveWorkshopAvatarCard(string? pid, out string? errorKey)
+        {
+            errorKey = null;
+            var card = FindWorkshopAvatarCard(pid);
+            if (card is null) return false;
+            if (card.Slot == 1)
+            {
+                errorKey = "msgbox_common_conditionkey_025";
+                return false;
+            }
+
+            Storages.TryGetValue(5, out var bag);
+            var wasEquipped = card.IsEquip == "Y" ||
+                (bag?.TryGetValue(card.Slot, out var bagCard) == true && bagCard.Pid == EquippedAvatarPid);
+            Storages[6].Remove(card.Slot);
+            bag?.Remove(card.Slot);
+            if (wasEquipped && bag?.TryGetValue(1, out var starter) == true) EquipAvatarCard(starter.Pid);
             return true;
         }
 

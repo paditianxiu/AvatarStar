@@ -4,6 +4,7 @@ using System.Reflection;
 using AvatarStar.Server;
 using AvatarStar.Server.Game;
 using AvatarStar.Server.Game.Config;
+using AvatarStar.Server.Game.Resources;
 using AvatarStar.Server.Utilities;
 
 internal static class InventoryActionsTests
@@ -84,6 +85,27 @@ internal static class InventoryActionsTests
               restored.Storages[3].Values.Single(item => item.Resource == "wim_steel").Quantity == steel + 10,
             "inventory changes survive a persisted snapshot");
 
+        var cardPrice = ShopItemDatabase.GetShopItem(624023)!.Prices!.Single();
+        var previousGold = player.Gp;
+        player.Gp = 1000;
+        reply = await sending.Rpc("shop_buy", ("buy", $"3,106,624023,{cardPrice.PriceId}"));
+        check(reply.Contains("ok") && player.Gp == 700, "discount card can be purchased at full price");
+        var card = player.Storages[3].Values.Single(item => item.Sid == 624023);
+        reply = await sending.Rpc("player_item_count", ("t", "3"), ("sid", "624023"));
+        check(reply.StartsWith("count = 1"), "item count uses actual storage and SID");
+        reply = await sending.RpcInMemory("use_card", ("itemId", card.Pid));
+        check(reply.StartsWith("ok = 1") && reply.Contains("lobby/card_month_discount") &&
+              player.FindInventoryItemByPid(card.Pid) is null, "card consumption activates a real lobby buff");
+        var expires = player.Character.ShopDiscountUntil;
+        reply = await sending.Rpc("use_card", ("itemId", card.Pid));
+        check(reply.StartsWith("ok = 0") && player.Character.ShopDiscountUntil == expires, "the same card cannot be replayed");
+        check(PlayerStore.PlayerState.FromSnapshot(player.ToSnapshot()).Character.ShopDiscountUntil == expires,
+            "the month-card expiration is stored with the character");
+        reply = await sending.Rpc("shop_buy", ("buy", $"3,106,624023,{cardPrice.PriceId}"));
+        check(reply.Contains("ok") && player.Gp == 430, "eligible shop purchases debit the advertised 10 percent discount");
+
+        player.Gp = previousGold;
+
         var refitTarget = Grant(2, 1, "smg_02", 20002, display: "id_datalist_Savage_Terminator");
         var refitMaterial = Grant(2, 1, "smg_01", 20001);
         reply = await sending.Rpc("refit_finish", ("playerItemId", refitTarget.Pid), ("materialItemId", refitMaterial.Pid));
@@ -142,6 +164,15 @@ internal static class InventoryActionsTests
             typeof(GameClient).GetField("_accountId", Private)!.SetValue(client, account);
             manager.RegisterGameClient(role, client);
             return new(sender, receiver, client);
+        }
+
+        internal async Task<string> RpcInMemory(string name, params (string Key, string Value)[] args)
+        {
+            var accountField = typeof(GameClient).GetField("_accountId", Private)!;
+            var account = accountField.GetValue(client);
+            accountField.SetValue(client, 0L);
+            try { return await Rpc(name, args); }
+            finally { accountField.SetValue(client, account); }
         }
 
         internal async Task<string> Rpc(string name, params (string Key, string Value)[] args)
