@@ -20,6 +20,24 @@ internal static class InventoryActionsTests
         using var sending = await LobbySocket.Connect(store, manager, player.Character.Id, 1);
         using var receiving = await LobbySocket.Connect(store, manager, observer.Character.Id, 2);
 
+        var wing = Grant(2, 102, "wing23_indie", 20060, display: "翅膀 23", grade: 1);
+        var wingTip = await sending.Rpc("tip_player_item", ("pid", wing.Pid));
+        var shopWingTip = await sending.Rpc("tip_sys_item", ("sid", "20060"));
+        check(new[] { wingTip, shopWingTip }.All(tip => tip.Contains("超耐热聚能推进器") &&
+              tip.Contains("原地起飞") && tip.Contains("battleForce = 220") &&
+              tip.Contains("ventureForce = 110") && tip.Contains("level = 10") &&
+              tip.Contains("grade = 5") && tip.Contains("'wing23_indie','wing23','wing23'")),
+            "legacy equipped wing and shop use the reference device identity and equipment stats");
+
+        var flight = typeof(PracticeRoomChannelProtocol).GetMethod("ResolveCharacterFlyMotionProfile",
+            BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null,
+            [new PlayerStore.PlayerState.GameIndependentTrinketItem[] { new(1, wing.Resource, wing) }])!;
+        var flightType = flight.GetType();
+        check((string)flightType.GetProperty("Name")!.GetValue(flight)! == "device" &&
+              (float)flightType.GetProperty("RiseInitialVelocityY")!.GetValue(flight)! == 3.3f &&
+              (float)flightType.GetProperty("TotalTime")!.GetValue(flight)! == 8f,
+            "wing23 uses the reference thruster rise and flight profile");
+
         var starter = player.Storages[2].Values.First(player.IsStarterWeapon);
         check(player.IsStarterWeapon(starter with { IsStarterWeapon = false }), "legacy original weapon protected");
         var spare = Grant(2, starter.Subtype, starter.Resource, starter.Sid);
@@ -137,9 +155,9 @@ internal static class InventoryActionsTests
                 "both connections get the same system message with the localized weapon name and authoritative result");
         }
 
-        InventoryItem Grant(int type, int subtype, string resource, int sid, int count = 1, string display = "Purchased")
+        InventoryItem Grant(int type, int subtype, string resource, int sid, int count = 1, string display = "Purchased", int grade = 5)
         {
-            if (!player.TryGrantInventoryItem(type, subtype, 5, sid, resource, count, 1, count, display: display))
+            if (!player.TryGrantInventoryItem(type, subtype, grade, sid, resource, count, 1, count, display: display))
                 throw new InvalidOperationException("Failed to prepare test inventory");
             return player.Storages[type].Values.Single(item => item.Resource == resource && item.Pid == (player.NextPid - 1).ToString());
         }

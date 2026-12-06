@@ -145,7 +145,7 @@ internal partial class GameClient
                     resource = clientResource,
                     subtype = payloadSubtype,
                     subType = payloadSubType, // several client helpers read camel-case subType even for equipment
-                    grade = x.Grade,
+                    grade = weapon is { Subtype: 102 } && x.Grade <= 1 ? weapon.Grade : x.Grade,
                     // 客户端的「传承」加成预览会拿 menDt/menDt2.baseRank 比较（personalInfo.lua:1893），
                     // 官方列表里每件装备都带这个字段，缺了 Lua 会拿 nil 比数字直接报错。
                     baseRank = ResolveBaseRank(x),
@@ -187,7 +187,7 @@ internal partial class GameClient
                     position = x.Position,
                     display = weapon is { Display.Length: > 0 } ? weapon.Display : x.Display,
                     designer = x.Designer,
-                    description = x.Description,
+                    description = weapon is { Subtype: 102, Description.Length: > 0 } ? weapon.Description : x.Description,
                     // 造型卡（t=5）官方仓库列表额外下发这些字段，缺了会让卡片按钮/继承面板状态异常。
                     isDefault = (x.Type is 5 or 6 && x.Slot == 1) || player.IsStarterWeapon(x) ? "Y" : "N",
                     useStatus = 0,

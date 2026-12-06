@@ -1037,10 +1037,11 @@ internal sealed partial class PracticeRoomManager
             player.TeamId = teamId;
             player.MaxHealth = Math.Max(1, maxHealth);
             if (player.CurrentHealth <= 0) player.Profession.ClearLifeEffects();
-            if (player.CurrentHealth <= 0 || player.CurrentHealth > player.MaxHealth)
+            if (!player.HealthInitialized || player.CurrentHealth <= 0 || player.CurrentHealth > player.MaxHealth)
             {
                 player.CurrentHealth = player.MaxHealth;
             }
+            player.HealthInitialized = true;
         }
     }
 
@@ -1545,30 +1546,6 @@ internal sealed partial class PracticeRoomManager
         }
 
         return sent;
-    }
-
-    internal async Task BroadcastGrenadeLauncherDetonationAsync(int roomId, byte uid, int command)
-    {
-        PracticeRoomChannelProtocol[] targets;
-        lock (_lock)
-        {
-            if (IsGameFinished(roomId) || !_gameChannelsByRoomId.TryGetValue(roomId, out var channels) ||
-                !_recentProjectileDamageByPlayer.TryGetValue((roomId, uid), out var recent) || recent.HitRule.WeaponSubtype != 14 ||
-                (DateTimeOffset.UtcNow - recent.SeenAt).TotalSeconds > RecentProjectileDamageMaxAgeSeconds) return;
-            targets = channels.Keys.ToArray();
-        }
-
-        foreach (var target in targets)
-        {
-            try
-            {
-                await target.SendPacket114GameActionScalarAckAsync(command, "grenade-launcher-detonation");
-            }
-            catch
-            {
-                UnregisterGameChannel(roomId, target, out _);
-            }
-        }
     }
 
     public async Task<int> BroadcastGameShootAsync(
@@ -3313,7 +3290,8 @@ internal sealed partial class PracticeRoomManager
         bool Killed,
         GameKnockbackAction? Knockback,
         GameWeaponHit? WeaponHit = null,
-        GameKillScore? KillScore = null);
+        GameKillScore? KillScore = null,
+        GameExplosionImpact? Explosion = null);
 
     internal readonly record struct GameKnockbackAction(
         short BuffType,
@@ -3427,6 +3405,7 @@ internal sealed partial class PracticeRoomManager
         public long CharacterId { get; set; }
         public string CharacterName { get; set; }
         public byte TeamId { get; set; }
+        public bool HealthInitialized { get; set; }
         public int MaxHealth { get; set; } = DefaultGamePlayerHealth;
         public int CurrentHealth { get; set; } = DefaultGamePlayerHealth;
         public GamePosition? LastPosition { get; set; }

@@ -10,6 +10,7 @@ internal sealed partial class PracticeRoomManager
         internal long Generation { get; set; }
         internal GameMatchResult? MatchResult { get; set; }
         public List<GameDamageAction> Damage { get; } = [];
+        public GameKnockbackHit? BlastSelfPush { get; set; }
         public List<GameHealAction> Healing { get; } = [];
         public List<SamuraiBuffChange> Buffs { get; } = [];
         public List<SamuraiMove> Moves { get; } = [];
@@ -114,7 +115,7 @@ internal sealed partial class PracticeRoomManager
 
     private static GameDamageAction ApplyCombatDamageNoLock(PracticeRoomSession room, GamePlayerRuntime attacker, GamePlayerRuntime victim,
         int damage, bool weapon, GameKnockbackAction? push, SamuraiCombatBatch batch, long now,
-        GameWeaponHit? weaponHit = null, GameDamageHitRule? hitRule = null)
+        GameWeaponHit? weaponHit = null, GameDamageHitRule? hitRule = null, GameExplosionImpact? explosion = null)
     {
         batch.Generation = room.Scores.Generation;
         if (weapon)
@@ -159,7 +160,7 @@ internal sealed partial class PracticeRoomManager
         var killScore = killed ? RecordGameDeathNoLock(room, attacker, victim) : (GameKillScore?)null;
         batch.MatchResult = room.Scores.Result;
         var action = new GameDamageAction(attacker.Uid, victim.Uid, damage, victim.CurrentHealth,
-            victim.MaxHealth, killed, push, weapon ? weaponHit : null, killScore);
+            victim.MaxHealth, killed, push, weapon ? weaponHit : null, killScore, explosion);
         batch.Damage.Add(action);
         if (killed)
         {
@@ -218,6 +219,9 @@ internal sealed partial class PracticeRoomManager
         {
             try
             {
+                if (batch.BlastSelfPush is { } selfPush)
+                    await target.SendPacket162RemoteKnockbackAsync(selfPush.VictimUid, selfPush.VictimUid,
+                        selfPush.Knockback, "explosion-self-push");
                 foreach (var action in batch.Damage)
                 {
                     await target.SendGameDamageHitAsync(action);

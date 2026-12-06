@@ -6,6 +6,14 @@ namespace AvatarStar.Server.Game;
 
 internal sealed partial class GameDataRepository
 {
+    // Keep the load into memory, snapshot capture, and database write ordered across sessions.
+    private readonly SemaphoreSlim[] _accountLocks = Enumerable.Range(0, 64)
+        .Select(_ => new SemaphoreSlim(1, 1))
+        .ToArray();
+
+    internal SemaphoreSlim GetAccountLock(long accountId) =>
+        _accountLocks[(int)((ulong)accountId % (uint)_accountLocks.Length)];
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,

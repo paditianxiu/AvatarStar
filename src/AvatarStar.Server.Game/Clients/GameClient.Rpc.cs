@@ -1805,6 +1805,43 @@ internal partial class GameClient
             await SendPlayerWalletUpdateAsync(walletOwner);
     }
 
+    private async Task HandleCharacterDeletionAsync(int characterId, PacketWriter writer)
+    {
+        var error = "msgbox_common_num_1013";
+        if (_accountDataLoaded && _accountId > 0 && characterId > 0)
+        {
+            var accountLock = _gameDataRepository.GetAccountLock(_accountId);
+            await accountLock.WaitAsync();
+            try
+            {
+                if (_playerStore.OwnsCharacter(_accountId, characterId))
+                {
+                    // SaveAccountAsync commits the profile, character rows, and inventory together.
+                    var remaining = _playerStore.CreateSnapshot(_accountId, excludedCharacterId: characterId);
+                    await _gameDataRepository.SaveAccountAsync(_accountId, remaining);
+                    _playerStore.DeleteCharacter(_accountId, characterId);
+                    if (_activeRoleId == characterId)
+                        ResetLobbySessionContext();
+
+                    Log.Information("Deleted character {CharacterId} for account {AccountId}", characterId, _accountId);
+                    error = null;
+                }
+            }
+            catch (Exception ex) when (ex is MySqlException or TimeoutException)
+            {
+                Log.Error(ex, "Failed to delete character {CharacterId} for account {AccountId}", characterId, _accountId);
+                error = "msgbox_common_num_1001";
+            }
+            finally
+            {
+                accountLock.Release();
+            }
+        }
+
+        writer.WriteString(error is null ? "ok = 1" : "ok = 0\nerror = " + LuaEscape(error));
+        await SendAsync(writer);
+    }
+
     private static string AvatarWorkshopError(string? errorKey = null) =>
         "ok = 0\nerror = " + LuaEscape(errorKey ?? "msgbox_common_conditionkey_001");
 
@@ -2149,33 +2186,17 @@ internal partial class GameClient
                     return;
                 }
 
-            case "player_delete":
-            {
-                if (rpcArgs.TryGetValue("cid", out var cidStr) && int.TryParse(cidStr, out var cid))
-                {
-                    if (_accountId > 0)
-                    {
-                        _playerStore.DeleteCharacter(_accountId, cid);
-                    }
-                    else
-                    {
-                        _playerStore.DeleteCharacter(cid);
-                    }
-                }
-                writer.WriteString("ok = 1");
-                await SendAsync(writer);
-                return;
-            }
-
+            // The select-character confirmation calls player_freeze. Older clients can call player_delete.
             case "player_freeze":
+            case "player_delete":
+                await HandleCharacterDeletionAsync(GetIntArg(rpcArgs, "cid"), writer);
+                return;
+
             case "player_unfreeze":
-            {
-                // Client uses these to start/cancel a delete countdown UI.
-                // We don't implement timed deletion yet; returning ok keeps the flow unblocked.
-                writer.WriteString("ok = 1");
+                // Deletion is immediate, so there is no pending freeze to cancel.
+                writer.WriteString("ok = 0\nerror = \"msgbox_common_num_1001\"");
                 await SendAsync(writer);
                 return;
-            }
 
             case "sysavatar_list":
             {
@@ -2763,7 +2784,7 @@ internal partial class GameClient
             case "skill_equip":
             {
                 var player = GetActivePlayerStateOrDefault();
-                var skillId = GetIntArg(rpcArgs, "skillId", 0);
+                var skillId = GetIntArg(rpcArgs, "skillId", -1);
                 var slot = GetIntArg(rpcArgs, "slot", 0);
                 var ok = player.TrySetSkillHotKeySlot(slot, skillId);
                 writer.WriteString(ok ? "ok = 1" : "ok = 0");
@@ -3710,7 +3731,9 @@ internal partial class GameClient
                     var avatarLine = avatarPayload is null ? string.Empty : "avatar = " + LuaSerializer.Serialize(avatarPayload) + "\n";
                     var effectiveType = invItem?.Type ?? (int)(item?.Type ?? ShopItemDatabase.ItemType.Item);
                     var effectiveSubtype = invItem?.Subtype ?? item?.Subtype ?? 0;
-                    var effectiveGrade = invItem?.Grade ?? item?.Grade ?? 1;
+                    var effectiveGrade = weapon is { Subtype: 102 } && invItem is { Grade: <= 1 }
+                        ? weapon.Grade
+                        : invItem?.Grade ?? item?.Grade ?? 1;
                     var effectiveQuantity = invItem?.Quantity ?? item?.Quantity ?? 1;
                     var effectiveResource = ShopItemDatabase.GetClientResource(
                         item,
@@ -3720,7 +3743,9 @@ internal partial class GameClient
                     var effectiveDisplay = weapon is { Display.Length: > 0 }
                         ? weapon.Display
                         : invItem?.Display ?? item?.Display ?? string.Empty;
-                    var effectiveDescription = invItem?.Description ?? item?.Description ?? string.Empty;
+                    var effectiveDescription = weapon is { Subtype: 102, Description.Length: > 0 }
+                        ? weapon.Description
+                        : invItem?.Description ?? item?.Description ?? string.Empty;
                     var effectiveDesigner = invItem?.Designer ?? string.Empty;
                     var effectiveLevel = item?.Level ?? 0;
                     // tip_d.lua treats 0 as "all occupations". Negative values can break bit ops.

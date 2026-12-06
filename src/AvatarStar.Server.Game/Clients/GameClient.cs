@@ -655,8 +655,17 @@ internal partial class GameClient : Client, IDisconnectAwareClient
 
             _accountId = auth.AccountId;
             _accountName = auth.Username;
-            var snapshot = await _gameDataRepository.LoadAccountAsync(_accountId);
-            _playerStore.LoadAccount(_accountId, snapshot);
+            var accountLock = _gameDataRepository.GetAccountLock(_accountId);
+            await accountLock.WaitAsync();
+            try
+            {
+                var snapshot = await _gameDataRepository.LoadAccountAsync(_accountId);
+                _playerStore.LoadAccount(_accountId, snapshot);
+            }
+            finally
+            {
+                accountLock.Release();
+            }
             _accountDataLoaded = true;
             Log.Information("Login accepted: accountId={AccountId} username={Username}", _accountId, _accountName);
         }
@@ -734,6 +743,14 @@ internal partial class GameClient : Client, IDisconnectAwareClient
                 if (!reader.TryReadLong(out var roleId) || !reader.TryReadString(out var extra))
                 {
                     Log.Warning("PacketId=1 EnterLobby parse failed (remaining={Remaining})", reader.Remaining);
+                    break;
+                }
+
+                if (_accountDataLoaded && !_playerStore.OwnsCharacter(_accountId, roleId))
+                {
+                    Log.Warning("EnterLobby rejected for accountId={AccountId} roleId={RoleId}", _accountId, roleId);
+                    ResetLobbySessionContext();
+                    await SendPacket2ReturnToSelectCharacter();
                     break;
                 }
 
@@ -833,15 +850,24 @@ internal partial class GameClient : Client, IDisconnectAwareClient
         }
     }
 
-    private Task SaveActiveAccountAsync()
+    private async Task SaveActiveAccountAsync()
     {
         if (_accountId <= 0)
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        var snapshot = _playerStore.CreateSnapshot(_accountId);
-        return _gameDataRepository.SaveAccountAsync(_accountId, snapshot);
+        var accountLock = _gameDataRepository.GetAccountLock(_accountId);
+        await accountLock.WaitAsync();
+        try
+        {
+            var snapshot = _playerStore.CreateSnapshot(_accountId);
+            await _gameDataRepository.SaveAccountAsync(_accountId, snapshot);
+        }
+        finally
+        {
+            accountLock.Release();
+        }
     }
 
     private async Task HandlePacket40RawBlobAsync(PacketReader reader)

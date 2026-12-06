@@ -320,7 +320,7 @@ internal sealed partial class PracticeRoomChannelProtocol
     private const float CharacterWalkSpeed = 5f;
     private const float CharacterRollSlideScale = 8f;
     private const float CharacterJumpAirSpeed = 8f;
-    private const float CharacterGravityScale = 2.5f;
+    private const float CharacterGravityScale = 1.1f;
 
     // MoveInfo order starts with unpacked_scripts/AvatarStar/scripts/move_info_d.lua.
     // Native wing/fly code also reads hidden entries after fly_total_time.
@@ -1065,7 +1065,6 @@ internal sealed partial class PracticeRoomChannelProtocol
     // Live Healing Beacon pulse loops (one per placed device). Each loop heals the teammates
     // around the device every two seconds until the level's total heal is used up.
     private readonly HashSet<CancellationTokenSource> _healingBeaconLoops = new();
-    private readonly Dictionary<byte, DateTimeOffset> _lastSpecialWeaponRearmBySlot = new();
     private readonly Dictionary<string, DateTimeOffset> _recentProjectileNotifyByKey = new();
     private CancellationTokenSource? _knifeAutoRearmCts;
     private CancellationTokenSource? _gameMatchTimerCts;
@@ -2043,7 +2042,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         _bossClientLoadingComplete = false;
         _bossStateTrackStartedAtUtc = default;
         _bossStateTrackStageIndex = -1;
-        _lastSpecialWeaponRearmBySlot.Clear();
+        ClearPendingExplosions();
         _movementDebugSamplesRemaining = MovementDebugSampleLogLimit;
         _lastGameMovementInputByte = 0;
         _lastGameMovementTick = 0;
@@ -2372,7 +2371,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         _bossClientLoadingComplete = false;
         _bossStateTrackStartedAtUtc = default;
         _bossStateTrackStageIndex = -1;
-        _lastSpecialWeaponRearmBySlot.Clear();
+        ClearPendingExplosions();
         _movementDebugSamplesRemaining = MovementDebugSampleLogLimit;
         _lastGameMovementInputByte = 0;
         _lastGameMovementTick = 0;
@@ -3578,7 +3577,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         var slotSummary = DescribeGameEquipmentSlot(room, slot);
         var definition = ResolveGameEquipmentSkillDefinition(room, slot);
         var skillLevel = ResolveGameEquipmentSkillLevel(room, slot);
-        if (definition is null || definition.Id == SamuraiSkills.Counter || skillLevel <= 0) return;
+        if (definition is not { IsActive: true } || definition.Id == SamuraiSkills.Counter || skillLevel <= 0) return;
         var skillId = definition.Id;
 
         if (SamuraiSkills.IsSamurai(skillId))
@@ -3992,8 +3991,8 @@ internal sealed partial class PracticeRoomChannelProtocol
     }
 
     /// <summary>
-    /// Resolves the invested level of the profession skill held by a character equipment block slot (0
-    /// when the slot holds a weapon, an empty slot or an unlearned skill). Leveled skill data such as
+    /// Resolves the battle level of the profession skill held by a character equipment block slot (0
+    /// when the slot is empty, holds a weapon, or requires a skill the player has not learned). Data such as
     /// the Arrow Shower volley size is picked with this level, so it follows the points the player
     /// actually spent.
     /// </summary>
@@ -4139,7 +4138,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             !reader.TryReadInt(out var command) || command != 0x40 ||
             !_practiceRoomManager.CanCastProfessionSkill(room.RoomId, _localGameUid)) return;
 
-        await _practiceRoomManager.BroadcastGrenadeLauncherDetonationAsync(room.RoomId, _localGameUid, command);
+        await DetonateQueuedLauncherShellAsync(room, command);
     }
 
     private async Task HandlePacket114GameProjectileNotifyAsync(PacketReader reader)
@@ -4163,6 +4162,10 @@ internal sealed partial class PracticeRoomChannelProtocol
         {
             reason = "payload-not-hit";
             damageResult = PracticeRoomManager.GameDamageBroadcastResult.NotApplied;
+        }
+        else if (attackerUid == _localGameUid && await TryHandleExplosionNotifyAsync(payload, slotOneBased))
+        {
+            return;
         }
         else if (attackerUid == _localGameUid)
         {
@@ -4557,6 +4560,12 @@ internal sealed partial class PracticeRoomChannelProtocol
             DateTimeOffset.UtcNow);
         var weaponItem = ResolveLocalLoadoutItem(slotOneBased);
         if (weaponItem is not { ItemType: (byte)ShopItemDatabase.ItemType.Equipment }) return;
+        if (IsHeavyProjectileWeapon(weaponItem))
+        {
+            await FireHeavyProjectileAsync(_currentGameRoom, weaponItem, shoot);
+            return;
+        }
+
         var weaponDamage = ResolveGameWeaponDamage(weaponItem);
         var hitRule = ResolveGameWeaponHitRule(weaponItem);
         var clientTargetUid = ResolveClientShootTargetUid(optionalTag, optionalValue);
@@ -4623,39 +4632,14 @@ internal sealed partial class PracticeRoomChannelProtocol
             return;
         }
 
-        var trailingBytes = reader.Remaining;
-        var trailingPayloadHex = string.Empty;
-        if (trailingBytes > 0)
+        if (_currentGameRoom is not { } room || ResolveLocalLoadoutItem(action) is not { } item ||
+            NormalizeGameEquipmentSubtype(item.Subtype) != 10)
         {
-            reader.TryReadFixedBytes(trailingBytes, out var trailingPayload);
-            trailingPayloadHex = Convert.ToHexString(trailingPayload ?? Array.Empty<byte>());
-        }
-
-        if (_currentGameRoom is null)
-        {
-            Log.Warning(
-                "Channel packet112 <- {Remote}: action-vector ignored, no active game room action={Action} origin={Origin} vector={Vector}",
-                _remoteLabel,
-                action,
-                FormatGameVector3(originX, originY, originZ),
-                FormatGameVector3(vectorX, vectorY, vectorZ));
             return;
         }
 
-        var specialRearmCount = await SendSpecialWeaponRearmIfDueAsync("packet112");
-
-        Log.Information(
-            "Channel packet112 <- {Remote}: grenade-throw action={Action} uid={Uid} origin={Origin} vector={Vector} facing0={Facing0} facing1={Facing1} trailingBytes={TrailingBytes} trailingPayload={TrailingPayloadHex}; remote equipment-action broadcast skipped, specialRearmCount={SpecialRearmCount}",
-            _remoteLabel,
-            action,
-            _localGameUid,
-            FormatGameVector3(originX, originY, originZ),
-            FormatGameVector3(vectorX, vectorY, vectorZ),
-            unchecked((ushort)facing0Raw),
-            unchecked((ushort)facing1Raw),
-            trailingBytes,
-            trailingPayloadHex,
-            specialRearmCount);
+        await ThrowGrenadeAsync(room, item, new(originX, originY, originZ), new(vectorX, vectorY, vectorZ),
+            facing0Raw, facing1Raw);
     }
 
     private async Task HandlePacket117GameReloadAsync(PacketReader reader)
@@ -5653,58 +5637,6 @@ internal sealed partial class PracticeRoomChannelProtocol
             loadoutItems,
             trigger,
             _silentLoadoutHudRefreshRetriesRemaining);
-    }
-
-    private async Task<int> SendSpecialWeaponRearmIfDueAsync(string trigger)
-    {
-        if (_currentGameRoom is null)
-        {
-            return 0;
-        }
-
-        var playerState = GetLocalPlayerState(_currentGameRoom);
-        var loadoutItems = playerState?.GetGameLoadoutItems() ?? Array.Empty<PlayerStore.PlayerState.GameLoadoutItem>();
-        var rearmItems = loadoutItems
-            .Where(IsSpecialRearmGameEquipmentItem)
-            .OrderBy(item => item.Slot)
-            .ToArray();
-        if (rearmItems.Length == 0)
-        {
-            return 0;
-        }
-
-        var now = DateTimeOffset.UtcNow;
-        var sentCount = 0;
-        foreach (var item in rearmItems)
-        {
-            if (item.Slot == 0)
-            {
-                continue;
-            }
-
-            var rearmInterval = ResolveSpecialWeaponRearmInterval(item);
-            if (_lastSpecialWeaponRearmBySlot.TryGetValue(item.Slot, out var lastRearm) &&
-                now - lastRearm < rearmInterval)
-            {
-                continue;
-            }
-
-            _lastSpecialWeaponRearmBySlot[item.Slot] = now;
-            await SendPacket143GameLoadoutItemRefreshAsync(item, $"special-rearm-{trigger}");
-            await SendPacket175GameReloadReadyAsync(item.Slot, $"special-rearm-{trigger}");
-            sentCount++;
-        }
-
-        if (sentCount > 0)
-        {
-            Log.Information(
-                "Channel special weapon rearm -> {Remote}: trigger={Trigger} itemCount={ItemCount}",
-                _remoteLabel,
-                trigger,
-                sentCount);
-        }
-
-        return sentCount;
     }
 
     private void StartKnifeAutoRearmLoopIfNeeded(string trigger)
@@ -6790,6 +6722,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     private Task SendGameDamagePacketAsync(PracticeRoomManager.GameDamageAction damage)
     {
+        if (damage.Explosion is { } blast) return SendWeaponExplosionImpactAsync(damage, blast);
         if (damage.WeaponHit is { } weapon)
         {
             Log.Information(
@@ -7882,27 +7815,6 @@ internal sealed partial class PracticeRoomChannelProtocol
                !string.IsNullOrWhiteSpace(item.Resource);
     }
 
-    private static bool IsSpecialRearmGameEquipmentItem(PlayerStore.PlayerState.GameLoadoutItem item)
-    {
-        if (!IsSupportedGameEquipmentItem(item))
-        {
-            return false;
-        }
-
-        if (IsKnifeRearmGameEquipmentItem(item))
-        {
-            return true;
-        }
-
-        var subtype = NormalizeGameEquipmentSubtype(item.Subtype);
-        if (subtype is 10)
-        {
-            return true;
-        }
-
-        return item.Resource.StartsWith("grenade_", StringComparison.OrdinalIgnoreCase);
-    }
-
     private static bool IsKnifeRearmGameEquipmentItem(PlayerStore.PlayerState.GameLoadoutItem item)
     {
         if (!IsSupportedGameEquipmentItem(item))
@@ -8006,6 +7918,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         var slot = (byte)Math.Clamp((int)item.Slot, 1, EquipmentBlockMaxEntries);
         var skillId = (byte)Math.Clamp(item.SkillId, 0, byte.MaxValue);
         var definition = SkillCatalog.FindSkill(item.SkillId);
+        var battleLevel = item.SkillLevel;
         var resource = string.IsNullOrWhiteSpace(item.Resource)
             ? definition?.Resource ?? string.Empty
             : item.Resource;
@@ -8018,18 +7931,17 @@ internal sealed partial class PracticeRoomChannelProtocol
         writer.WriteByte(skillId);
         writer.WriteString(TrimProtocolString(resource, 63));
         writer.WriteString(TrimProtocolString(display, 255));
-        writer.WriteFloat(definition?.ResolveCooldown(item.SkillLevel) ?? 0f);
+        writer.WriteFloat(definition?.ResolveCooldown(battleLevel) ?? 0f);
         // The block ships the skill's own effect radius, exactly like the retail server: the
         // 2026-10-14 Guardian session reports 8.0 / 6.0 / 0.0 / 5.0 / 0.0 for Battlefield Heal,
         // Shockwave, Arrow Shower, Healing Beacon and Achilles Heel, while the Assault session
         // reports 0.0 for Stealth, Deadly Sprint and Trap (those tables carry no radius, so the
         // field stays 0.0 for them). Writing a constant 0.0 here dropped the guardian radii the
         // client needs to resolve those cast ranges, which is why the table value is shipped.
-        writer.WriteFloat(definition?.ResolveDistance(item.SkillLevel) ?? 0f);
+        writer.WriteFloat(definition?.ResolveDistance(battleLevel) ?? 0f);
         // The retail equipment block reports 1 only for skills the player can really cast and 0 for
         // passive ones, so mirror the skill's active flag instead of always writing the usable flag.
-        writer.WriteByte((definition is null || definition.IsActive) &&
-            (!SamuraiSkills.IsSamurai(item.SkillId) || item.SkillLevel > 0)
+        writer.WriteByte(definition is { IsActive: true } && battleLevel > 0
             ? GameSkillEquipmentUsableFlag
             : (byte)0);
     }

@@ -57,6 +57,35 @@ var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../
 if (args.Length > 0) root = Path.GetFullPath(args[0]);
 SysAvatarPayloadLoader.Load(config, Path.Combine(root, "src/AvatarStar.Server.Game/Config"));
 var store = new PlayerStore();
+for (var occupation = 0; occupation <= 4; occupation++)
+{
+    var fresh = new PlayerStore().CreateCharacter(2, $"NoSkills{occupation}", occupation, config);
+    var active = SkillCatalog.GetSkills(occupation).First(skill => skill.IsActive);
+    var passive = SkillCatalog.GetSkills(occupation).First(skill => !skill.IsActive);
+    Check(fresh.GetLeftSkillPoints() == 15 && fresh.GetSpentSkillPoints() == 0, "new characters can assign all 15 points");
+    Check(!fresh.TrySetSkillHotKeySlot(4, active.Id), "unlearned skills cannot be equipped through the hotbar RPC");
+    Check(fresh.GetGameLoadoutItems().All(item => item.ItemType != 1), "new characters have no battle skills");
+    var hotkeys = JsonSerializer.SerializeToElement(fresh.GetHotKeySlots());
+    Check(hotkeys.EnumerateArray().All(slot => slot.GetProperty("type").GetInt32() != 1), "new character hotbar has no skills");
+
+    fresh.SetSkillLevel(active.Id, 2);
+    fresh.SetSkillLevel(passive.Id, 1);
+    Check(!fresh.TrySetSkillHotKeySlot(5, passive.Id), "passive skills cannot be equipped");
+    Check(fresh.TrySetSkillHotKeySlot(9, active.Id), "learned skills can be moved to a chosen slot");
+    var learned = PlayerStore.PlayerState.FromSnapshot(fresh.ToSnapshot());
+    var skillItem = learned.GetGameLoadoutItems().Single(item => item.ItemType == 1);
+    Check(skillItem.Slot == 9 && skillItem.SkillId == active.Id && skillItem.SkillLevel == 2 && learned.GetLeftSkillPoints() == 12,
+        "reload preserves learned levels and slots, including Guardian skill ID zero");
+
+    var stale = learned.ToSnapshot();
+    stale.SkillLevels.Remove(active.Id);
+    var oldProfile = PlayerStore.PlayerState.FromSnapshot(stale);
+    Check(oldProfile.GetGameLoadoutItems().All(item => item.ItemType != 1) && oldProfile.GetSkillLevel(passive.Id) == 1,
+        "older profiles hide unlearned hotkeys and retain invested skills");
+    learned.ResetSkillLevels();
+    Check(learned.GetGameLoadoutItems().All(item => item.ItemType != 1) && learned.GetLeftSkillPoints() == 15,
+        "reset clears active skills and refunds all points");
+}
 var samurai = store.CreateCharacter(1, "Samurai-test", 4, config);
 foreach (var skill in SamuraiSkills.Definitions) samurai.SetSkillLevel(skill.Id, 3);
 Check(SkillCatalog.GetSkills(4).Select(s => s.Id).SequenceEqual(new[] { 80, 81, 82, 83, 84 }), "five profession skills");
@@ -176,6 +205,7 @@ Check(!manager.TryActivateSamurai(room.RoomId, source, caster, samurai, 82, 3, o
 Console.WriteLine($"PASS: {checks} Samurai checks (geometry, cooldown, persistence, combat and broadcasts).");
 await AiTests.Run(config, Check);
 await SkillOwnershipTests.Run(config, Check);
+await BattleEffectsTests.Run(config, Check);
 var casts = new ProfessionSkillCasts();
 var trap = SkillCatalog.FindSkill(13)!;
 Check(!casts.TryRelease(13, 8, 100), "trap cannot release without an activation");

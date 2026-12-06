@@ -55,7 +55,7 @@ internal sealed partial class PlayerStore
         }
     }
 
-    public PlayerStoreSnapshot CreateSnapshot(long accountId)
+    public PlayerStoreSnapshot CreateSnapshot(long accountId, int? excludedCharacterId = null)
     {
         lock (_lock)
         {
@@ -67,6 +67,7 @@ internal sealed partial class PlayerStore
             {
                 NextCharacterId = Math.Max(_nextCharacterId, _players.Keys.DefaultIfEmpty(0).Max() + 1),
                 Players = characterIds
+                    .Where(characterId => characterId != excludedCharacterId)
                     .Select(characterId => _players.TryGetValue(characterId, out var player) ? player : null)
                     .Where(player => player is not null)
                     .Select(player => player!)
@@ -104,6 +105,16 @@ internal sealed partial class PlayerStore
                 .OrderBy(p => p.Character.Id)
                 .Select(p => p.Character)
                 .ToList();
+        }
+    }
+
+    public bool OwnsCharacter(long accountId, long characterId)
+    {
+        lock (_lock)
+        {
+            return characterId is > 0 and <= int.MaxValue &&
+                   _characterIdsByAccount.TryGetValue(accountId, out var characterIds) &&
+                   characterIds.Contains((int)characterId) && _players.ContainsKey((int)characterId);
         }
     }
 
@@ -1644,8 +1655,10 @@ internal sealed partial class PlayerStore
                 {
                     if (pair.Value.Type == (int)ShopItemDatabase.ItemType.Skill)
                     {
-                        // Skill slots are keyed by skill id rather than an inventory pid.
-                        if (pair.Value.SkillId <= 0 || !seenSkillIds.Add(pair.Value.SkillId))
+                        // Skill ID 0 is the Guardian's Battlefield Heal, not an empty slot.
+                        var skillId = pair.Value.SkillId;
+                        if (FindSkill(skillId) is not { IsActive: true } || GetSkillLevel(skillId) <= 0 ||
+                            !seenSkillIds.Add(skillId))
                         {
                             _hotKeySlots.Remove(pair.Key);
                         }
@@ -1727,24 +1740,14 @@ internal sealed partial class PlayerStore
         }
 
         /// <summary>
-        /// Guarantees that every active profession skill owns a quick slot. A fresh character only
-        /// receives weapon quick slots (see <see cref="EnsureDefaultWeaponHotKeySlots"/>), and the
-        /// skill quick slots are otherwise only written when the player drags a skill onto the bar.
-        /// Without them the in-game character equipment block carries no type-1 entries, the client
-        /// builds an empty in-game skill bar and no key can trigger a skill.
-        /// Weapon slots 1..3 stay untouched; profession skills take the lowest free slot from 4 up,
-        /// which matches the retail layout (weapons first, then the profession skills).
+        /// Places learned active skills in the first available quick slots starting at slot 4.
+        /// NormalizeHotKeySlots removes entries left by older builds for skills without points.
         /// </summary>
         private void EnsureDefaultSkillHotKeySlots()
         {
             lock (_stateLock)
             {
                 var occupation = Math.Clamp(Character.Occupation, 0, 4);
-                // Remove stale cross-profession skills left by the Samurai bootstrap.
-                foreach (var entry in _hotKeySlots.Where(x => x.Value is not null &&
-                             x.Value.Type == (int)ShopItemDatabase.ItemType.Skill &&
-                             FindSkill(x.Value.SkillId) is null).ToArray())
-                    _hotKeySlots.Remove(entry.Key);
                 var equippedSkillIds = new HashSet<int>(
                     _hotKeySlots.Values
                         .Where(slot => slot is not null && slot.Type == (int)ShopItemDatabase.ItemType.Skill)
@@ -1752,7 +1755,7 @@ internal sealed partial class PlayerStore
 
                 foreach (var definition in SkillCatalog.GetSkills(occupation))
                 {
-                    if (!definition.IsActive || !equippedSkillIds.Add(definition.Id))
+                    if (!definition.IsActive || GetSkillLevel(definition.Id) <= 0 || !equippedSkillIds.Add(definition.Id))
                     {
                         continue;
                     }
@@ -1945,7 +1948,7 @@ internal sealed partial class PlayerStore
         }
 
         /// <summary>
-        /// Equips an active profession skill onto a hotkey slot. Any other slot holding the
+        /// Equips a learned active profession skill onto a hotkey slot. Any other slot holding the
         /// same skill is cleared, mirroring how the client drags a skill onto the hotbar.
         /// </summary>
         public bool TrySetSkillHotKeySlot(int slot, int skillId)
@@ -1958,7 +1961,7 @@ internal sealed partial class PlayerStore
                 }
 
                 var definition = FindSkill(skillId);
-                if (definition is null)
+                if (definition is not { IsActive: true } || GetSkillLevel(skillId) <= 0)
                 {
                     return false;
                 }
@@ -2387,11 +2390,10 @@ internal sealed partial class PlayerStore
                 var result = (hasEquipmentEntries
                     ? hotKeyLoadout
                     : MergeSkillLoadoutIntoBackpackFallback(GetBackpackGameLoadoutItems())).ToList();
-                if (Character.Occupation == 4)
+                if (Character.Occupation == 4 && GetSkillLevel(SamuraiSkills.BladeGuard) is > 0 and var guardLevel)
                 {
                     result.Add(new GameLoadoutItem(SamuraiSkills.CounterSlot, 1, 0, "samurai_counter", 0,
-                        "id_datalist_Samurai_BladeGuard_01", 1, SamuraiSkills.Counter,
-                        GetSkillLevel(SamuraiSkills.BladeGuard)));
+                        "id_datalist_Samurai_BladeGuard_01", 1, SamuraiSkills.Counter, guardLevel));
                 }
                 return result;
             }

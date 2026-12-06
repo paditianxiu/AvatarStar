@@ -26053,13 +26053,13 @@
           {
             "sid": 20042,
             "resource": "wing01_indie",
-            "display": "id_datalist_wing01_indie",
-            "description": "",
-            "grade": 1,
+            "display": "天使之翼",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
+            "grade": 4,
             "type": 2,
             "subtype": 102,
-            "level": 0,
-            "occupation": -1,
+            "level": 8,
+            "occupation": 0,
             "quantity": 1,
             "isLimited": false,
             "prices": [
@@ -26082,8 +26082,8 @@
               }
             ],
             "tip": {
-              "battleForce": 406,
-              "ventureForce": 0,
+              "battleForce": 180,
+              "ventureForce": 90,
               "ratio": 0,
               "refitRatio": 0
             }
@@ -26091,13 +26091,13 @@
           {
             "sid": 20043,
             "resource": "wing02_indie",
-            "display": "id_datalist_wing02_indie",
-            "description": "",
-            "grade": 1,
+            "display": "恶魔之翼",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
+            "grade": 4,
             "type": 2,
             "subtype": 102,
-            "level": 0,
-            "occupation": -1,
+            "level": 8,
+            "occupation": 0,
             "quantity": 1,
             "isLimited": false,
             "prices": [
@@ -26120,8 +26120,8 @@
               }
             ],
             "tip": {
-              "battleForce": 406,
-              "ventureForce": 0,
+              "battleForce": 180,
+              "ventureForce": 90,
               "ratio": 0,
               "refitRatio": 0
             }
@@ -26129,12 +26129,12 @@
           {
             "sid": 20044,
             "resource": "wing03_indie",
-            "display": "id_datalist_Little_Angel_Wings",
-            "description": "tips_datalist_Item_Desc8_02",
+            "display": "小天使翅膀",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
             "grade": 4,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 7,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -26162,12 +26162,6 @@
               "ventureForce": 80,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "97",
-              "type": 2,
-              "subType": 102,
-              "level": 7,
-              "grade": 4,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -26294,12 +26288,12 @@
           {
             "sid": 20045,
             "resource": "wing04_indie",
-            "display": "id_datalist_Little_Devil_Wings",
-            "description": "tips_datalist_Item_Desc8_03",
+            "display": "小恶魔翅膀",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
             "grade": 4,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 7,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -26327,12 +26321,6 @@
               "ventureForce": 80,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "201",
-              "type": 2,
-              "subType": 102,
-              "level": 7,
-              "grade": 4,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -26459,12 +26447,12 @@
           {
             "sid": 20046,
             "resource": "wing05_indie",
-            "display": "id_datalist_Cupid_Wings",
-            "description": "tips_datalist_Item_Desc8_04",
+            "display": "爱神之翼",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -26492,12 +26480,6 @@
               "ventureForce": 100,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "202",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -26624,13 +26606,13 @@
           {
             "sid": 20047,
             "resource": "wing07_indie",
-            "display": "id_datalist_wing07_indie",
-            "description": "",
-            "grade": 1,
+            "display": "小黄金之翼",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
+            "grade": 4,
             "type": 2,
             "subtype": 102,
-            "level": 0,
-            "occupation": -1,
+            "level": 7,
+            "occupation": 0,
             "quantity": 1,
             "isLimited": false,
             "prices": [
@@ -26653,8 +26635,8 @@
               }
             ],
             "tip": {
-              "battleForce": 406,
-              "ventureForce": 0,
+              "battleForce": 160,
+              "ventureForce": 80,
               "ratio": 0,
               "refitRatio": 0
             }
@@ -26662,13 +26644,13 @@
           {
             "sid": 20048,
             "resource": "wing08_indie",
-            "display": "id_datalist_wing08_indie",
-            "description": "",
-            "grade": 1,
+            "display": "小天使翅膀（爱拍限量版）",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
+            "grade": 4,
             "type": 2,
             "subtype": 102,
-            "level": 0,
-            "occupation": -1,
+            "level": 7,
+            "occupation": 0,
             "quantity": 1,
             "isLimited": false,
             "prices": [
@@ -26691,8 +26673,8 @@
               }
             ],
             "tip": {
-              "battleForce": 406,
-              "ventureForce": 0,
+              "battleForce": 160,
+              "ventureForce": 80,
               "ratio": 0,
               "refitRatio": 0
             }
@@ -26700,13 +26682,13 @@
           {
             "sid": 20049,
             "resource": "wing09_indie",
-            "display": "id_datalist_wing09_indie",
-            "description": "",
-            "grade": 1,
+            "display": "小赤色之翼",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
+            "grade": 4,
             "type": 2,
             "subtype": 102,
-            "level": 0,
-            "occupation": -1,
+            "level": 7,
+            "occupation": 0,
             "quantity": 1,
             "isLimited": false,
             "prices": [
@@ -26729,8 +26711,8 @@
               }
             ],
             "tip": {
-              "battleForce": 406,
-              "ventureForce": 0,
+              "battleForce": 160,
+              "ventureForce": 80,
               "ratio": 0,
               "refitRatio": 0
             }
@@ -26738,13 +26720,13 @@
           {
             "sid": 20050,
             "resource": "wing10_indie",
-            "display": "id_datalist_wing10_indie",
-            "description": "",
-            "grade": 1,
+            "display": "冲天炮",
+            "description": "使用方法:长按\"空格键\",待角色跳起后,瞬间弹射升空,并在高空绽放出绚丽的礼花。不过要小心,这东西只能弹射升空,不会滑翔着陆,摔一下很痛呦。典故:相传,明朝有一位士大夫,人称\"万户\"。他把47个自制的火箭绑在椅子上,自己坐在上面,双手举着大风筝。设想利用火箭的推力,飞上天空,然后利用风筝平稳着陆。不幸火箭爆炸,万户也为此献出了生命。后来他被世界公认为\"人类利用火箭飞行的第一人\"。为了纪念这位载人航天的先驱。我们也制造了这个可以载人的\"冲天炮\"。以此\"恭祝\"我国航天事业在新的一年取得更辉煌的成就。",
+            "grade": 3,
             "type": 2,
             "subtype": 102,
-            "level": 0,
-            "occupation": -1,
+            "level": 4,
+            "occupation": 0,
             "quantity": 1,
             "isLimited": false,
             "prices": [
@@ -26767,8 +26749,8 @@
               }
             ],
             "tip": {
-              "battleForce": 406,
-              "ventureForce": 0,
+              "battleForce": 100,
+              "ventureForce": 50,
               "ratio": 0,
               "refitRatio": 0
             }
@@ -26776,12 +26758,12 @@
           {
             "sid": 20051,
             "resource": "wing12_indie",
-            "display": "id_common_name_wing_02",
-            "description": "tips_datalist_Item_Desc8_01",
+            "display": "精灵翅膀",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -26809,12 +26791,6 @@
               "ventureForce": 102,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "549",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -26941,12 +26917,12 @@
           {
             "sid": 20052,
             "resource": "wing13_indie",
-            "display": "id_common_name_wing_05",
-            "description": "tips_datalist_Item_Desc8_01",
+            "display": "黑蝙蝠披风",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -26974,12 +26950,6 @@
               "ventureForce": 102,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "552",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -27106,12 +27076,12 @@
           {
             "sid": 20053,
             "resource": "wing14_indie",
-            "display": "id_common_name_wing_03",
-            "description": "tips_datalist_Item_Desc8_01",
+            "display": "超级男人的披风",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -27139,12 +27109,6 @@
               "ventureForce": 102,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "550",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -27271,12 +27235,12 @@
           {
             "sid": 20054,
             "resource": "wing15_indie",
-            "display": "id_common_name_wing_01",
-            "description": "tips_weapon_intro_weapon_22",
+            "display": "弹簧拳套",
+            "description": "使用方法:长按\"空格键\",待角色跳起后,瞬间弹射升空。",
             "grade": 3,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 3,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -27304,12 +27268,6 @@
               "ventureForce": 45,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "548",
-              "type": 2,
-              "subType": 102,
-              "level": 3,
-              "grade": 3,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -27436,12 +27394,12 @@
           {
             "sid": 20055,
             "resource": "wing16_indie",
-            "display": "id_common_name_wing_04",
-            "description": "tips_common_wing_tips_01",
+            "display": "磁力王的斗篷",
+            "description": "腾空悬停:长按\"空格键\",斗篷会使你悬停在空中。斗篷可以释放出强大的磁场,让你摆脱大地的引力,悬浮在空中。",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -27469,12 +27427,6 @@
               "ventureForce": 102,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "551",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -27601,12 +27553,12 @@
           {
             "sid": 20056,
             "resource": "wing17_indie",
-            "display": "id_weapon_name_weapon_21",
-            "description": "tips_datalist_Item_Desc8_01",
+            "display": "战龙脊",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -27634,12 +27586,6 @@
               "ventureForce": 110,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "547",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 2,
               "unitType": 4,
               "unit": 1296000,
@@ -27766,12 +27712,12 @@
           {
             "sid": 20057,
             "resource": "wing18_indie",
-            "display": "id_datalist_chaonaimo_thruster",
-            "description": "id_datalist_chaonaimo_thruster_desc",
+            "display": "超耐磨量子推进器",
+            "description": "原地起飞：按住\"空格键\"，实现爬升及飞行。高处坠落过程中，按住空格键可实现飞行并减免落地伤害。小提示：只有在\"持续时间\"内，按住空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -27799,12 +27745,6 @@
               "ventureForce": 105,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "737",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 2,
               "unitType": 4,
               "unit": 1296000,
@@ -27931,12 +27871,12 @@
           {
             "sid": 20058,
             "resource": "wing21_indie",
-            "display": "id_common_sky_blue_cloak",
-            "description": "tips_datalist_Item_Desc8_01",
+            "display": "超萌天蓝斗篷",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -27964,12 +27904,6 @@
               "ventureForce": 102,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "653",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -28096,12 +28030,12 @@
           {
             "sid": 20059,
             "resource": "wing22_indie",
-            "display": "id_common_red_spot_cloak",
-            "description": "tips_datalist_Item_Desc8_01",
+            "display": "超萌红斑点斗篷",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -28129,12 +28063,6 @@
               "ventureForce": 102,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "652",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -28261,13 +28189,13 @@
           {
             "sid": 20060,
             "resource": "wing23_indie",
-            "display": "id_datalist_wing23_indie",
-            "description": "",
-            "grade": 1,
+            "display": "超耐热聚能推进器",
+            "description": "原地起飞：按住\"空格键\"，实现爬升及飞行。高处坠落过程中，按住空格键可实现飞行并减免落地伤害。小提示：只有在\"持续时间\"内，按住空格才可保持飞行状态！",
+            "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
-            "occupation": -1,
+            "level": 10,
+            "occupation": 0,
             "quantity": 1,
             "isLimited": false,
             "prices": [
@@ -28290,8 +28218,8 @@
               }
             ],
             "tip": {
-              "battleForce": 406,
-              "ventureForce": 0,
+              "battleForce": 220,
+              "ventureForce": 110,
               "ratio": 0,
               "refitRatio": 0
             }
@@ -28299,12 +28227,12 @@
           {
             "sid": 20061,
             "resource": "wing29_indie",
-            "display": "UI_datalist_Colorful_butterfly",
-            "description": "tips_datalist_Item_Desc8_02",
+            "display": "炫彩蝶之翼",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -28332,12 +28260,6 @@
               "ventureForce": 114,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "971",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -28464,12 +28386,12 @@
           {
             "sid": 20062,
             "resource": "wing30_indie",
-            "display": "UI_datalist_Butterfly",
-            "description": "tips_datalist_Item_Desc8_02",
+            "display": "枯叶蝶之翼",
+            "description": "原地起飞:长按\"空格键\",实现弹跳及滑翔。高处坠落过程中,长按空格键可实现滑翔并减免落地伤害。小提示:只有在\"持续时间\"内,长按空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -28497,12 +28419,6 @@
               "ventureForce": 114,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "972",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -28629,12 +28545,12 @@
           {
             "sid": 20063,
             "resource": "wing31_indie",
-            "display": "id_weapon_xingnengyuandongli",
-            "description": "id_datalist_chaonaimo_thruster_desc",
+            "display": "暗夜行者火箭背包",
+            "description": "原地起飞：按住\"空格键\"，实现爬升及飞行。高处坠落过程中，按住空格键可实现飞行并减免落地伤害。小提示：只有在\"持续时间\"内，按住空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -28662,12 +28578,6 @@
               "ventureForce": 118,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "1013",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 2,
               "unitType": 4,
               "unit": 1296000,
@@ -28794,12 +28704,12 @@
           {
             "sid": 20064,
             "resource": "wing32_indie",
-            "display": "id_weapon_fly_xuebianfu",
-            "description": "id_datalist_chaonaimo_thruster_desc",
+            "display": "血蝙蝠飞行踏板",
+            "description": "原地起飞：按住\"空格键\"，实现爬升及飞行。高处坠落过程中，按住空格键可实现飞行并减免落地伤害。小提示：只有在\"持续时间\"内，按住空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -28827,12 +28737,6 @@
               "ventureForce": 115,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "1156",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -28959,12 +28863,12 @@
           {
             "sid": 20065,
             "resource": "wing34_indie",
-            "display": "id_weapon_wing34_indie",
-            "description": "id_datalist_chaonaimo_thruster_desc",
+            "display": "真能飞魔毯",
+            "description": "原地起飞：按住\"空格键\"，实现爬升及飞行。高处坠落过程中，按住空格键可实现飞行并减免落地伤害。小提示：只有在\"持续时间\"内，按住空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -28992,12 +28896,6 @@
               "ventureForce": 120,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "1203",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -29124,12 +29022,12 @@
           {
             "sid": 20066,
             "resource": "wing35_indie",
-            "display": "id_weapon_wing35_indie",
-            "description": "id_datalist_chaonaimo_thruster_desc",
+            "display": "飘飘魂魔毯",
+            "description": "原地起飞：按住\"空格键\"，实现爬升及飞行。高处坠落过程中，按住空格键可实现飞行并减免落地伤害。小提示：只有在\"持续时间\"内，按住空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -29157,12 +29055,6 @@
               "ventureForce": 120,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "1204",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -29289,12 +29181,12 @@
           {
             "sid": 20067,
             "resource": "wing36_indie",
-            "display": "id_weapon_dianfengshan",
-            "description": "id_datalist_chaonaimo_thruster_desc",
+            "display": "紫罗兰微型电风扇",
+            "description": "原地起飞：按住\"空格键\"，实现爬升及飞行。高处坠落过程中，按住空格键可实现飞行并减免落地伤害。小提示：只有在\"持续时间\"内，按住空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -29322,12 +29214,6 @@
               "ventureForce": 121,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "1210",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -29454,12 +29340,12 @@
           {
             "sid": 20068,
             "resource": "wing37_indie",
-            "display": "id_weapon_zhediefeixingqi",
-            "description": "id_datalist_chaonaimo_thruster_desc",
+            "display": "折叠旋翼飞行器",
+            "description": "原地起飞：按住\"空格键\"，实现爬升及飞行。高处坠落过程中，按住空格键可实现飞行并减免落地伤害。小提示：只有在\"持续时间\"内，按住空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -29487,12 +29373,6 @@
               "ventureForce": 121,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "1211",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -29619,13 +29499,13 @@
           {
             "sid": 20069,
             "resource": "wing38_indie",
-            "display": "id_datalist_wing38_indie",
-            "description": "",
-            "grade": 1,
+            "display": "巡视者飞行踏板",
+            "description": "原地起飞：按住\"空格键\"，实现爬升及飞行。高处坠落过程中，按住空格键可实现飞行并减免落地伤害。小提示：只有在\"持续时间\"内，按住空格才可保持飞行状态！",
+            "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
-            "occupation": -1,
+            "level": 10,
+            "occupation": 0,
             "quantity": 1,
             "isLimited": false,
             "prices": [
@@ -29648,21 +29528,142 @@
               }
             ],
             "tip": {
-              "battleForce": 406,
-              "ventureForce": 0,
+              "battleForce": 244,
+              "ventureForce": 122,
               "ratio": 0,
-              "refitRatio": 0
+              "refitRatio": 0,
+              "bindType": 2,
+              "unitType": 4,
+              "unit": 1296000,
+              "equipOnly": "false",
+              "canUnbind": false,
+              "isRenew": false,
+              "output": [
+                0,
+                null
+              ],
+              "criticalRate": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                0,
+                null
+              ],
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "distance": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "plusMap": {},
+              "effect": "持续时间:8秒。 冷却时间:20秒。",
+              "templateSource": {
+                "file": "weapon_detail_wing_templates.json",
+                "schemaVersion": 1,
+                "weaponClass": "wing",
+                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
+                "matchedResource": "wing38_indie",
+                "identity": {
+                  "resource": "'wing38_indie','wing38','wing38'",
+                  "display": "巡视者飞行踏板",
+                  "description": "原地起飞：按住\\\"空格键\\\"，实现爬升及飞行。 高处坠落过程中，按住空格键可实现飞行并减免落地伤害。 小提示：只有在\\\"",
+                  "effect": "持续时间:8秒。 冷却时间:20秒。"
+                },
+                "detail": {
+                  "id": "1239",
+                  "type": 2,
+                  "subType": 102,
+                  "level": 10,
+                  "grade": 5,
+                  "battleForce": 244,
+                  "occupation": 0,
+                  "bindType": 2,
+                  "unitType": 4,
+                  "unit": 1296000,
+                  "equipOnly": "false",
+                  "ventureForce": 122,
+                  "ratio": 0,
+                  "canUnbind": false,
+                  "isRenew": false
+                },
+                "stats": {
+                  "output": [
+                    0,
+                    null
+                  ],
+                  "criticalRate": [
+                    0,
+                    null
+                  ],
+                  "criticalDamage": [
+                    0,
+                    null
+                  ],
+                  "fireSpeed": [
+                    0,
+                    null
+                  ],
+                  "shootSpread": [
+                    0,
+                    null
+                  ],
+                  "damageRadius": [
+                    0,
+                    null
+                  ],
+                  "coolDown": [
+                    0,
+                    null
+                  ],
+                  "ammoOneClip": [
+                    0,
+                    null
+                  ],
+                  "distance": [
+                    0,
+                    null
+                  ],
+                  "explodeTime": [
+                    0,
+                    null
+                  ]
+                },
+                "plusMap": {}
+              }
             }
           },
           {
             "sid": 20070,
             "resource": "wing40_indie",
-            "display": "UI_weapon_feiyan",
-            "description": "id_datalist_chaonaimo_thruster_desc",
+            "display": "飞焰",
+            "description": "原地起飞：按住\"空格键\"，实现爬升及飞行。高处坠落过程中，按住空格键可实现飞行并减免落地伤害。小提示：只有在\"持续时间\"内，按住空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -29690,12 +29691,6 @@
               "ventureForce": 123,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "1377",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -29822,12 +29817,12 @@
           {
             "sid": 20071,
             "resource": "wing41_indie",
-            "display": "UI_weapon_rskmicai",
-            "description": "id_datalist_chaonaimo_thruster_desc",
+            "display": "RSK迷彩",
+            "description": "原地起飞：按住\"空格键\"，实现爬升及飞行。高处坠落过程中，按住空格键可实现飞行并减免落地伤害。小提示：只有在\"持续时间\"内，按住空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -29855,12 +29850,6 @@
               "ventureForce": 123,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "1378",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -29987,12 +29976,12 @@
           {
             "sid": 20072,
             "resource": "wing42_indie",
-            "display": "UI_lobby_langwangpifeng",
-            "description": "id_datalist_chaonaimo_thruster_desc",
+            "display": "狼王披风",
+            "description": "原地起飞：按住\"空格键\"，实现爬升及飞行。高处坠落过程中，按住空格键可实现飞行并减免落地伤害。小提示：只有在\"持续时间\"内，按住空格才可保持飞行状态！",
             "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
+            "level": 10,
             "occupation": 0,
             "quantity": 1,
             "isLimited": false,
@@ -30020,12 +30009,6 @@
               "ventureForce": 124,
               "ratio": 0,
               "refitRatio": 0,
-              "id": "1445",
-              "type": 2,
-              "subType": 102,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
               "bindType": 1,
               "unitType": 4,
               "unit": 1296000,
@@ -30152,13 +30135,13 @@
           {
             "sid": 20073,
             "resource": "wing43_indie",
-            "display": "id_datalist_wing43_indie",
-            "description": "",
-            "grade": 1,
+            "display": "奔塔蒂斯号多级推进器",
+            "description": "原地起飞：按住\"空格键\"，实现爬升及飞行。高处坠落过程中，按住空格键可实现飞行并减免落地伤害。小提示：只有在\"持续时间\"内，按住空格才可保持飞行状态！",
+            "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
-            "occupation": -1,
+            "level": 10,
+            "occupation": 0,
             "quantity": 1,
             "isLimited": false,
             "prices": [
@@ -30181,22 +30164,143 @@
               }
             ],
             "tip": {
-              "battleForce": 406,
-              "ventureForce": 0,
+              "battleForce": 250,
+              "ventureForce": 125,
               "ratio": 0,
-              "refitRatio": 0
+              "refitRatio": 0,
+              "bindType": 2,
+              "unitType": 4,
+              "unit": 1296000,
+              "equipOnly": "false",
+              "canUnbind": false,
+              "isRenew": false,
+              "output": [
+                0,
+                null
+              ],
+              "criticalRate": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                0,
+                null
+              ],
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "distance": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "plusMap": {},
+              "effect": "持续时间:8秒。 冷却时间:20秒。",
+              "templateSource": {
+                "file": "weapon_detail_wing_templates.json",
+                "schemaVersion": 1,
+                "weaponClass": "wing",
+                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
+                "matchedResource": "wing43_indie",
+                "identity": {
+                  "resource": "'wing43_indie','wing43','wing43'",
+                  "display": "奔塔蒂斯号多级推进器",
+                  "description": "原地起飞：按住\\\"空格键\\\"，实现爬升及飞行。 高处坠落过程中，按住空格键可实现飞行并减免落地伤害。 小提示：只有在\\\"",
+                  "effect": "持续时间:8秒。 冷却时间:20秒。"
+                },
+                "detail": {
+                  "id": "1471",
+                  "type": 2,
+                  "subType": 102,
+                  "level": 10,
+                  "grade": 5,
+                  "battleForce": 250,
+                  "occupation": 0,
+                  "bindType": 2,
+                  "unitType": 4,
+                  "unit": 1296000,
+                  "equipOnly": "false",
+                  "ventureForce": 125,
+                  "ratio": 0,
+                  "canUnbind": false,
+                  "isRenew": false
+                },
+                "stats": {
+                  "output": [
+                    0,
+                    null
+                  ],
+                  "criticalRate": [
+                    0,
+                    null
+                  ],
+                  "criticalDamage": [
+                    0,
+                    null
+                  ],
+                  "fireSpeed": [
+                    0,
+                    null
+                  ],
+                  "shootSpread": [
+                    0,
+                    null
+                  ],
+                  "damageRadius": [
+                    0,
+                    null
+                  ],
+                  "coolDown": [
+                    0,
+                    null
+                  ],
+                  "ammoOneClip": [
+                    0,
+                    null
+                  ],
+                  "distance": [
+                    0,
+                    null
+                  ],
+                  "explodeTime": [
+                    0,
+                    null
+                  ]
+                },
+                "plusMap": {}
+              }
             }
           },
           {
             "sid": 20074,
             "resource": "wing45_indie",
-            "display": "id_datalist_wing45_indie",
-            "description": "",
-            "grade": 1,
+            "display": "巫师的扫帚",
+            "description": "原地起飞：按住\"空格键\"，实现爬升及飞行。高处坠落过程中，按住空格键可实现飞行并减免落地伤害。小提示：只有在\"持续时间\"内，按住空格才可保持飞行状态！",
+            "grade": 5,
             "type": 2,
             "subtype": 102,
-            "level": 0,
-            "occupation": -1,
+            "level": 10,
+            "occupation": 0,
             "quantity": 1,
             "isLimited": false,
             "prices": [
@@ -30219,10 +30323,131 @@
               }
             ],
             "tip": {
-              "battleForce": 406,
-              "ventureForce": 0,
+              "battleForce": 252,
+              "ventureForce": 126,
               "ratio": 0,
-              "refitRatio": 0
+              "refitRatio": 0,
+              "bindType": 2,
+              "unitType": 4,
+              "unit": 1296000,
+              "equipOnly": "false",
+              "canUnbind": false,
+              "isRenew": false,
+              "output": [
+                0,
+                null
+              ],
+              "criticalRate": [
+                0,
+                null
+              ],
+              "criticalDamage": [
+                0,
+                null
+              ],
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "distance": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "plusMap": {},
+              "effect": "持续时间:8秒。 冷却时间:20秒。",
+              "templateSource": {
+                "file": "weapon_detail_wing_templates.json",
+                "schemaVersion": 1,
+                "weaponClass": "wing",
+                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
+                "matchedResource": "wing45_indie",
+                "identity": {
+                  "resource": "'wing45_indie','wing45','wing45'",
+                  "display": "巫师的扫帚",
+                  "description": "原地起飞：按住\\\"空格键\\\"，实现爬升及飞行。 高处坠落过程中，按住空格键可实现飞行并减免落地伤害。 小提示：只有在\\\"",
+                  "effect": "持续时间:8秒。 冷却时间:20秒。"
+                },
+                "detail": {
+                  "id": "1573",
+                  "type": 2,
+                  "subType": 102,
+                  "level": 10,
+                  "grade": 5,
+                  "battleForce": 252,
+                  "occupation": 0,
+                  "bindType": 2,
+                  "unitType": 4,
+                  "unit": 1296000,
+                  "equipOnly": "false",
+                  "ventureForce": 126,
+                  "ratio": 0,
+                  "canUnbind": false,
+                  "isRenew": false
+                },
+                "stats": {
+                  "output": [
+                    0,
+                    null
+                  ],
+                  "criticalRate": [
+                    0,
+                    null
+                  ],
+                  "criticalDamage": [
+                    0,
+                    null
+                  ],
+                  "fireSpeed": [
+                    0,
+                    null
+                  ],
+                  "shootSpread": [
+                    0,
+                    null
+                  ],
+                  "damageRadius": [
+                    0,
+                    null
+                  ],
+                  "coolDown": [
+                    0,
+                    null
+                  ],
+                  "ammoOneClip": [
+                    0,
+                    null
+                  ],
+                  "distance": [
+                    0,
+                    null
+                  ],
+                  "explodeTime": [
+                    0,
+                    null
+                  ]
+                },
+                "plusMap": {}
+              }
             }
           }
         ]
