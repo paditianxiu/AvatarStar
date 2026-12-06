@@ -4,7 +4,7 @@ using MySqlConnector;
 
 namespace AvatarStar.Server.Game;
 
-internal sealed class GameDataRepository
+internal sealed partial class GameDataRepository
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

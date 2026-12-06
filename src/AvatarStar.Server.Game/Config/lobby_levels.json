@@ -1199,6 +1199,28 @@
       "group": 0,
       "imported": true,
       "sourceScene": "level_train"
+    },
+    {
+      "id": 400073,
+      "name": "LEVEL105",
+      "gameType": 4,
+      "showName": "id_custom_level105",
+      "description": "id_custom_level105",
+      "difficulty": 0,
+      "group": 0,
+      "imported": true,
+      "sourceScene": "王者峡谷"
+    },
+    {
+      "id": 400075,
+      "name": "LEVEL107",
+      "gameType": 4,
+      "showName": "id_custom_level107",
+      "description": "id_custom_level107",
+      "difficulty": 0,
+      "group": 0,
+      "imported": true,
+      "sourceScene": "万圣节入侵"
     }
   ]
 }

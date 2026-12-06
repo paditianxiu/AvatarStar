@@ -146,7 +146,6 @@ internal partial class GameClient
         "hero_introduction",
         "Invite_racing_member",
         "item_book_open",
-        "item_info",
         "item_lock_detail",
         "item_ranking_season",
         "item_renew",
@@ -195,7 +194,6 @@ internal partial class GameClient
         "player_item_lock",
         "player_level_proficient",
         "player_list",
-        "player_nearby_list",
         "player_ol_get_prize",
         "player_ol_prize",
         "player_pet_buy",
@@ -228,7 +226,6 @@ internal partial class GameClient
         "rank_hero_list",
         "rank_list",
         "rank_mine",
-        "rank_playerinfo",
         "repair_price_get",
         "set_social_detail",
         "shop_buy",
@@ -2479,10 +2476,28 @@ internal partial class GameClient
                 await SendAsync(writer);
                 return;
 
+            case "player_ranking_list":
+            case "player_nearby_list":
+            case "guild_power_rank":
+                await HandleLeaderboardAsync(rpcName, rpcArgs, writer);
+                return;
+
+            case "item_info":
+                await HandlePublicPlayerItemsAsync(rpcArgs, writer);
+                return;
+
+            case "rank_playerinfo":
             case "player_info":
             {
                 var requested = GetIntArg(rpcArgs, "playerId", 0);
-                var p = GetActivePlayerStateOrDefault(requested == 0 ? null : requested);
+                var p = await FindPublicPlayerAsync(requested);
+                if (p is null)
+                {
+                    writer.WriteString("error = \"msgbox_common_num_1013\"");
+                    await SendAsync(writer);
+                    return;
+                }
+
                 var c = p.Character;
                 var equippedAvatar = p.GetEquippedAvatarItem();
                 var equipAvatar = equippedAvatar?.Avatar ?? c.EquipAvatar;
@@ -2512,10 +2527,21 @@ internal partial class GameClient
                     $"  level = {c.Level},",
                     $"  occupation = {c.Occupation},",
                     "  guildName = \"\",",
+                    "  vipLevel = 0,",
+                    $"  rankType = {PlayerDisplayRank.Gold},",
+                    $"  rankLevel = {PlayerDisplayRank.HighestMilitaryRank},",
+                    // Match and expedition history are not persisted. Zero also hides unassigned ranks.
                     "  winNum = 0,",
                     "  killNum = 0,",
                     "  maxCombo = 0,",
-                    "  totalNum = 1,",
+                    "  mvpNum = 0,",
+                    "  totalNum = 0,",
+                    "  passNum = 0,",
+                    "  passPoint = 0,",
+                    "  battlePoint = 0,",
+                    "  sword = 0,",
+                    "  mvp = 0,",
+                    "  rankPoint = 0,",
                     "  expCurrentLevelOffset = 0,",
                     "  expNextLevelOffset = 100,",
                     "  cureQuantity = 0,",
@@ -2563,8 +2589,7 @@ internal partial class GameClient
             }
 
             case "player_battle_force_get":
-                writer.WriteString("pf = 0\nwf = 0");
-                await SendAsync(writer);
+                await HandlePublicPlayerForceAsync(rpcArgs, writer);
                 return;
 
             case "player_avatar_equip":

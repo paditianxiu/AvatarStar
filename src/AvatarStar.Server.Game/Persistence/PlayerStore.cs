@@ -2763,6 +2763,7 @@ internal sealed partial class PlayerStore
                 {
                     type = equipType,
                     itemId = pidNum,
+                    itemid = pidNum, // LookInfo reads the lowercase key for its equipment tooltips.
                     pid = pidNum,
                     resource = clientResource,
                     grade = item.Grade,
@@ -2779,12 +2780,12 @@ internal sealed partial class PlayerStore
             return result.ToArray();
         }
 
-        /// <summary>
-        /// 「远征战力」：已装备物品的 tip 里 ventureForce 之和。官方在 `get_room_player_info`
-        /// 里按玩家下发这个值，远征模式拿它和关卡的 venturePower 比对（目前各级远征关卡都是 0）。
-        /// 只读，不补初始背包，避免查别人的角色时改到对方存档。
-        /// </summary>
-        public int GetVentureForce()
+        // The expedition lobby compares the sum of equipped ventureForce values to the map requirement.
+        public int GetVentureForce() => GetEquippedForce("ventureForce");
+
+        public int GetEquippedBattleForce() => GetEquippedForce("battleForce");
+
+        private int GetEquippedForce(string field)
         {
             // 与客户端的「已装备」判定保持一致：EquippedItemsByType + 快捷栏里的装备
             // （初始武器装备挂在快捷栏上，不先补齐的话战力会算成 0）。
@@ -2803,7 +2804,7 @@ internal sealed partial class PlayerStore
                         continue;
                     }
 
-                    total += ResolveItemVentureForce(ShopItemDatabase.GetShopItem(item.Sid)?.Tip);
+                    total += ResolveItemForce(ShopItemDatabase.GetShopItem(item.Sid)?.Tip, field);
                 }
 
                 return (int)Math.Floor(total);
@@ -2811,10 +2812,9 @@ internal sealed partial class PlayerStore
         }
 
         /// <summary>
-        /// 从物品 tip（`shop_config.json` 的 tip 对象）里取 ventureForce。
-        /// 值可能是 long / double / string，缺字段按 0 处理。
+        /// 物品的战力字段可能是数字或字符串，缺少时按 0 处理。
         /// </summary>
-        private static double ResolveItemVentureForce(object? tip)
+        private static double ResolveItemForce(object? tip, string field)
         {
             if (tip is not Dictionary<string, object?> map)
             {
@@ -2823,7 +2823,7 @@ internal sealed partial class PlayerStore
 
             foreach (var (key, value) in map)
             {
-                if (value is null || !string.Equals(key, "ventureForce", StringComparison.OrdinalIgnoreCase))
+                if (value is null || !string.Equals(key, field, StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }

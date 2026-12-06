@@ -16,9 +16,16 @@ internal sealed class AiNavigation
     private readonly int _mainComponent;
     private readonly Dictionary<(int, int), List<int>> _pointCells = new();
     private readonly Dictionary<byte, int[]> _spawns = new();
+    private readonly Vector3[]? _spawnAnchors;
 
-    internal AiNavigation(float[][] nodes, float[][] triangles)
+    internal AiNavigation(float[][] nodes, float[][] triangles, float[][]? spawnAnchors = null)
     {
+        if (spawnAnchors is not null)
+        {
+            if (spawnAnchors.Length != 2 || spawnAnchors.Any(anchor => anchor.Length != 3 || anchor.Any(value => !float.IsFinite(value))))
+                throw new InvalidDataException("Invalid navigation spawn anchors");
+            _spawnAnchors = spawnAnchors.Select(anchor => new Vector3(anchor[0], anchor[1], anchor[2])).ToArray();
+        }
         Points = nodes.Select(n => new Vector3(n[0], n[1], n[2])).ToArray();
         Edges = nodes.Select(n => n.Skip(3).Select(v => checked((int)v)).ToArray()).ToArray();
         if (Points.Length == 0 || Edges.Any(e => e.Any(i => i < 0 || i >= Points.Length)))
@@ -66,7 +73,7 @@ internal sealed class AiNavigation
             using var zip = new GZipStream(input, CompressionMode.Decompress);
             var data = JsonSerializer.Deserialize<NavigationFile>(zip, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
             if (data?.Version != 1) throw new InvalidDataException("Unsupported navigation version");
-            return new AiNavigation(data.Nodes, data.Triangles);
+            return new AiNavigation(data.Nodes, data.Triangles, data.SpawnAnchors);
         })).Value;
     }
 
@@ -90,7 +97,10 @@ internal sealed class AiNavigation
             {
                 var anchor = Nearest(new Vector3(-22, 2, 15), _mainComponent);
                 var candidates = Enumerable.Range(0, Points.Length).Where(i => _components[i] == _mainComponent).ToArray();
-                if (team != 0) anchor = candidates.MaxBy(i => Vector3.DistanceSquared(Points[i], Points[anchor]));
+                if (_spawnAnchors is not null)
+                    anchor = Nearest(_spawnAnchors[team == 0 ? 0 : 1], _mainComponent);
+                else if (team != 0)
+                    anchor = candidates.MaxBy(i => Vector3.DistanceSquared(Points[i], Points[anchor]));
                 var selected = new List<int>();
                 foreach (var n in candidates.OrderBy(i => Vector3.DistanceSquared(Points[i], Points[anchor])))
                 {
@@ -175,5 +185,5 @@ internal sealed class AiNavigation
         return true;
     }
 
-    private sealed record NavigationFile(int Version, float[][] Nodes, float[][] Triangles);
+    private sealed record NavigationFile(int Version, float[][] Nodes, float[][] Triangles, float[][]? SpawnAnchors);
 }
