@@ -1912,6 +1912,54 @@
         "immobileUp": "",
         "immobileDown": ""
       }
+    },
+    {
+      "sid": 330006,
+      "subtype": 1,
+      "isCustom": true,
+      "display": "id_custom_hana_card",
+      "resource": "",
+      "description": "",
+      "grade": 1,
+      "avatarLevel": 1,
+      "bindType": 2,
+      "isSell": "N",
+      "isSys": true,
+      "designer": "msgbox_common_conditionkey_146",
+      "level": 1,
+      "prices": [
+        {
+          "priceId": 1,
+          "currency": 1,
+          "unitType": 2,
+          "unit": 100,
+          "price": 1,
+          "rebatePrice": 0,
+          "isGive": false,
+          "isRenew": false,
+          "isCardPrice": false
+        }
+      ],
+      "avatar": {
+        "skin": "{'custom_hana_hidden_skin',1,-1,0,255,255,255,0,0,0,0,0,0}",
+        "eye": "",
+        "mouth": "",
+        "nose": "",
+        "ear": "",
+        "beard": "",
+        "hair": "{'custom_hana_body_lod0',7,0,0,255,255,255,255,255,255,255,255,255}",
+        "helmet": "{'custom_hana_head_lod0',8,0,0,255,255,255,255,255,255,255,255,255}",
+        "underwear": "",
+        "outerwear": "",
+        "trousers": "",
+        "glove": "",
+        "shoes": "",
+        "decal": "",
+        "movable": "",
+        "immobile": "",
+        "immobileUp": "",
+        "immobileDown": ""
+      }
     }
   ]
 }

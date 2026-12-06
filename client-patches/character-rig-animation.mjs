@@ -20,7 +20,7 @@ export function splitAnimation(raw) {
   return {tracks,tail:raw.subarray(offset),trackEnd:offset};
 }
 
-export function extendAnimation(raw,rig) {
+export function extendAnimation(raw,rig,previewPose) {
   const parsed=splitAnimation(raw),native=new Map(rig.nativeBones.map(b=>[b.name,b])),costume=new Map(rig.costumeBones.map(b=>[b.name,b]));
   const duplicates=[],deltas=[];
   for(const track of parsed.tracks){
@@ -28,19 +28,25 @@ export function extendAnimation(raw,rig) {
     if(!source||!target)continue;
     const name=Buffer.from(rig.prefix+track.name),header=Buffer.alloc(12+name.length),data=Buffer.from(track.data);
     header.writeUInt32LE(name.length);name.copy(header,4);header.writeUInt32LE(track.frames,4+name.length);header.writeUInt32LE(track.frames*7,8+name.length);
+    const preview=previewPose?.[track.name];
+    if (preview && (preview.position.length!==3 || preview.rotation.length!==4 ||
+        ![...preview.position,...preview.rotation].every(Number.isFinite) || Math.abs(Math.hypot(...preview.rotation)-1)>1e-5)) {
+      throw Error('Invalid preview pose: '+track.name);
+    }
     let maxDelta=0,maxLengthDrift=0,firstLength=null;
     for(let frame=0;frame<track.frames;frame++){
       const at=frame*28,delta=[];
       for(let k=0;k<3;k++){
         const v=track.data.readFloatLE(at+k*4),d=v-source.position[k];delta.push(d);
         if(!Number.isFinite(v))throw Error('Invalid translation');
-        data.writeFloatLE(target.position[k]+d,at+k*4);
+        data.writeFloatLE(preview ? preview.position[k] : target.position[k]+d,at+k*4);
       }
+      if (preview) preview.rotation.forEach((value,k)=>data.writeFloatLE(value,at+12+k*4));
       const boneLength=Math.hypot(...[0,1,2].map(k=>data.readFloatLE(at+k*4)));
       if(firstLength===null)firstLength=boneLength;
       maxLengthDrift=Math.max(maxLengthDrift,Math.abs(boneLength-firstLength));
       maxDelta=Math.max(maxDelta,Math.hypot(...delta));
-      if(!data.subarray(at+12,at+28).equals(track.data.subarray(at+12,at+28)))throw Error('Rotation unexpectedly changed');
+      if(!preview&&!data.subarray(at+12,at+28).equals(track.data.subarray(at+12,at+28)))throw Error('Rotation unexpectedly changed');
     }
     duplicates.push(Buffer.concat([header,data]));deltas.push({name:track.name,frames:track.frames,maxDelta,maxLengthDrift});
   }

@@ -16,10 +16,14 @@ internal static class CustomAvatarShopTests
             [330003] = ("id_custom_mianduoli_card", "custom_mianduoli_body_lod0"),
             [330004] = ("id_custom_chisa_card", "custom_chisa_body_lod0"),
             [330005] = ("id_custom_aemeath_card", "custom_aemeath_body_lod0"),
+            [330006] = ("id_custom_hana_card", "custom_hana_body_lod0"),
         };
         var (cards, pages, page) = ShopItemProvider.GetAvatarCardListWithPaging(1, 6, customSelector, 4, "1,2,4");
-        var actual = cards.ToDictionary(card => int.Parse((string)card["sid"]));
-        check(pages == 1 && page == 1 && actual.Keys.ToHashSet().SetEquals(expected.Keys), "custom tab lists all custom avatars");
+        var (remainingCards, remainingPages, remainingPage) = ShopItemProvider.GetAvatarCardListWithPaging(2, 6, customSelector, 4, "1,2,4");
+        var actual = cards.Concat(remainingCards).ToDictionary(card => int.Parse((string)card["sid"]));
+        check(pages == 2 && page == 1 && cards.Count == 6 && remainingPages == 2 && remainingPage == 2 &&
+            remainingCards.Count == 1 && (string)remainingCards[0]["sid"] == "330006" &&
+            actual.Keys.ToHashSet().SetEquals(expected.Keys), "custom tab lists all custom avatars across both pages");
         check(ShopItemProvider.GetAvatarCardListWithPaging(1, 6, customSelector, null, "2,4").items.Count == 0,
             "custom tab still applies the currency filter");
         foreach (var selector in new[] { "1", "", "1,2" })

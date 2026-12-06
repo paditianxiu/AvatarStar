@@ -2,7 +2,7 @@ local function original() end
 
 local function install()
   local marker = "/finalcombat/actors.mounted"
-  local filename = "C:/Game/AvatarStar/AvatarStar_actors.pde"
+  local filename = "./AvatarStar_actors.pde"
   assert(Path and Path.MountVFS and Path.Exists, "Core.Path is unavailable")
   if not Path.Exists(marker) then
     assert(Path.MountVFS("/", filename, "kVirtualRead", 2), "Cannot mount " .. filename)
@@ -17,7 +17,7 @@ print(message)
 -- Keep a local diagnostic so a mount failure can be checked without injecting
 -- into the running client. Failure to write the diagnostic cannot block startup.
 if io and io.open then
-  local opened, file = pcall(io.open, "C:/Game/AvatarStar/actors-pack-status.log", "w")
+  local opened, file = pcall(io.open, "./actors-pack-status.log", "w")
   if opened and file then
     pcall(file.write, file, message .. "\n")
     pcall(file.close, file)

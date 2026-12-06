@@ -10,6 +10,7 @@ import {cacheChecksum, cacheHeader, encodeCache, rekeyCache} from './cache-forma
 import {decodeCacheNative} from './cache-native.mjs';
 import {extendAnimation, splitAnimation} from './character-rig-animation.mjs';
 import {embedOriginal} from './lua-chunk.mjs';
+import {makeMountPathsRelative} from './fix-pack-mount-paths.mjs';
 
 const [gameDirectory, output, adapter, compiler, ...modelDirs] = process.argv.slice(2);
 assert(compiler && modelDirs.length, 'Usage: node build-costume-pack.mjs <game directory> <new output directory> <PackAdapter.dll> <luac.exe> <converted model directory> ...');
@@ -115,7 +116,11 @@ try {
         const shift = combined.length - originalBones.length;
         assert(branch.length && branch.every(bone => bone.name.startsWith(prefix)),key);
         combined.push(...branch.map(bone => ({...bone, parent:bone.parent < originalBones.length ? bone.parent : bone.parent+shift})));
-        rigs.push({nativeBones,prefix,costumeBones:branch.map(bone => ({...bone,name:bone.name.slice(prefix.length)}))});
+        const costumeBones = branch.map(bone => ({...bone,name:bone.name.slice(prefix.length)}));
+        const previewPose = model.previewPose;
+        if (previewPose) assert(Object.keys(previewPose).length===costumeBones.length &&
+            costumeBones.every(bone => Object.hasOwn(previewPose,bone.name)), `Unexpected preview pose joints: ${key}`);
+        rigs.push({nativeBones,prefix,costumeBones,previewPose});
         loadAssets(path.join(directory,'assets'),key);
     }
     const skeletonBytes = encodeCache(writeSkeleton(combined),skeletonCache,'/'+skeleton.slice(0,-6));
@@ -124,14 +129,7 @@ try {
 
     let hookCode;
     if (!input.has(marker)) {
-        const literal = filename => {
-            const value = path.join(game,filename).replaceAll('\\','/');
-            assert(!/[\x00-\x1f"\\]/.test(value), 'Unsupported game directory for the Lua mount script');
-            return value;
-        };
-        const source = fs.readFileSync(new URL('./mount-costume-pack.lua',import.meta.url),'utf8')
-            .replace('@COSTUME_PACK@',() => literal(costumes))
-            .replace('@COSTUME_MOUNT_LOG@',() => literal('costume-pack-status.log'));
+        const source = fs.readFileSync(new URL('./mount-costume-pack.lua',import.meta.url),'utf8');
         const script = path.join(stage,'mount-costume-pack.lua');
         const compiled = path.join(stage,'mount-costume-pack.luac');
         fs.writeFileSync(script,source);
@@ -143,8 +141,8 @@ try {
     for (const [resource,item] of input) {
         if (resource === skeleton) continue;
         const bytes = item.archive.data(item.entry);
-        if (hooks.has(resource) && hookCode) {
-            const patched = embedOriginal(hookCode,bytes);
+        if (hooks.has(resource)) {
+            const patched = makeMountPathsRelative(hookCode ? embedOriginal(hookCode,bytes) : bytes).bytes;
             const filename = path.join(stage,resource.replaceAll('/','_'));
             fs.writeFileSync(filename,patched);
             execFileSync(compiler,['-p',filename]);
@@ -160,7 +158,9 @@ try {
                 let updated = raw;
                 for (const rig of rigs) {
                     assert(!prior.tracks.some(track => track.name.startsWith(rig.prefix)),resource);
-                    const result = extendAnimation(updated,rig);
+                    const isShopPreview = resource === 'animation/character/avatar/idlea.anim.cache' ||
+                        resource.startsWith('animation/character/card/');
+                    const result = extendAnimation(updated,rig,isShopPreview ? rig.previewPose : undefined);
                     assert.equal(result.addedTracks,rig.costumeBones.length,resource);
                     updated = result.bytes;
                 }
