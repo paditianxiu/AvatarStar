@@ -4133,11 +4133,10 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     private async Task HandleGrenadeLauncherDetonationAsync(PacketReader reader)
     {
-        // The retail client detonates one shell at the head of its queue on the 114 echo.
-        if (_currentGameRoom is not { } room || reader.Remaining != sizeof(int) ||
-            !reader.TryReadInt(out var command) || command != 0x40 ||
-            !_practiceRoomManager.CanCastProfessionSkill(room.RoomId, _localGameUid)) return;
-
+        if (_currentGameRoom is not { } room) return;
+        // The client detonates its oldest shell when it receives the scalar 114 echo.
+        // A short request may carry only the selected slot, with no command word.
+        var command = reader.TryReadInt(out var raw) ? raw : LauncherDetonateCommand;
         await DetonateQueuedLauncherShellAsync(room, command);
     }
 
@@ -4379,14 +4378,18 @@ internal sealed partial class PracticeRoomChannelProtocol
             flags,
             optionalPayload,
             DateTimeOffset.UtcNow);
-        var movementSample = DecodeGameMovementSample(flags, optionalPayload);
+        // The scripted bow self-push rides the original input tick. Native launches
+        // are simulated by the client and leave its movement stream untouched.
+        var blastMotionActive = _practiceRoomManager.TryGetBlastMotionPosition(_currentGameRoom, _localGameUid, out var blastPosition);
+        if (blastMotionActive) movement = ApplyBlastPosition(movement, blastPosition);
+        var movementSample = DecodeGameMovementSample(movement.Flags, movement.OptionalPayload);
         if (movementSample.InputByte.HasValue)
         {
             _lastGameMovementInputByte = movementSample.InputByte.Value;
             _hasLastGameMovementInputByte = true;
         }
 
-        if (movementSample.HasPosition)
+        if (movementSample.HasPosition && !blastMotionActive)
         {
             _practiceRoomManager.UpdateGamePosition(
                 _currentGameRoom.RoomId,
@@ -4560,15 +4563,15 @@ internal sealed partial class PracticeRoomChannelProtocol
             DateTimeOffset.UtcNow);
         var weaponItem = ResolveLocalLoadoutItem(slotOneBased);
         if (weaponItem is not { ItemType: (byte)ShopItemDatabase.ItemType.Equipment }) return;
-        if (IsHeavyProjectileWeapon(weaponItem))
+        var clientTargetUid = ResolveClientShootTargetUid(optionalTag, optionalValue);
+        if (IsHeavyProjectileWeapon(weaponItem) || IsArrowProjectileWeapon(weaponItem))
         {
-            await FireHeavyProjectileAsync(_currentGameRoom, weaponItem, shoot);
+            await FireExplosiveProjectileAsync(_currentGameRoom, weaponItem, shoot, clientTargetUid);
             return;
         }
 
         var weaponDamage = ResolveGameWeaponDamage(weaponItem);
         var hitRule = ResolveGameWeaponHitRule(weaponItem);
-        var clientTargetUid = ResolveClientShootTargetUid(optionalTag, optionalValue);
         var (broadcastCount, damageResult) = await _practiceRoomManager.BroadcastGameShotDamageAsync(
             _currentGameRoom.RoomId,
             this,
@@ -9466,7 +9469,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         short facing0Raw,
         short facing1Raw)
     {
-        if (_currentGameRoom is null)
+        if (_currentGameRoom is null || _practiceRoomManager.TryGetBlastMotionPosition(_currentGameRoom, _localGameUid, out _))
         {
             return;
         }

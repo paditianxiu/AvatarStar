@@ -10,7 +10,8 @@ internal sealed partial class PracticeRoomManager
         internal long Generation { get; set; }
         internal GameMatchResult? MatchResult { get; set; }
         public List<GameDamageAction> Damage { get; } = [];
-        public GameKnockbackHit? BlastSelfPush { get; set; }
+        public List<BlastMotion> BlastMotions { get; } = [];
+        public List<GameBlastPush> NativeBlastPushes { get; } = [];
         public List<GameHealAction> Healing { get; } = [];
         public List<SamuraiBuffChange> Buffs { get; } = [];
         public List<SamuraiMove> Moves { get; } = [];
@@ -115,10 +116,11 @@ internal sealed partial class PracticeRoomManager
 
     private static GameDamageAction ApplyCombatDamageNoLock(PracticeRoomSession room, GamePlayerRuntime attacker, GamePlayerRuntime victim,
         int damage, bool weapon, GameKnockbackAction? push, SamuraiCombatBatch batch, long now,
-        GameWeaponHit? weaponHit = null, GameDamageHitRule? hitRule = null, GameExplosionImpact? explosion = null)
+        GameWeaponHit? weaponHit = null, GameDamageHitRule? hitRule = null, GameExplosionImpact? explosion = null,
+        bool weaponDamagePrepared = false)
     {
         batch.Generation = room.Scores.Generation;
-        if (weapon)
+        if (weapon && !weaponDamagePrepared)
         {
             damage = attacker.Samurai.WeaponDamage(damage, now);
             if (hitRule is { } rule)
@@ -199,6 +201,7 @@ internal sealed partial class PracticeRoomManager
                 if (!_roomsById.TryGetValue(roomId, out var current) || !ReferenceEquals(current, room) ||
                     batch.Generation != room.Scores.Generation || room.Scores.EndAnnounced) return 0;
             var sent = await BroadcastSamuraiCombatCoreAsync(roomId, batch);
+            foreach (var motion in batch.BlastMotions) _ = RunBlastMotionAsync(room, motion);
             await SendFiveKillFeedbackAsync(roomId, batch);
             if (batch.MatchResult is { } result) await AnnounceMatchEndAsync(room, result);
             return sent;
@@ -219,14 +222,13 @@ internal sealed partial class PracticeRoomManager
         {
             try
             {
-                if (batch.BlastSelfPush is { } selfPush)
-                    await target.SendPacket162RemoteKnockbackAsync(selfPush.VictimUid, selfPush.VictimUid,
-                        selfPush.Knockback, "explosion-self-push");
                 foreach (var action in batch.Damage)
                 {
                     await target.SendGameDamageHitAsync(action);
                     if (action.Knockback is { } push) await target.SendPacket162RemoteKnockbackAsync(action, push);
                 }
+                foreach (var push in batch.NativeBlastPushes.Where(p => p.VictimUid == uid))
+                    await target.SendBlastPushOnlyAsync(roomId, push);
                 foreach (var heal in batch.Healing)
                     await target.SendPacket184GameHealthAsync(heal.HealerUid, heal.HealedUid, heal.HealedHealth, "profession-health");
                 foreach (var buff in batch.Buffs)

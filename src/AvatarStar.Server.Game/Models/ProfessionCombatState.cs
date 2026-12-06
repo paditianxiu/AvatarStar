@@ -60,6 +60,7 @@ internal sealed class ProfessionCombatState
         ? (int)((long)amount * (100 + AtLevel(ConductionIncomingHealPercent, ConductionLevel)) / 100)
         : amount;
     internal int ShieldHealth { get; private set; }
+    internal int ShieldMaxHealth { get; private set; }
     internal long ShieldUntil { get; private set; }
 
     internal static int ResolveShieldHealth(int casterMaxHealth, int level) =>
@@ -83,6 +84,7 @@ internal sealed class ProfessionCombatState
     {
         if (ShieldUntil > now && ShieldHealth > amount) return;
         ShieldHealth = amount;
+        ShieldMaxHealth = amount;
         ShieldUntil = now + 10_000;
     }
 
@@ -100,6 +102,7 @@ internal sealed class ProfessionCombatState
     internal void ClearLifeEffects()
     {
         ShieldHealth = 0;
+        ShieldMaxHealth = 0;
         ShieldUntil = 0;
         ConductionUntil = 0;
         NextRecoveryAt = 0;

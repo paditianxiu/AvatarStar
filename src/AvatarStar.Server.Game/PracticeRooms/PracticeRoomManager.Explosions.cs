@@ -1,11 +1,59 @@
 using System.Numerics;
+using Serilog;
 
 namespace AvatarStar.Server.Game;
 
 internal sealed partial class PracticeRoomManager
 {
     internal readonly record struct ExplosionOwner(PracticeRoomSession Room, long Generation, byte Uid, object PlayerIdentity);
-    internal readonly record struct GameExplosionImpact(byte Slot, Vector3 Push);
+    internal readonly record struct GameExplosionImpact(byte Slot, Vector3 FirstVelocity, Vector3 Push);
+    internal readonly record struct GameBlastPush(byte AttackerUid, byte VictimUid, GameExplosionImpact Impact);
+    internal readonly record struct BlastVitals(int Health, int MaxHealth, int Shield, int MaxShield, float ShieldSeconds);
+
+    internal bool TryGetBlastVitals(int roomId, byte uid, out BlastVitals vitals)
+    {
+        lock (_lock)
+        {
+            vitals = default;
+            if (!_gamePlayersByRoomId.TryGetValue(roomId, out var players) || !players.TryGetValue(uid, out var player))
+                return false;
+
+            var shield = player.Profession;
+            var remaining = shield.ShieldUntil - Environment.TickCount64;
+            var active = player.CurrentHealth > 0 && remaining > 0 && shield.ShieldHealth > 0;
+            vitals = new(player.CurrentHealth, player.MaxHealth, active ? shield.ShieldHealth : 0,
+                active ? shield.ShieldMaxHealth : 0, active ? remaining / 1000f : 0f);
+            return true;
+        }
+    }
+
+    internal sealed record BlastMotion(GamePlayerRuntime Player, long Generation, Vector3 Start, Vector3 Velocity)
+    {
+        public GamePosition? Position { get; set; }
+        public long? LandingExpiresAt { get; set; }
+    }
+
+    internal bool TryGetBlastMotionPosition(PracticeRoomSession room, byte uid, out GamePosition position)
+    {
+        lock (_lock)
+        {
+            position = default;
+            if (!_roomsById.TryGetValue(room.RoomId, out var current) || !ReferenceEquals(room, current) ||
+                room.RoomState != 2 || room.Scores.Result is not null ||
+                !_gamePlayersByRoomId.TryGetValue(room.RoomId, out var players) ||
+                !players.TryGetValue(uid, out var player) || player.CurrentHealth <= 0 ||
+                player.ActiveBlastMotion is not { Position: { } sample } motion ||
+                motion.Generation != room.Scores.Generation) return false;
+
+            if (motion.LandingExpiresAt is { } expiresAt && expiresAt <= Environment.TickCount64)
+            {
+                player.ActiveBlastMotion = null;
+                return false;
+            }
+            position = sample;
+            return true;
+        }
+    }
 
     internal bool TryGetExplosionOwner(PracticeRoomSession room, PracticeRoomChannelProtocol source, byte uid,
         out ExplosionOwner owner, out float? feetY, bool requireAlive = true)
@@ -77,11 +125,75 @@ internal sealed partial class PracticeRoomManager
         }
     }
 
+    internal readonly record struct ExplosionAim(Vector3 Direction, Vector3 Center, byte TargetUid, bool Missed);
+
+    internal ExplosionAim ResolveExplosionAim(ExplosionOwner owner, GameShootAction shot, Vector3 origin,
+        BlastKind kind, float maxRange, byte clientTargetUid)
+    {
+        var aim = ResolveShootDirection(shot);
+        var direction = new Vector3(aim.X, aim.Y, aim.Z);
+        var map = AiNavigation.ForLevel(owner.Room.LevelId);
+        var arrow = kind.IsArrow();
+        // The panel's arrow distance is the splash radius, not the distance the arrow can fly.
+        var range = arrow ? 75f : Math.Clamp(maxRange, 12f, 75f);
+        var rayEnd = origin + direction * range;
+        var hitWorld = false;
+        if (map is not null && map.TryIntersectSegment(origin, rayEnd, out var hit, out _))
+        {
+            rayEnd = hit;
+            hitWorld = true;
+        }
+        var limit = Vector3.Distance(origin, rayEnd);
+        lock (_lock)
+        {
+            if (_gamePlayersByRoomId.TryGetValue(owner.Room.RoomId, out var players))
+            {
+                byte foundUid = 0;
+                var foundBody = default(Vector3);
+                var closest = limit;
+                foreach (var target in players.Values)
+                {
+                    if (target.Uid == owner.Uid || target.CurrentHealth <= 0 ||
+                        ResolveGamePlayerTeamId(owner.Room, target) == GameTeamSpectator ||
+                        !TryGetExplosionFeet(target, out var feet)) continue;
+
+                    var body = feet + Vector3.UnitY * .9f;
+                    var delta = body - origin;
+                    if (!arrow && target.Uid == clientTargetUid && delta.LengthSquared() <= range * range &&
+                        (map?.Visible(origin, body) ?? true)) return new(direction, body, target.Uid, false);
+
+                    var along = Vector3.Dot(delta, direction);
+                    if (along <= .05f || along >= closest) continue;
+                    var probe = origin + direction * along;
+                    if (probe.Y < feet.Y + .05f || probe.Y > feet.Y + 1.75f ||
+                        Vector3.DistanceSquared(probe, body) > 1f) continue;
+                    closest = along;
+                    foundUid = target.Uid;
+                    foundBody = body;
+                }
+                if (foundUid != 0) return new(direction, foundBody, foundUid, false);
+            }
+        }
+        return hitWorld ? new(direction, rayEnd, 0, false)
+            : new(direction, origin + direction * (arrow ? 12f : 3f), 0, true);
+    }
+
+    private static bool TryGetExplosionFeet(GamePlayerRuntime player, out Vector3 feet)
+    {
+        if (!TryResolveProximityWorldPosition(player, false, out var point))
+        {
+            feet = default;
+            return false;
+        }
+        feet = new Vector3(point.X, point.Y, point.Z);
+        return true;
+    }
+
     internal async Task<(int EnemyHits, bool SelfPush)> ApplyWeaponExplosionAsync(ExplosionOwner owner,
-        PracticeRoomChannelProtocol source, byte slot, Vector3 center, float radius, int damage,
-        GameDamageHitRule rule, float horizontalPush, float lift)
+        PracticeRoomChannelProtocol source, WeaponExplosion explosion, int damage, GameDamageHitRule rule)
     {
         var room = owner.Room;
+        var map = AiNavigation.ForLevel(room.LevelId);
         var batch = new SamuraiCombatBatch { Generation = owner.Generation };
         lock (_lock)
         {
@@ -89,40 +201,186 @@ internal sealed partial class PracticeRoomManager
             var players = _gamePlayersByRoomId[room.RoomId];
             var attacker = players[owner.Uid];
             var team = ResolveGamePlayerTeamId(room, attacker);
+            var channels = _gameChannelsByRoomId[room.RoomId];
             var now = Environment.TickCount64;
+            var center = explosion.Center;
+            if (explosion.AttachedUid != 0 && players.TryGetValue(explosion.AttachedUid, out var attached) &&
+                attached.CurrentHealth > 0 && TryGetExplosionFeet(attached, out var attachedFeet))
+                center = attachedFeet + Vector3.UnitY * .9f;
+
+            // A single shot rolls its direct-damage base once, before each target's falloff and mitigation.
+            var baseDamage = attacker.Samurai.WeaponDamage(damage, now);
+            baseDamage = attacker.Profession.ApplyCritical(baseDamage, rule.CriticalRate, rule.CriticalMultiplier,
+                Random.Shared.NextDouble());
+            var (_, penetration) = source.ResolveExplosionDefense(attacker.CharacterId);
             foreach (var victim in players.Values.OrderBy(player => player.Uid))
             {
                 var self = ReferenceEquals(attacker, victim);
-                if (victim.CurrentHealth <= 0 ||
-                    (!self && !IsEnemyTeam(team, ResolveGamePlayerTeamId(room, victim))) ||
-                    !TryResolveProximityWorldPosition(victim, false, out var position)) continue;
-
-                var delta = new Vector3(position.X, position.Y, position.Z) - center;
-                var distance = delta.Length();
-                if (distance > radius) continue;
-
-                var falloff = MathF.Max(.35f, 1f - distance / radius);
-                var direction = new Vector2(delta.X, delta.Z);
-                if (direction.LengthSquared() > .0001f) direction = Vector2.Normalize(direction);
-                var push = new Vector3(direction.X * horizontalPush * falloff, lift * falloff,
-                    direction.Y * horizontalPush * falloff);
-                if (self)
+                var victimTeam = ResolveGamePlayerTeamId(room, victim);
+                if (victim.CurrentHealth <= 0 || victimTeam == GameTeamSpectator ||
+                    !TryGetExplosionFeet(victim, out var feet))
                 {
-                    var knockback = new GameKnockbackAction(GameKnockbackAction.BlowUpBuffType,
-                        push.X, MathF.Min(push.Y, 13f), push.Z);
-                    batch.BlastSelfPush = new(victim.Uid, knockback);
+                    if (self) Log.Information("Blast self push skipped uid={Uid} slot={Slot}: no living target position",
+                        victim.Uid, explosion.Slot);
+                    continue;
+                }
+                var stuck = victim.Uid == explosion.AttachedUid;
+                var distance = stuck ? 0f : Vector3.Distance(feet, center);
+                if (!stuck && (explosion.Radius <= 0f || distance > explosion.Radius))
+                {
+                    if (self) Log.Information("Blast self push skipped uid={Uid} slot={Slot} feet={Feet} center={Center} d={Distance:F2} radius={Radius:F2}: outside radius",
+                        victim.Uid, explosion.Slot, feet, center, distance, explosion.Radius);
                     continue;
                 }
 
-                var impact = new GameExplosionImpact(slot, push);
+                var enemy = !self && IsEnemyTeam(team, victimTeam);
+                var wallFactor = distance >= 3f && map is not null && !map.BlastPathClear(center, feet) ? .35f : 1f;
+                var push = explosion.ResolvePush(map, center, feet, distance, wallFactor, self, enemy, out var suppression);
+                var impact = new GameExplosionImpact(explosion.Slot, explosion.ReportedDisplacement ?? Vector3.Zero, push);
+                var hasPush = push.LengthSquared() > .000001f;
+                var nativePush = channels.ContainsValue(victim.Uid) && !(self && explosion.Kind == BlastKind.Bow);
+                if (self)
+                    Log.Information("Blast self push uid={Uid} slot={Slot} feet={Feet} center={Center} d={Distance:F2} radius={Radius:F2} push={Push} route={Route}",
+                        victim.Uid, explosion.Slot, feet, center, distance, explosion.Radius, push,
+                        suppression ?? (hasPush ? nativePush ? "121" : "110" : "zero-push"));
 
-                ApplyCombatDamageNoLock(room, attacker, victim, Math.Max(1, (int)MathF.Round(damage * falloff)),
-                    true, null, batch, now, hitRule: rule, explosion: impact);
+                if (!enemy)
+                {
+                    if (hasPush && nativePush)
+                        batch.NativeBlastPushes.Add(new(owner.Uid, victim.Uid, impact));
+                    else if (hasPush)
+                        QueueBlastMotion(victim, owner.Generation, feet, push, batch);
+                    continue;
+                }
+
+                var falloff = explosion.Radius > 0f ? MathF.Max(.35f, 1f - distance / explosion.Radius) : 1f;
+                var (armor, _) = source.ResolveExplosionDefense(victim.CharacterId);
+                var effectiveArmor = Math.Max(0f, armor - penetration);
+                var armorFactor = 1f - .75f * (1f - 1f / (1f + effectiveArmor / 470f));
+                var splashDamage = MathF.Round(baseDamage * falloff * wallFactor);
+                var adjustedDamage = Math.Max(1, (int)MathF.Round(splashDamage * armorFactor));
+                ApplyCombatDamageNoLock(room, attacker, victim, adjustedDamage, true, null, batch, now,
+                    hitRule: rule, explosion: impact, weaponDamagePrepared: true);
+                if (!nativePush && hasPush && victim.CurrentHealth > 0)
+                    QueueBlastMotion(victim, owner.Generation, feet, push, batch);
                 if (room.Scores.Result is not null) break;
             }
         }
-        if (batch.Damage.Count == 0 && batch.BlastSelfPush is null) return (0, false);
+        if (batch.Damage.Count == 0 && batch.NativeBlastPushes.Count == 0 && batch.BlastMotions.Count == 0) return (0, false);
         await BroadcastSamuraiCombatAsync(room.RoomId, batch);
-        return (batch.Damage.Count, batch.BlastSelfPush.HasValue);
+        return (batch.Damage.Count, batch.NativeBlastPushes.Any(p => p.VictimUid == owner.Uid) ||
+            batch.BlastMotions.Any(p => p.Player.Uid == owner.Uid));
+    }
+
+    private static void QueueBlastMotion(GamePlayerRuntime victim, long generation, Vector3 feet, Vector3 push,
+        SamuraiCombatBatch batch)
+    {
+        var motion = new BlastMotion(victim, generation, feet, push);
+        victim.ActiveBlastMotion = motion;
+        batch.BlastMotions.Add(motion);
+    }
+
+    private async Task RunBlastMotionAsync(PracticeRoomSession room, BlastMotion motion)
+    {
+        const int stepMs = 40;
+        const float step = stepMs / 1000f;
+        const float characterGravity = 25f;
+        const int landingEchoWindowMs = 160;
+        var player = motion.Player;
+        byte botTick = 0;
+        try
+        {
+            var map = AiNavigation.ForLevel(room.LevelId);
+            var point = motion.Start;
+            var velocity = motion.Velocity;
+            var fallbackFloor = point.Y;
+            if (map is not null && map.TryIntersectSegment(point + Vector3.UnitY * .25f, point - Vector3.UnitY * 24f,
+                    out var ground, out _)) fallbackFloor = MathF.Min(fallbackFloor, ground.Y);
+
+            for (var frame = 0; frame < 75; frame++)
+            {
+                var next = point + velocity * step - Vector3.UnitY * (.5f * characterGravity * step * step);
+                velocity.Y -= characterGravity * step;
+                var bodyOffset = Vector3.UnitY * .9f;
+                if (map is not null && map.TryIntersectSegment(point + bodyOffset, next + bodyOffset, out _, out _, wallsOnly: true))
+                {
+                    next.X = point.X;
+                    next.Z = point.Z;
+                    velocity.X = 0f;
+                    velocity.Z = 0f;
+                }
+                var landed = false;
+                if (velocity.Y <= 0f)
+                {
+                    if (map is not null && map.TryIntersectSegment(point + Vector3.UnitY * .04f, next - Vector3.UnitY * .03f,
+                            out var landing, out var surface) && MathF.Abs(surface.Y) > .35f)
+                    {
+                        next.Y = landing.Y;
+                        landed = true;
+                    }
+                    else if (next.Y <= fallbackFloor)
+                    {
+                        next.Y = fallbackFloor;
+                        landed = true;
+                    }
+                }
+
+                var position = PracticeRoomChannelProtocol.BuildBlastPosition(next);
+                PracticeRoomChannelProtocol[] botViewers;
+                GameMovementDelta? botMovement = null;
+                lock (_lock)
+                {
+                    if (!_roomsById.TryGetValue(room.RoomId, out var current) || !ReferenceEquals(room, current) ||
+                        room.RoomState != 2 || room.Scores.Generation != motion.Generation || room.Scores.Result is not null ||
+                        !_gamePlayersByRoomId.TryGetValue(room.RoomId, out var roster) ||
+                        !roster.TryGetValue(player.Uid, out var active) || !ReferenceEquals(active, player) ||
+                        !ReferenceEquals(player.ActiveBlastMotion, motion) || player.CurrentHealth <= 0 ||
+                        !_gameChannelsByRoomId.TryGetValue(room.RoomId, out var channels)) return;
+
+                    motion.Position = position;
+                    player.LastPosition = position with
+                    {
+                        YawRaw = player.LastPosition?.YawRaw,
+                        Facing0Raw = player.LastPosition?.Facing0Raw,
+                        Facing1Raw = player.LastPosition?.Facing1Raw
+                    };
+                    // Bow self-push uses the next movement acknowledgement. Actors without a
+                    // channel need a standalone movement stream for observers.
+                    botViewers = channels.ContainsValue(player.Uid) ? [] : channels.Keys.ToArray();
+                    if (botViewers.Length > 0)
+                    {
+                        if (frame == 0 && _gameMovementByRoomId.TryGetValue(room.RoomId, out var previousMoves) &&
+                            previousMoves.TryGetValue(player.Uid, out var previous)) botTick = previous.Tick;
+                        botTick = unchecked((byte)(botTick + 1));
+                        var (flags, payload) = PracticeRoomChannelProtocol.BuildTeleportMovementPayload(position);
+                        botMovement = new GameMovementDelta(player.Uid, botTick, flags, payload, position.LastSeenAt);
+                        UpdateGameMovement(room.RoomId, botMovement);
+                    }
+                    if (landed) motion.LandingExpiresAt = Environment.TickCount64 + landingEchoWindowMs;
+                }
+                if (botMovement is not null)
+                {
+                    foreach (var channel in botViewers)
+                    {
+                        try { await channel.SendPacket110GameMovementAsync(botMovement); }
+                        catch { UnregisterGameChannel(room.RoomId, channel, out _); }
+                    }
+                }
+                if (landed)
+                {
+                    await Task.Delay(landingEchoWindowMs);
+                    return;
+                }
+                point = next;
+                await Task.Delay(stepMs);
+            }
+        }
+        finally
+        {
+            lock (_lock)
+            {
+                if (ReferenceEquals(player.ActiveBlastMotion, motion)) player.ActiveBlastMotion = null;
+            }
+        }
     }
 }

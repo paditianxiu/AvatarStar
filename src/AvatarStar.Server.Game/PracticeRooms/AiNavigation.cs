@@ -160,29 +160,69 @@ internal sealed class AiNavigation
         return [];
     }
 
-    internal bool Visible(Vector3 from, Vector3 to)
+    internal bool Visible(Vector3 from, Vector3 to) =>
+        !TryIntersectSegment(from, to, out _, out _, nearest: false);
+
+    internal bool BlastPathClear(Vector3 center, Vector3 target)
     {
-        var delta = to - from; var seen = new HashSet<float[]>();
-        for (var x = (int)MathF.Floor(Math.Min(from.X, to.X) / 2); x <= (int)MathF.Floor(Math.Max(from.X, to.X) / 2); x++)
-        for (var z = (int)MathF.Floor(Math.Min(from.Z, to.Z) / 2); z <= (int)MathF.Floor(Math.Max(from.Z, to.Z) / 2); z++)
+        var delta = target - center;
+        var side = new Vector3(-delta.Z, 0f, delta.X);
+        side = side.LengthSquared() > .000001f ? Vector3.Normalize(side) : Vector3.UnitX;
+        ReadOnlySpan<(float Side, float Up)> probes = [(0, 1f), (0, 1.7f), (0, 2.4f), (.9f, 1.2f), (-.9f, 1.2f)];
+        foreach (var (lateral, up) in probes)
+        {
+            var offset = side * lateral + Vector3.UnitY * up;
+            if (!TryIntersectSegment(center + offset, target + offset, out _, out _, endpointClearance: 1f,
+                    nearest: false)) return true;
+        }
+        return false;
+    }
+
+    internal bool TryIntersectSegment(Vector3 from, Vector3 to, out Vector3 point, out Vector3 normal,
+        bool wallsOnly = false, float endpointClearance = 0f, bool nearest = true, Vector3? incidentVelocity = null)
+    {
+        point = default;
+        normal = default;
+        var delta = to - from;
+        var length = delta.Length();
+        if (length < .0001f || !float.IsFinite(length)) return false;
+        var inset = MathF.Max(.001f, endpointClearance / length);
+        var best = 1f - inset;
+        var found = false;
+        var seen = new HashSet<float[]>();
+        for (var x = Math.Max(-128, (int)MathF.Floor(Math.Min(from.X, to.X) / 2)); x <= Math.Min(128, (int)MathF.Floor(Math.Max(from.X, to.X) / 2)); x++)
+        for (var z = Math.Max(-128, (int)MathF.Floor(Math.Min(from.Z, to.Z) / 2)); z <= Math.Min(128, (int)MathF.Floor(Math.Max(from.Z, to.Z) / 2)); z++)
         {
             if (!_triangles.TryGetValue((x, z), out var bucket)) continue;
             foreach (var t in bucket)
             {
                 if (!seen.Add(t)) continue;
                 var a = new Vector3(t[0], t[1], t[2]);
-                var e1 = new Vector3(t[3], t[4], t[5]) - a; var e2 = new Vector3(t[6], t[7], t[8]) - a;
-                var p = Vector3.Cross(delta, e2); var det = Vector3.Dot(e1, p);
-                if (Math.Abs(det) < 0.000001f) continue;
-                var s = from - a; var u = Vector3.Dot(s, p) / det;
+                var e1 = new Vector3(t[3], t[4], t[5]) - a;
+                var e2 = new Vector3(t[6], t[7], t[8]) - a;
+                var p = Vector3.Cross(delta, e2);
+                var det = Vector3.Dot(e1, p);
+                if (MathF.Abs(det) < .000001f) continue;
+                var s = from - a;
+                var u = Vector3.Dot(s, p) / det;
                 if (u < 0 || u > 1) continue;
-                var q = Vector3.Cross(s, e1); var v = Vector3.Dot(delta, q) / det;
+                var q = Vector3.Cross(s, e1);
+                var v = Vector3.Dot(delta, q) / det;
                 if (v < 0 || u + v > 1) continue;
-                var distance = Vector3.Dot(e2, q) / det;
-                if (distance > .001f && distance < .999f) return false;
+                var fraction = Vector3.Dot(e2, q) / det;
+                if (fraction <= inset || fraction >= best) continue;
+                if (!nearest) return true;
+
+                var surfaceNormal = Vector3.Normalize(Vector3.Cross(e1, e2));
+                if (wallsOnly && MathF.Abs(surfaceNormal.Y) > .35f) continue;
+                if (incidentVelocity is { } velocity && MathF.Abs(Vector3.Dot(velocity, surfaceNormal)) < 2f) continue;
+                best = fraction;
+                normal = surfaceNormal;
+                found = true;
             }
         }
-        return true;
+        if (found) point = from + delta * best;
+        return found;
     }
 
     private sealed record NavigationFile(int Version, float[][] Nodes, float[][] Triangles, float[][]? SpawnAnchors);

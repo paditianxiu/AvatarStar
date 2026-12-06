@@ -3392,7 +3392,7 @@ internal sealed partial class PracticeRoomManager
         string CharacterName,
         GamePosition Position);
 
-    private sealed class GamePlayerRuntime
+    internal sealed class GamePlayerRuntime
     {
         public GamePlayerRuntime(byte uid, long characterId, string characterName)
         {
@@ -3410,6 +3410,7 @@ internal sealed partial class PracticeRoomManager
         public int CurrentHealth { get; set; } = DefaultGamePlayerHealth;
         public GamePosition? LastPosition { get; set; }
         public GameShootAction? LastShoot { get; set; }
+        public BlastMotion? ActiveBlastMotion { get; set; }
         public SamuraiCombatState Samurai { get; } = new();
         public ProfessionCombatState Profession { get; } = new();
     }
