@@ -256,6 +256,7 @@ internal partial class GameClient
         "update_trial_vip_tip",
         "use_card",
         "use_loudspeaker",
+        "battle_chat",
         "use_venture_property",
         "user_retention",
         "weapon_add_property",
@@ -1854,6 +1855,9 @@ internal partial class GameClient
         {
             case "weapon_decomposition":
                 await HandleWeaponDecompositionAsync(rpcArgs, writer);
+                return;
+            case "battle_chat":
+                await HandleBattleChatRpcAsync(rpcArgs, writer);
                 return;
             case "use_loudspeaker":
                 await HandleLoudspeakerAsync(rpcArgs, writer);

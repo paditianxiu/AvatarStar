@@ -1307,25 +1307,50 @@ internal sealed partial class PracticeRoomChannelProtocol
     private async Task HandlePacket102InGameChatAsync(PacketReader reader)
     {
         var payload = reader.RemainingSpan.ToArray();
-        if (payload.Length > 0)
-        {
-            _ = reader.TryReadFixedBytes(payload.Length, out _);
-        }
+        if (_state != ChannelState.InGame || _currentGameRoom is not { } room)
+            return;
 
-        if (TryExtractSlashCommand(payload, out var command) &&
-            await TryHandleInGameCommandAsync(102, command))
+        if (!reader.TryReadString(out var destination, PracticeRoomManager.BattleChatTargetBytes) ||
+            !reader.TryReadString(out var message, PracticeRoomManager.BattleChatTextBytes) || reader.Remaining != 0)
         {
+            // Keep the legacy command transport used by older clients.
+            if (TryExtractSlashCommand(payload, out var legacyCommand))
+                await TryHandleInGameCommandAsync(102, legacyCommand);
             return;
         }
 
-        var preview = TryExtractUtf8Text(payload, out var text)
-            ? text
-            : HexDump.Dump(payload, 32).TrimEnd();
-        Log.Debug(
-            "Channel packet102 <- {Remote}: in-game chat consumed len={Length} preview={Preview}",
-            _remoteLabel,
-            payload.Length,
-            preview);
+        message = message.Trim();
+        if (message.Equals("/chat", StringComparison.OrdinalIgnoreCase))
+        {
+            await _practiceRoomManager.OpenBattleChatPanelAsync(room.RoomId, this);
+            return;
+        }
+        if (message.StartsWith('/') && await TryHandleInGameCommandAsync(102, message))
+            return;
+
+        var scope = destination.ToLowerInvariant() switch
+        {
+            "" or "/g" or "/all" => PracticeRoomManager.BattleChatScope.All,
+            "/c" or "/t" or "/team" => PracticeRoomManager.BattleChatScope.Team,
+            _ when !destination.StartsWith('/') => PracticeRoomManager.BattleChatScope.Whisper,
+            _ => (PracticeRoomManager.BattleChatScope?)null
+        };
+        if (!scope.HasValue)
+            return;
+
+        var error = await _practiceRoomManager.SendBattleChatAsync(this, null, 0, scope.Value, destination.Trim(), message);
+        if (error is not null)
+            await SendBattleChatLineAsync("/info", "", error);
+    }
+
+    internal Task SendBattleChatLineAsync(string channel, string sender, string message)
+    {
+        using var writer = new PacketWriter();
+        writer.WriteShort(101);
+        writer.WriteString(channel);
+        writer.WriteString(sender);
+        writer.WriteString(message);
+        return SendPacketAsync(writer);
     }
 
     private async Task<bool> TryHandleInGameCommandAsync(short packetId, string command)
@@ -1760,70 +1785,6 @@ internal sealed partial class PracticeRoomChannelProtocol
         }
 
         return false;
-    }
-
-    private static bool TryExtractUtf8Text(byte[] payload, out string text)
-    {
-        text = string.Empty;
-        const int MaxTextBytes = 256;
-
-        for (var offset = 0; offset <= payload.Length - sizeof(int); offset++)
-        {
-            var length =
-                payload[offset] |
-                (payload[offset + 1] << 8) |
-                (payload[offset + 2] << 16) |
-                (payload[offset + 3] << 24);
-            if (length <= 0 || length > MaxTextBytes || offset + sizeof(int) + length > payload.Length)
-            {
-                continue;
-            }
-
-            text = Encoding.UTF8.GetString(payload, offset + sizeof(int), length).Trim();
-            return text.Length > 0;
-        }
-
-        for (var offset = 0; offset <= payload.Length - sizeof(short); offset++)
-        {
-            var length = payload[offset] | (payload[offset + 1] << 8);
-            if (length <= 0 || length > MaxTextBytes || offset + sizeof(short) + length > payload.Length)
-            {
-                continue;
-            }
-
-            text = Encoding.UTF8.GetString(payload, offset + sizeof(short), length).Trim();
-            return text.Length > 0;
-        }
-
-        for (var offset = 0; offset < payload.Length; offset++)
-        {
-            var length = (int)payload[offset];
-            if (length <= 0 || length > MaxTextBytes || offset + 1 + length > payload.Length)
-            {
-                continue;
-            }
-
-            text = Encoding.UTF8.GetString(payload, offset + 1, length).Trim();
-            return text.Length > 0;
-        }
-
-        var start = Array.FindIndex(payload, b => b >= 0x20);
-        if (start < 0)
-        {
-            return false;
-        }
-
-        var end = start;
-        while (end < payload.Length &&
-               end - start < MaxTextBytes &&
-               payload[end] != 0 &&
-               (payload[end] >= 0x20 || payload[end] >= 0x80))
-        {
-            end++;
-        }
-
-        text = Encoding.UTF8.GetString(payload, start, end - start).Trim();
-        return text.Length > 0;
     }
 
     internal static (byte Flags, byte[] OptionalPayload) BuildTeleportMovementPayload(

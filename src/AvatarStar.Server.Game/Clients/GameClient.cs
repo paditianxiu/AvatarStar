@@ -785,6 +785,9 @@ internal partial class GameClient : Client, IDisconnectAwareClient
                 Log.Debug("PacketId=31 clientConfig len={Len} preview={Preview}", payload.Length, preview);
                 break;
             }
+            case 4:
+                await HandleNativeWhisperAsync(reader);
+                break;
             case 3:
             {
                 await HandlePacket3RequestChannelAsync(reader);

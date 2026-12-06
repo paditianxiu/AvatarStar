@@ -237,6 +237,7 @@ await AiReplicationTests.Run(config, Check);
 await GameScoreTests.Run(config, Check);
 await KillStreakTests.Run(config, Check);
 await InventoryActionsTests.Run(config, Check);
+await BattleChatTests.Run(Check);
 await ShopTabsTests.Run(config, Check);
 await BossSkillTests.Run(config, Check);
 await MatchEndTests.Run(config, Check);
