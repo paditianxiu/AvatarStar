@@ -220,6 +220,7 @@ internal sealed partial class PracticeRoomManager
                 var push = explosion.ResolvePush(map, center, feet, distance, wallFactor, self, enemy, out var suppression);
                 var impact = new GameExplosionImpact(explosion.Slot, explosion.ReportedDisplacement ?? Vector3.Zero, push);
                 var hasPush = push.LengthSquared() > .000001f;
+                if (hasPush) victim.Fall.SuppressKnockback(now);
                 var nativePush = channels.ContainsValue(victim.Uid) && !(self && explosion.Kind == BlastKind.Bow);
                 if (self)
                     Log.Information("Blast self push uid={Uid} slot={Slot} feet={Feet} center={Center} d={Distance:F2} radius={Radius:F2} push={Push} route={Route}",

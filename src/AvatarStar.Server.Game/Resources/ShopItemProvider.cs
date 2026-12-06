@@ -13,6 +13,7 @@ public static class ShopItemProvider
     private const int DefaultPageSize = 12;
     private const int MaxPageSize = 100;
     private const string CustomAvatarCardTab = "9001";
+    private const string MedicineTab = "9002";
 
     public sealed record ShopListQuery(
         int? Type,
@@ -93,7 +94,12 @@ public static class ShopItemProvider
             items = items.Where(x => x.Type != ShopItemDatabase.ItemType.Skill);
         }
 
-        if (stSet is { Count: > 0 })
+        // The medicine tab is a shop selector. Keep the real subtype for tooltips and purchases.
+        if (query.Type == (int)ShopItemDatabase.ItemType.Item && query.St == MedicineTab)
+        {
+            items = items.Where(x => BattleMedicine.Find(x.Resource) is not null);
+        }
+        else if (stSet is { Count: > 0 })
         {
             items = items.Where(x => stSet.Contains(x.Subtype));
         }

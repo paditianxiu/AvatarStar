@@ -33,7 +33,9 @@ internal sealed partial class PlayerStore
                 }
                 else
                 {
-                    Storages[storage][inventorySlot] = WithConsumedCount(item, remaining);
+                    Storages[storage][inventorySlot] = item.UnitType == 3
+                        ? item with { Quantity = remaining, Unit = remaining }
+                        : WithConsumedCount(item, remaining);
                 }
                 return true;
             }

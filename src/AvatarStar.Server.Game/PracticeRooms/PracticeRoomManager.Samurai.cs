@@ -10,6 +10,7 @@ internal sealed partial class PracticeRoomManager
         internal long Generation { get; set; }
         internal GameMatchResult? MatchResult { get; set; }
         public List<GameDamageAction> Damage { get; } = [];
+        public GameFallDamage? FallDamage { get; set; }
         public List<BlastMotion> BlastMotions { get; } = [];
         public List<GameBlastPush> NativeBlastPushes { get; } = [];
         public List<GameHealAction> Healing { get; } = [];
@@ -240,6 +241,8 @@ internal sealed partial class PracticeRoomManager
         {
             try
             {
+                if (batch.FallDamage is { } fall && ReferenceEquals(fall.Channel, target) && uid == fall.Player.Uid)
+                    await target.SendGameFallDamageAsync(fall);
                 foreach (var action in batch.Damage)
                 {
                     await target.SendGameDamageHitAsync(action);
@@ -273,6 +276,8 @@ internal sealed partial class PracticeRoomManager
         if (!IsGameFinished(roomId))
         {
             StartProfessionEffectLoopIfNeeded(roomId);
+            if (batch.FallDamage is { Killed: true } fall)
+                _ = RespawnGamePlayerAfterDelayAsync(roomId, fall.Player.Uid, GameAutoRespawnDelayMilliseconds, "fall-damage");
             foreach (var action in batch.Damage.Where(a => a.Killed))
                 _ = RespawnGamePlayerAfterDelayAsync(roomId, action.VictimUid, GameAutoRespawnDelayMilliseconds, "samurai-combat");
             foreach (var buff in batch.Buffs.Where(b => b.Deadline > 0))

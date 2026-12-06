@@ -3368,7 +3368,9 @@ internal sealed partial class PlayerStore
                 : shopItem.Resource;
             var instanceQuantity = Math.Max(1, quantity) * Math.Max(1, shopItem.Quantity);
             var instanceUnitType = price?.UnitType ?? 1;
-            var instanceUnit = instanceUnitType == 1
+            var countedMedicine = instanceUnitType == 3 && shopItem.Type == ShopItemDatabase.ItemType.Item &&
+                                  BattleMedicine.Find(shopItem.Resource) is not null;
+            var instanceUnit = instanceUnitType == 1 || countedMedicine
                 ? instanceQuantity
                 : Math.Max(1, price?.Unit ?? instanceQuantity);
             var instanceSubType = shopItem.Type is

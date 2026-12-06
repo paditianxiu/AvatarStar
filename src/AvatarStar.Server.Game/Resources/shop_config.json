@@ -3,6 +3,2629 @@
     "version": "generated",
     "lastUpdated": "2026-11-07",
     "categories": {
+      "Equip_rings": {
+        "items": [
+          {
+            "sid": 214,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring06_indie",
+            "display": "青金石指环",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000002142,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 215,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring05_indie",
+            "display": "绿松石指环",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000002152,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 216,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring03_indie",
+            "display": "相思指环",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000002162,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 217,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring04_indie",
+            "display": "相守指环",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000002172,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 325,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring19_indie",
+            "display": "铂金戒指",
+            "level": 2,
+            "occupation": 0,
+            "grade": 2,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000003252,
+                "currency": 1,
+                "price": 2000,
+                "rebatePrice": 1800,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 327,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring21_indie",
+            "display": "机械师指环",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000003272,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 328,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring24_indie",
+            "display": "狂欢节的面具指环",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000003282,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 329,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring22_indie",
+            "display": "天羽指环",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000003292,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 330,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring23_indie",
+            "display": "战颅戒指",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000003302,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 331,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring20_indie",
+            "display": "恐惧之眼戒指",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000003312,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 347,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring25_indie",
+            "display": "闪晶戒指",
+            "level": 2,
+            "occupation": 0,
+            "grade": 2,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000003472,
+                "currency": 1,
+                "price": 2000,
+                "rebatePrice": 1800,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 348,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring26_indie",
+            "display": "星星戒指",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000003482,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 520,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring31_indie",
+            "display": "黑曜石齿轮戒指",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000005202,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 521,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring32_indie",
+            "display": "银色面具指环",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000005212,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 522,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring33_indie",
+            "display": "金羽指环",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000005222,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 523,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring34_indie",
+            "display": "斯巴达之戒",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000005232,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 524,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring35_indie",
+            "display": "恶魔之眼戒指",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000005242,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 556,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring36_indie",
+            "display": "1周年纪念戒指",
+            "level": 1,
+            "occupation": 0,
+            "grade": 3,
+            "description": "《创想兵团》上线1周年纪念品。 / 亲爱的朋友,转眼间《创想兵团》已陪您度过了1年的美好时光。感谢您给予我们的支持与厚爱。请收下这份礼物,它表达了我们最诚挚的谢意。",
+            "prices": [
+              {
+                "priceId": 1000005562,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 647,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring27_indie",
+            "display": "先祖指环",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "阿瓦塔人的祖先曾经带过的指环。是阿瓦塔人祭祀用的信物。随着人们对故乡\"赛斯特\"大陆的遗忘，这枚戒指也不知何时悄然离开了人们的视线。",
+            "prices": [
+              {
+                "priceId": 1000006472,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 648,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring28_indie",
+            "display": "冒险家的戒指",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "戒指内测刻着一行字：\"灰幕之门，厄运之界，遗忘圣地，灾难降临。\"。也许曾经佩戴过这枚戒指的人是最早发现灰幕之门的冒险家。说不定\"索奥斯之怒\"的传言就始于此人。",
+            "prices": [
+              {
+                "priceId": 1000006482,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 649,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring29_indie",
+            "display": "卫士的戒指",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "戒指上，国王印记的雕纹缝隙中还残留着少许凝固的血迹。在那次\"萨隆港之战\"中不知倒下了多少这样忠诚的国王卫士。",
+            "prices": [
+              {
+                "priceId": 1000006492,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 650,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring30_indie",
+            "display": "金顶针",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "不知是哪家富商，也许是裁缝出身，连做活儿的顶针都是金子打造的。",
+            "prices": [
+              {
+                "priceId": 1000006502,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 651,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring39_indie",
+            "display": "玉石扳指",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "这似乎是用一整颗绿宝石镂刻而成。真是精美绝伦。",
+            "prices": [
+              {
+                "priceId": 1000006512,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 718,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring01_indie",
+            "display": "蓝宝石戒指-远征版",
+            "level": 2,
+            "occupation": 0,
+            "grade": 2,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007182,
+                "currency": 1,
+                "price": 2000,
+                "rebatePrice": 1800,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 719,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring02_indie",
+            "display": "红宝石戒指-远征版",
+            "level": 2,
+            "occupation": 0,
+            "grade": 2,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007192,
+                "currency": 1,
+                "price": 2000,
+                "rebatePrice": 1800,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 720,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring07_indie",
+            "display": "绿宝石戒指-远征版",
+            "level": 2,
+            "occupation": 0,
+            "grade": 2,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007202,
+                "currency": 1,
+                "price": 2000,
+                "rebatePrice": 1800,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 721,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring08_indie",
+            "display": "黄宝石戒指-远征版",
+            "level": 2,
+            "occupation": 0,
+            "grade": 2,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007212,
+                "currency": 1,
+                "price": 2000,
+                "rebatePrice": 1800,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 722,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring14_indie",
+            "display": "强化石榴石指环-远征版",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007222,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 723,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring09_indie",
+            "display": "强化血石指环-远征版",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007232,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 724,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring15_indie",
+            "display": "强化红刚玉指环-远征版",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007242,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 725,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring12_indie",
+            "display": "强化蓝晶石指环-远征版",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007252,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 726,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring06_indie",
+            "display": "强化青金石指环-远征版",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007262,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 727,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring16_indie",
+            "display": "强化天河石指环-远征版",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007272,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 728,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring10_indie",
+            "display": "强化日光石指环-远征版",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007282,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 729,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring13_indie",
+            "display": "强化黄晶石指环-远征版",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007292,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 730,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring17_indie",
+            "display": "强化虎眼石指环-远征版",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007302,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 731,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring11_indie",
+            "display": "强化祖母绿指环-远征版",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007312,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 732,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring05_indie",
+            "display": "强化绿松石指环-远征版",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007322,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 733,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring18_indie",
+            "display": "强化金绿石指环-远征版",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007332,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 734,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring40_indie",
+            "display": "超耐磨I级战斗指环",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "超耐磨x型2号（副本boss）第1阶段掉落的碎片制造成的指环。",
+            "prices": [
+              {
+                "priceId": 1000007342,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 735,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring41_indie",
+            "display": "超耐磨II级战斗指环",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "超耐磨x型2号（副本boss）第2阶段掉落的碎片制造成的指环。",
+            "prices": [
+              {
+                "priceId": 1000007352,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 736,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring42_indie",
+            "display": "超耐磨III级战斗指环",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "超耐磨x型2号（副本boss）第3阶段掉落的碎片制造成的指环。它终于倒下了，这也许是我们正面与蓝魔机甲对抗的第一次胜利。用它的残片制造这样一个戒指具有里程碑的纪念意义。",
+            "prices": [
+              {
+                "priceId": 1000007362,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 762,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring01_indie",
+            "display": "蓝宝石戒指 II",
+            "level": 2,
+            "occupation": 0,
+            "grade": 2,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007622,
+                "currency": 1,
+                "price": 2000,
+                "rebatePrice": 1800,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 763,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring02_indie",
+            "display": "红宝石戒指 II",
+            "level": 2,
+            "occupation": 0,
+            "grade": 2,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007632,
+                "currency": 1,
+                "price": 2000,
+                "rebatePrice": 1800,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 764,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring07_indie",
+            "display": "绿宝石戒指 II",
+            "level": 2,
+            "occupation": 0,
+            "grade": 2,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007642,
+                "currency": 1,
+                "price": 2000,
+                "rebatePrice": 1800,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 765,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring08_indie",
+            "display": "黄宝石戒指 II",
+            "level": 2,
+            "occupation": 0,
+            "grade": 2,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007652,
+                "currency": 1,
+                "price": 2000,
+                "rebatePrice": 1800,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 766,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring14_indie",
+            "display": "石榴石指环 II",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007662,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 767,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring09_indie",
+            "display": "血石指环 II",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007672,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 768,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring15_indie",
+            "display": "红刚玉指环 II",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007682,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 769,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring12_indie",
+            "display": "蓝晶石指环 II",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007692,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 770,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring06_indie",
+            "display": "青金石指环 II",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007702,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 771,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring16_indie",
+            "display": "天河石指环 II",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007712,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 772,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring10_indie",
+            "display": "日光石指环 II",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007722,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 773,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring13_indie",
+            "display": "黄晶石指环 II",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007732,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 774,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring17_indie",
+            "display": "虎眼石指环 II",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007742,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 775,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring11_indie",
+            "display": "祖母绿指环 II",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007752,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 776,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring05_indie",
+            "display": "绿松石指环 II",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007762,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 777,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring18_indie",
+            "display": "金绿石指环 II",
+            "level": 5,
+            "occupation": 0,
+            "grade": 3,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000007772,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 821,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring43_indie",
+            "display": "超耐热初级指环",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000008212,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 822,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring44_indie",
+            "display": "超耐热爆炎指环",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000008222,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 973,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring45_indie",
+            "display": "锐利鸮眸之戒",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "鸮的双眼锐利无比，可以精确的观察目标的方位，甚至可以很容易的察觉潜藏的威胁。戴上这戒指就会赋予你鸮的力量。",
+            "prices": [
+              {
+                "priceId": 1000009732,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 974,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring46_indie",
+            "display": "可爱猫熊之戒",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "熊猫总是心宽体胖，一副懒洋洋的摸样，憨态可掬。他坚实有力的臂膀，还有厚重的脂肪具有超强的防御和生存能力。戴上这戒指就会赋予你熊猫的力量。",
+            "prices": [
+              {
+                "priceId": 1000009742,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 975,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring47_indie",
+            "display": "狡猾媚狐之戒",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "狡猾的狐狸总是智慧的避开敌人的长处，发挥自己的优势，因此总能在关键的时候化险为夷。戴上这戒指就会赋予你狐狸的力量。",
+            "prices": [
+              {
+                "priceId": 1000009752,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 1008,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring51_indie",
+            "display": "伯爵之眼",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000010082,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 1009,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring50_indie",
+            "display": "吸血鬼之心",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000010092,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 1010,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring49_indie",
+            "display": "毒蟒之束",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000010102,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 1011,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring48_indie",
+            "display": "暗红水晶",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000010112,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 1012,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring52_indie",
+            "display": "暗黑指环",
+            "level": 8,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000010122,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 1116,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring53_indie",
+            "display": "2周年纪念戒指",
+            "level": 1,
+            "occupation": 0,
+            "grade": 3,
+            "description": "《创想兵团》上线2周年纪念品。 / 亲爱的朋友，转眼间《创想兵团》已陪您度过了2年的美好时光。感谢您给予我们的支持与厚爱。请收下这份礼物，它是炼狱谷的熔岩样本制作而成，是非常稀有的金属，它表达了我们最诚挚的谢意。",
+            "prices": [
+              {
+                "priceId": 1000011162,
+                "currency": 1,
+                "price": 3000,
+                "rebatePrice": 2700,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 1200,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring54_indie",
+            "display": "恶魔南瓜头戒指",
+            "level": 10,
+            "occupation": 0,
+            "grade": 4,
+            "description": "南瓜头系列戒指，万圣节必备的平安符。",
+            "prices": [
+              {
+                "priceId": 1000012002,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 1201,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring55_indie",
+            "display": "鬼魂南瓜头戒指",
+            "level": 10,
+            "occupation": 0,
+            "grade": 4,
+            "description": "南瓜头系列戒指，万圣节必备的平安符。",
+            "prices": [
+              {
+                "priceId": 1000012012,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 1202,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring56_indie",
+            "display": "妖怪南瓜头戒指",
+            "level": 10,
+            "occupation": 0,
+            "grade": 4,
+            "description": "南瓜头系列戒指，万圣节必备的平安符。",
+            "prices": [
+              {
+                "priceId": 1000012022,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 1235,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring57_indie",
+            "display": "奴役者初级指环",
+            "level": 10,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000012352,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 1236,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring58_indie",
+            "display": "奴役者核心指环",
+            "level": 10,
+            "occupation": 0,
+            "grade": 4,
+            "description": "",
+            "prices": [
+              {
+                "priceId": 1000012362,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 1439,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring59_indie",
+            "display": "钢翼之戒",
+            "level": 10,
+            "occupation": 0,
+            "grade": 4,
+            "description": "狼王的养父为狼王所打造的戒指，他希望狼王能够像翼龙一样遨游天际，又能像钢一样坚韧、充满力量。饱含了情感的戒指，戴上它，你会感觉被守护的力量。",
+            "prices": [
+              {
+                "priceId": 1000014392,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 1440,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring60_indie",
+            "display": "血怒獠牙之戒",
+            "level": 10,
+            "occupation": 0,
+            "grade": 4,
+            "description": "狼王用自己最喜爱的头狼所掉的獠牙制成了戒指，獠牙被血迹浸染，看起来非常的吓人。这枚戒指……谁知道这里蕴含了怎样可怕的力量。",
+            "prices": [
+              {
+                "priceId": 1000014402,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 1441,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring61_indie",
+            "display": "3周年纪念戒指",
+            "level": 10,
+            "occupation": 0,
+            "grade": 4,
+            "description": "《创想兵团》上线3周年纪念品。亲爱的朋友，转眼间《创想兵团》已陪您度过了3年的美好时光。感谢您给予我们的支持与厚爱。请收下这份礼物，它是用塞斯特大陆罕见的焱矿金属锻造而成，它表达了我们最诚挚的谢意。",
+            "prices": [
+              {
+                "priceId": 1000014412,
+                "currency": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ]
+          },
+          {
+            "sid": 1543,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring62_indie",
+            "display": "奔塔蒂斯永恒之戒",
+            "level": 10,
+            "occupation": 0,
+            "grade": 4,
+            "description": "奔塔蒂斯号（副本boss）第1阶段掉落的碎片制造成的指环。",
+            "prices": [
+              {
+                "priceId": 1800001543,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false
+              }
+            ],
+            "tip": {
+              "plusMap": [
+                {
+                  "property": "stamina",
+                  "value": 34
+                },
+                {
+                  "property": "recovery",
+                  "value": 32
+                }
+              ]
+            }
+          },
+          {
+            "sid": 1544,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring63_indie",
+            "display": "奔塔蒂斯命运之戒",
+            "level": 10,
+            "occupation": 0,
+            "grade": 4,
+            "description": "奔塔蒂斯号（副本boss）第2阶段掉落的碎片制造成的指环。\n它逃走了，还留下“会再次回来”的话，恐怖的阴云笼罩在每一个远征军的心上。他们用它的残骸制造出这枚戒指，以此时时刻刻警醒自己，不能懈怠，蓝魔随时都会再来。",
+            "prices": [
+              {
+                "priceId": 1800001544,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false
+              }
+            ],
+            "tip": {
+              "plusMap": [
+                {
+                  "property": "stamina",
+                  "value": 22
+                },
+                {
+                  "property": "armor",
+                  "value": 34
+                },
+                {
+                  "property": "cureQuantity",
+                  "value": 12
+                }
+              ]
+            }
+          },
+          {
+            "sid": 1607,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring54_indie",
+            "display": "恶魔南瓜头戒指II",
+            "level": 10,
+            "occupation": 0,
+            "grade": 4,
+            "description": "南瓜头系列戒指，万圣节必备的平安符。",
+            "prices": [
+              {
+                "priceId": 1000012002,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "provenance": " "
+              }
+            ]
+          },
+          {
+            "sid": 1608,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring55_indie",
+            "display": "鬼魂南瓜头戒指II",
+            "level": 10,
+            "occupation": 0,
+            "grade": 4,
+            "description": "南瓜头系列戒指，万圣节必备的平安符。",
+            "prices": [
+              {
+                "priceId": 1000012012,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "provenance": " "
+              }
+            ]
+          },
+          {
+            "sid": 1609,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring56_indie",
+            "display": "妖怪南瓜头戒指II",
+            "level": 10,
+            "occupation": 0,
+            "grade": 4,
+            "description": "南瓜头系列戒指，万圣节必备的平安符。",
+            "prices": [
+              {
+                "priceId": 1000012022,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "provenance": " "
+              }
+            ]
+          },
+          {
+            "sid": 1623,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring59_indie",
+            "display": "钢翼之戒II",
+            "level": 10,
+            "occupation": 0,
+            "grade": 4,
+            "description": "狼王的养父为狼王所打造的戒指，他希望狼王能够像翼龙一样遨游天际，又能像钢一样坚韧、充满力量。饱含了情感的戒指，戴上它，你会感觉被守护的力量。",
+            "prices": [
+              {
+                "priceId": 1000014392,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "provenance": " "
+              }
+            ]
+          },
+          {
+            "sid": 1624,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring60_indie",
+            "display": "血怒獠牙之戒II",
+            "level": 10,
+            "occupation": 0,
+            "grade": 4,
+            "description": "狼王用自己最喜爱的头狼所掉的獠牙制成了戒指，獠牙被血迹浸染，看起来非常的吓人。这枚戒指……谁知道这里蕴含了怎样可怕的力量。",
+            "prices": [
+              {
+                "priceId": 1000014402,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 4000,
+                "rebatePrice": 3600,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "provenance": " "
+              }
+            ]
+          },
+          {
+            "sid": 8114,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring37_indie",
+            "display": "锁龙戒指IV",
+            "level": 10,
+            "occupation": 0,
+            "grade": 5,
+            "description": "战龙套装；\"锁龙戒指\"和\"驭龙指环\"并称\"锁驭双戒\"。",
+            "prices": [
+              {
+                "priceId": 1800008114,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false
+              }
+            ],
+            "tip": {
+              "plusMap": [
+                {
+                  "property": "stamina",
+                  "value": 19
+                },
+                {
+                  "property": "arp",
+                  "value": 12
+                },
+                {
+                  "property": "armor",
+                  "value": 37
+                },
+                {
+                  "property": "recovery",
+                  "value": 14
+                }
+              ]
+            }
+          },
+          {
+            "sid": 8115,
+            "type": 2,
+            "subtype": 103,
+            "resource": "ring38_indie",
+            "display": "驭龙指环IV",
+            "level": 10,
+            "occupation": 0,
+            "grade": 5,
+            "description": "战龙套装；\"锁龙戒指\"和\"驭龙指环\"并称\"锁驭双戒\"。",
+            "prices": [
+              {
+                "priceId": 1800008115,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false
+              }
+            ],
+            "tip": {
+              "plusMap": [
+                {
+                  "property": "stamina",
+                  "value": 37
+                },
+                {
+                  "property": "arp",
+                  "value": 12
+                },
+                {
+                  "property": "armor",
+                  "value": 19
+                },
+                {
+                  "property": "cureQuantity",
+                  "value": 14
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "Item_medicine": {
+        "items": [
+          {
+            "sid": 9,
+            "resource": "bengdai",
+            "display": "绷带",
+            "description": "持续恢复自己的生命值。",
+            "grade": 1,
+            "type": 3,
+            "subtype": 101,
+            "level": 1,
+            "occupation": 0,
+            "quantity": 10,
+            "isLimited": false,
+            "prices": [
+              {
+                "priceId": 195,
+                "currency": 4,
+                "price": 6,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              },
+              {
+                "priceId": 1,
+                "currency": 2,
+                "price": 6,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              },
+              {
+                "priceId": 1900000309,
+                "currency": 2,
+                "price": 6,
+                "rebatePrice": 3,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              }
+            ],
+            "tip": {
+              "display": "绷带",
+              "battleForce": 0,
+              "effect": ""
+            }
+          },
+          {
+            "sid": 90,
+            "resource": "bandage_02",
+            "display": "优质绷带",
+            "description": "持续恢复自己的生命值。",
+            "grade": 2,
+            "type": 3,
+            "subtype": 101,
+            "level": 2,
+            "occupation": 0,
+            "quantity": 10,
+            "isLimited": false,
+            "prices": [
+              {
+                "priceId": 196,
+                "currency": 4,
+                "price": 9,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              },
+              {
+                "priceId": 63,
+                "currency": 2,
+                "price": 9,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              }
+            ],
+            "tip": {
+              "display": "优质绷带",
+              "battleForce": 0,
+              "effect": ""
+            }
+          },
+          {
+            "sid": 94,
+            "resource": "food_cookies",
+            "display": "开心饼干",
+            "description": "长时间恢复自己的生命值。（食物要慢慢消化。）",
+            "grade": 2,
+            "type": 3,
+            "subtype": 103,
+            "level": 2,
+            "occupation": 0,
+            "quantity": 10,
+            "isLimited": false,
+            "prices": [
+              {
+                "priceId": 2,
+                "currency": 2,
+                "price": 14,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              },
+              {
+                "priceId": 318,
+                "currency": 4,
+                "price": 14,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              }
+            ],
+            "tip": {
+              "display": "开心饼干",
+              "battleForce": 0,
+              "effect": ""
+            }
+          },
+          {
+            "sid": 95,
+            "resource": "food_ham",
+            "display": "火腿",
+            "description": "长时间恢复自己的生命值。（食物要慢慢消化。）",
+            "grade": 3,
+            "type": 3,
+            "subtype": 103,
+            "level": 5,
+            "occupation": 0,
+            "quantity": 10,
+            "isLimited": false,
+            "prices": [
+              {
+                "priceId": 67,
+                "currency": 4,
+                "price": 19,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              },
+              {
+                "priceId": 257,
+                "currency": 2,
+                "price": 19,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 10,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              }
+            ],
+            "tip": {
+              "display": "火腿",
+              "battleForce": 0,
+              "effect": ""
+            }
+          },
+          {
+            "sid": 20721,
+            "resource": "leechdom_blood_serum",
+            "display": "抗毒血清",
+            "description": "使用后抵抗部分中毒伤害。（为防止药品的毒副作用,请勿频繁使用。）",
+            "grade": 2,
+            "type": 3,
+            "subtype": 102,
+            "level": 2,
+            "occupation": 0,
+            "quantity": 1,
+            "isLimited": false,
+            "prices": [
+              {
+                "priceId": 1,
+                "currency": 1,
+                "price": 1,
+                "rebatePrice": 0,
+                "sellState": 2,
+                "unitType": 1,
+                "unit": 1,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              }
+            ],
+            "tip": {
+              "display": "抗毒血清"
+            }
+          },
+          {
+            "sid": 20722,
+            "resource": "leechdom_cardiac",
+            "display": "强心剂",
+            "description": "立即治疗自己。（为防止药品的毒副作用,请勿频繁使用。）",
+            "grade": 3,
+            "type": 3,
+            "subtype": 102,
+            "level": 1,
+            "occupation": 0,
+            "quantity": 1,
+            "isLimited": false,
+            "prices": [
+              {
+                "priceId": 1,
+                "currency": 1,
+                "price": 1,
+                "rebatePrice": 0,
+                "sellState": 2,
+                "unitType": 1,
+                "unit": 1,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              }
+            ],
+            "tip": {
+              "display": "强心剂"
+            }
+          },
+          {
+            "sid": 20723,
+            "resource": "leechdom_first_aid_kit",
+            "display": "急救包",
+            "description": "立即治疗自己,并治愈一切不良状态。（为防止药品的毒副作用,请勿频繁使用。）",
+            "grade": 3,
+            "type": 3,
+            "subtype": 102,
+            "level": 2,
+            "occupation": 0,
+            "quantity": 1,
+            "isLimited": false,
+            "prices": [
+              {
+                "priceId": 1,
+                "currency": 1,
+                "price": 1,
+                "rebatePrice": 0,
+                "sellState": 2,
+                "unitType": 1,
+                "unit": 1,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              }
+            ],
+            "tip": {
+              "display": "急救包"
+            }
+          },
+          {
+            "sid": 624026,
+            "resource": "food_lobster",
+            "display": "龙虾大餐",
+            "description": "长时间恢复自己的生命值。（食物要慢慢消化。）",
+            "grade": 4,
+            "type": 3,
+            "subtype": 103,
+            "level": 8,
+            "occupation": 0,
+            "quantity": 1,
+            "prices": [
+              {
+                "priceId": 1000000963,
+                "currency": 1,
+                "price": 400,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 1,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              }
+            ],
+            "tip": {
+              "effect": "治疗量:每5秒恢复400点生命值。持续时间:1分钟。冷却时间:120秒。",
+              "display": "龙虾大餐"
+            }
+          },
+          {
+            "sid": 624027,
+            "resource": "gift_mooncake",
+            "display": "月饼",
+            "description": "长时间恢复自己的生命值。（食物要慢慢消化。）月饼象征着团圆和美好,中秋节到了,和伙伴们一起来品尝这美味的月饼吧。",
+            "grade": 4,
+            "type": 3,
+            "subtype": 103,
+            "level": 1,
+            "occupation": 0,
+            "quantity": 1,
+            "prices": [
+              {
+                "priceId": 1000003493,
+                "currency": 1,
+                "price": 400,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 1,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              }
+            ],
+            "tip": {
+              "effect": "治疗量:每3秒恢复240点生命值。持续时间:1分钟。冷却时间:120秒。",
+              "display": "月饼"
+            }
+          },
+          {
+            "sid": 624028,
+            "resource": "gift_sweet",
+            "display": "糖果",
+            "description": "长时间恢复自己的生命值。（食物要慢慢消化。）儿童节到了,献上小朋友的最爱--七彩棒棒糖。",
+            "grade": 4,
+            "type": 3,
+            "subtype": 103,
+            "level": 1,
+            "occupation": 0,
+            "quantity": 1,
+            "prices": [
+              {
+                "priceId": 1000004883,
+                "currency": 1,
+                "price": 400,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 1,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              }
+            ],
+            "tip": {
+              "effect": "治疗量:每3秒恢复240点生命值。持续时间:1分钟。冷却时间:120秒。",
+              "display": "糖果"
+            }
+          },
+          {
+            "sid": 624029,
+            "resource": "gift_zongzi",
+            "display": "粽子",
+            "description": "长时间恢复自己的生命值。（食物要慢慢消化。）\"端午节\"吃\"粽子\"这是中国民间的传统习俗,传说也是为了纪念著名爱国诗人\"屈原\"而诞生的。大家在端午节享用美食的时候也不要忘记那些为国为民的忠义之士呦！",
+            "grade": 4,
+            "type": 3,
+            "subtype": 103,
+            "level": 1,
+            "occupation": 0,
+            "quantity": 1,
+            "prices": [
+              {
+                "priceId": 1000004893,
+                "currency": 1,
+                "price": 400,
+                "rebatePrice": 0,
+                "sellState": 1,
+                "unitType": 3,
+                "unit": 1,
+                "repeatDuration": 1,
+                "accomplishCount": 0,
+                "isRenew": false,
+                "isCardPrice": false,
+                "isGive": false,
+                "vipLevel": 0,
+                "startDateTime": 0,
+                "endDateTime": 0
+              }
+            ],
+            "tip": {
+              "effect": "治疗量:每3秒恢复240点生命值。持续时间:1分钟。冷却时间:120秒。",
+              "display": "粽子"
+            }
+          }
+        ]
+      },
       "Item_book": {
         "items": [
           {
@@ -122969,102 +125592,6 @@
       },
       "Item_first_aid_kit_pet": {
         "items": [
-          {
-            "sid": 20721,
-            "resource": "leechdom_blood_serum",
-            "display": "id_datalist_leechdom_blood_serum",
-            "description": "",
-            "grade": 1,
-            "type": 3,
-            "subtype": 100,
-            "level": 0,
-            "occupation": -1,
-            "quantity": 1,
-            "isLimited": false,
-            "prices": [
-              {
-                "priceId": 1,
-                "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 1,
-                "unit": 1,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
-                "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
-              }
-            ]
-          },
-          {
-            "sid": 20722,
-            "resource": "leechdom_cardiac",
-            "display": "id_datalist_leechdom_cardiac",
-            "description": "",
-            "grade": 1,
-            "type": 3,
-            "subtype": 100,
-            "level": 0,
-            "occupation": -1,
-            "quantity": 1,
-            "isLimited": false,
-            "prices": [
-              {
-                "priceId": 1,
-                "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 1,
-                "unit": 1,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
-                "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
-              }
-            ]
-          },
-          {
-            "sid": 20723,
-            "resource": "leechdom_first_aid_kit",
-            "display": "id_datalist_leechdom_first_aid_kit",
-            "description": "",
-            "grade": 1,
-            "type": 3,
-            "subtype": 100,
-            "level": 0,
-            "occupation": -1,
-            "quantity": 1,
-            "isLimited": false,
-            "prices": [
-              {
-                "priceId": 1,
-                "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 1,
-                "unit": 1,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
-                "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
-              }
-            ]
-          },
           {
             "sid": 20724,
             "resource": "leechdom_first_aid_kit_pet",

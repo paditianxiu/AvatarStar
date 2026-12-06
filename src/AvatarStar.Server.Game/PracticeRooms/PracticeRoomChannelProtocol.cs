@@ -4093,38 +4093,12 @@ internal sealed partial class PracticeRoomChannelProtocol
             return;
         }
 
-        var scalar = BitConverter.Int32BitsToSingle(rawValue);
+        var room = _currentGameRoom;
+        var uid = _localGameUid;
         await SendPacket114GameActionScalarAckAsync(rawValue, "packet113-local-ack");
-        var knifeRearmCount = await SendKnifeWeaponRearmAsync("packet113");
-        var damage = ResolveGameHurtDamage(rawValue, scalar);
-        var damageResult = _currentGameRoom is null
-            ? PracticeRoomManager.GameDamageBroadcastResult.NotApplied
-            : await _practiceRoomManager.BroadcastGameDamageAsync(
-                _currentGameRoom.RoomId,
-                this,
-                _localGameUid,
-                damage);
-
-        Log.Information(
-            "Channel packet113 <- {Remote}: hurtRaw=0x{RawValue:X8} hurtScalar={Scalar} damage={Damage} trailing={Trailing}; packet114 local ack sent, knifeRearmCount={KnifeRearmCount}, damageApplied={DamageApplied}, victimUid={VictimUid}, victimHealth={VictimHealth}/{VictimMaxHealth}, killed={Killed}, broadcastCount={BroadcastCount}, deathBroadcastCount={DeathBroadcastCount}, damageReason={DamageReason}, candidates={DamageCandidateCount}, positioned={DamagePositionedCandidateCount}, attackerTeam={DamageAttackerTeamId}, bestHitScore={DamageBestHitScore}",
-            _remoteLabel,
-            rawValue,
-            scalar,
-            damage,
-            reader.Remaining,
-            knifeRearmCount,
-            damageResult.Applied,
-            damageResult.VictimUid,
-            damageResult.VictimHealth,
-            damageResult.VictimMaxHealth,
-            damageResult.Killed,
-            damageResult.BroadcastCount,
-            damageResult.DeathBroadcastCount,
-            damageResult.Reason,
-            damageResult.CandidateCount,
-            damageResult.PositionedCandidateCount,
-            damageResult.AttackerTeamId,
-            FormatGameHitScore(damageResult.BestHitScore));
+        await SendKnifeWeaponRearmAsync("packet113");
+        if (room is not null)
+            await _practiceRoomManager.ReportGameFallAsync(room, this, uid, BitConverter.Int32BitsToSingle(rawValue));
     }
 
     private async Task HandleGrenadeLauncherDetonationAsync(PacketReader reader)
@@ -4322,7 +4296,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     private async Task HandlePacket105GameSyncAsync(PacketReader reader)
     {
-        if (_currentGameRoom is null)
+        if (_currentGameRoom is not { } room)
         {
             Log.Warning("Channel packet105 <- {Remote}: ignored, no active game room", _remoteLabel);
             return;
@@ -4368,6 +4342,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         var trailingPayloadHex = trailingBytes > 0
             ? Convert.ToHexString(reader.RemainingSpan.ToArray())
             : string.Empty;
+        var sampleAt = Environment.TickCount64;
         var movement = new PracticeRoomManager.GameMovementDelta(
             _localGameUid,
             tick,
@@ -4376,7 +4351,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             DateTimeOffset.UtcNow);
         // The scripted bow self-push rides the original input tick. Native launches
         // are simulated by the client and leave its movement stream untouched.
-        var blastMotionActive = _practiceRoomManager.TryGetBlastMotionPosition(_currentGameRoom, _localGameUid, out var blastPosition);
+        var blastMotionActive = _practiceRoomManager.TryGetBlastMotionPosition(room, _localGameUid, out var blastPosition);
         if (blastMotionActive) movement = ApplyBlastPosition(movement, blastPosition);
         var movementSample = DecodeGameMovementSample(movement.Flags, movement.OptionalPayload);
         if (movementSample.InputByte.HasValue)
@@ -4388,7 +4363,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         if (movementSample.HasPosition && !blastMotionActive)
         {
             _practiceRoomManager.UpdateGamePosition(
-                _currentGameRoom.RoomId,
+                room.RoomId,
                 _localGameUid,
                 new PracticeRoomManager.GamePosition(
                     movementSample.PositionXRaw,
@@ -4400,9 +4375,9 @@ internal sealed partial class PracticeRoomChannelProtocol
                     DateTimeOffset.UtcNow));
         }
 
-        _practiceRoomManager.UpdateGameMovement(_currentGameRoom.RoomId, movement);
+        _practiceRoomManager.UpdateGameMovement(room.RoomId, movement);
         var broadcastCount = await _practiceRoomManager.BroadcastGameMovementAsync(
-            _currentGameRoom.RoomId,
+            room.RoomId,
             this,
             movement);
         // The retail server echoes a movement tick straight back to the sender: packet110 carries the
@@ -4412,6 +4387,12 @@ internal sealed partial class PracticeRoomChannelProtocol
         if (movement.Flags != 0)
         {
             await SendPacket110GameMovementAsync(movement);
+        }
+
+        if (!blastMotionActive && (movementSample.HasPosition || (flags & 0x10) != 0))
+        {
+            await _practiceRoomManager.ObserveGameFallAsync(room, this, movement.Uid,
+                movementSample.HasPosition ? movementSample.PositionYRaw : null, flags, sampleAt);
         }
 
         var hasRollOrDirectionInput =
@@ -5246,21 +5227,6 @@ internal sealed partial class PracticeRoomChannelProtocol
 
         value = BitConverter.Int32BitsToSingle(rawValue);
         return true;
-    }
-
-    private static int ResolveGameHurtDamage(int rawValue, float scalar)
-    {
-        if (float.IsFinite(scalar) && scalar > 0f && scalar <= MaxGameHurtDamage)
-        {
-            return Math.Clamp((int)MathF.Round(scalar), 1, MaxGameHurtDamage);
-        }
-
-        if (rawValue is > 0 and <= MaxGameHurtDamage)
-        {
-            return rawValue;
-        }
-
-        return DefaultGameHurtDamage;
     }
 
     private static void WriteGameObjectDeltaFlags(PacketWriter writer, int flags)
@@ -9258,6 +9224,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         }
 
         using var writer = new PacketWriter();
+        _practiceRoomManager.ResetGameFallTracking(_currentGameRoom.RoomId, _localGameUid);
         var runtimeHealth = ResolveLocalRuntimeHealth(_currentGameRoom);
         var maxHealth = ResolveLocalRuntimeMaxHealth(_currentGameRoom);
         var healthWord = Math.Max(1, maxHealth);
@@ -9445,6 +9412,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         position = _practiceRoomManager.GetAiRoomSpawn(room.RoomId, GetLocalGameMember(room)?.CharacterId ?? room.HostCharacterId) ?? position;
         if (overwriteExisting)
         {
+            _practiceRoomManager.ResetGameFallTracking(room.RoomId, _localGameUid);
             _practiceRoomManager.UpdateGamePosition(room.RoomId, _localGameUid, position);
         }
         else

@@ -1916,6 +1916,7 @@ internal sealed partial class PracticeRoomManager
             }
 
             player.CurrentHealth = Math.Max(1, player.MaxHealth);
+            player.Fall.GraceAfterServerMove(Environment.TickCount64);
             player.Samurai.Clear();
             player.Profession.ClearLifeEffects();
             var bot = _botsByRoom.GetValueOrDefault(roomId)?.FirstOrDefault(b => b.Uid == actorUid);
@@ -3399,6 +3400,7 @@ internal sealed partial class PracticeRoomManager
         public GamePosition? LastPosition { get; set; }
         public GameShootAction? LastShoot { get; set; }
         public BlastMotion? ActiveBlastMotion { get; set; }
+        public FallTracking Fall { get; } = new();
         public SamuraiCombatState Samurai { get; } = new();
         public ProfessionCombatState Profession { get; } = new();
         public BossCombatState Boss { get; } = new();
