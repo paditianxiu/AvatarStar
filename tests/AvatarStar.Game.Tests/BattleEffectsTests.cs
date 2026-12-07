@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Numerics;
 using System.Reflection;
 using AvatarStar.Server;
 using AvatarStar.Server.Game;
@@ -52,13 +53,33 @@ internal static class BattleEffectsTests
                 "learned skill activates at the invested level");
         }
 
+        CheckFirstShotEquipment();
+
+        var groundRocket = new WeaponExplosion(BlastKind.Rocket, 3, Vector3.Zero, 5f,
+            Vector3.UnitX, null, 0, false);
+        var close = groundRocket.ResolvePush(null, Vector3.Zero, new(.75f, 0, 0), .75f, 1f,
+            self: true, enemy: false, out _);
+        var farther = groundRocket.ResolvePush(null, Vector3.Zero, new(2.5f, 0, 0), 2.5f, 1f,
+            self: true, enemy: false, out _);
+        var closeRise = close.Y * close.Y / (2 * WeaponExplosion.CharacterGravity);
+        check(close.Y is >= 8f and <= 13f && closeRise <= 5f && farther.Y > 0f && farther.Y < close.Y,
+            "rocket self-launch caps final point-blank vertical velocity and loses lift with distance");
+        var overhead = groundRocket.ResolvePush(null, new(0, 1.9f, 0), new(1, 0, 0), 1f, 1f,
+            self: false, enemy: true, out _);
+        var ground = groundRocket.ResolvePush(null, Vector3.Zero, new(1, 0, 0), 1f, 1f,
+            self: false, enemy: true, out _);
+        check(ground.Y > overhead.Y && ground.X < overhead.X,
+            "rocket blast height trades horizontal impulse for lift independently of the damage falloff");
+
         var beforeRocketPackets = sent.Count;
         await FireSlotThree();
         check(Health(enemyUid) == 2300 && enemyPackets.Any(p => Opcode(p) == 113),
             "rocket fire relays to peers and waits for impact");
         await ReportImpact(enemyChannel, uid, 3, -2);
         await ReportImpact(source, uid, 3, float.NaN);
-        check(Health(enemyUid) == 2300, "peer or invalid projectile report cannot consume the blast");
+        await ReportImpact(source, uid, 3, 0);
+        check(Health(enemyUid) == 2300, "peer, invalid or zero rocket impact report cannot consume the blast");
+        await Task.Delay(65); // 2m at the recorded rocket speed, allowing muzzle and capture jitter.
         await ReportImpact(source, uid, 3, -2);
         var rocketPackets = sent.Skip(beforeRocketPackets).ToArray();
         var selfLaunch = rocketPackets.Single(p => IsBlastFor(p, uid, 3));
@@ -190,19 +211,23 @@ internal static class BattleEffectsTests
         SetPosition(allyUid, 103, 0, 3.5f);
         var beforeFallbackPackets = sent.Count;
         await FireSlotThree(x: 100, y: 0f, directionX: 1f);
-        await WaitForAsync(() => ExplosiveHits(3) > beforeFallback);
+        // 75m is the ray limit, so even the longest impact window has elapsed after 3.2s.
+        await Task.Delay(3200);
         await SyncMovement(source, 7, x: 100);
-        check(ExplosiveHits(3) == beforeFallback + 1 && !sent.Skip(beforeFallbackPackets).Any(p => IsBlastFor(p, uid, 3)),
-            "an unreported rocket resolves at the short fallback point without pushing its shooter");
+        check(ExplosiveHits(3) == beforeFallback && !sent.Skip(beforeFallbackPackets).Any(p => IsBlastFor(p, uid, 3)),
+            "an unreported rocket expires without damaging players or pushing its shooter");
         await ReportImpact(source, uid, 3, -3f);
-        check(ExplosiveHits(3) == beforeFallback + 1, "a rocket impact report after the fallback cannot deal damage twice");
+        check(ExplosiveHits(3) == beforeFallback, "an impact after the projectile expires cannot settle a blast");
 
         manager.TrySetGamePlayerHealth(room.RoomId, enemyUid, 2300, out _);
         SetPosition(enemyUid, 108);
         SetPosition(allyUid, 120);
         Equip(3, 12, 20152, "bow_01");
         var beforeBow = ExplosiveHits(3);
+        var beforeBowRelays = enemyPackets.Count(p => Opcode(p) == 113);
         await FireSlotThree(x: 100, y: .9f, directionX: 1f);
+        check(enemyPackets.Count(p => Opcode(p) == 113) == beforeBowRelays + 1 && Health(enemyUid) == 2300,
+            "bow releases on the received firing frame and keeps the explosion fuse separate");
         SetPosition(enemyUid, 116);
         await WaitForAsync(() => ExplosiveHits(3) > beforeBow);
         check(ExplosiveHits(3) == beforeBow + 1 && Health(enemyUid) < 2300,
@@ -235,16 +260,64 @@ internal static class BattleEffectsTests
             shieldFrames[2].Length == 14 && shieldFrames[2][8] == 8 &&
             BitConverter.ToSingle(shieldFrames[2], 10) > 0f && BitConverter.ToSingle(shieldFrames[2], 10) <= shieldBefore.ShieldSeconds,
             "self-blast preserves the active shield and resends its bar and effect using its remaining duration");
+        await CheckReloadAsync();
         manager.RemoveRoom(room.RoomId);
 
-        async Task FireSlotThree(float x = 0f, float y = 0f, float directionX = 0f)
+        async Task CheckReloadAsync()
+        {
+            Equip(1, 1, 20010, "smg_10");
+            Equip(3, 12, 20152, "bow_01");
+            SetPosition(uid, 100);
+            SetPosition(enemyUid, 125);
+            SetPosition(allyUid, 130);
+            var rifle = player.GetGameLoadoutItems().Single(i => i.Slot == 1);
+            var bow = player.GetGameLoadoutItems().Single(i => i.Slot == 3);
+            var initialRefills = sent.Count(p => Refills(p, rifle) || Refills(p, bow));
+            await Select(0);
+            await Invoke(source, "HandlePacket117GameReloadAsync", []);
+            await Select(2);
+            var bowStart = enemyPackets.Count(p => Opcode(p) == 113);
+            await FireSlotThree(100, 1, -1, slot: 3);
+            check(enemyPackets.Count(p => Opcode(p) == 113) == bowStart + 1,
+                "a different weapon can fire while the first slot is reloading");
+            await Invoke(source, "HandlePacket117GameReloadAsync", []);
+
+            var beforeBlocked = enemyPackets.Count(p => Opcode(p) == 113);
+            await Select(0);
+            await Invoke(source, "HandlePacket142GameReloadReadyAsync", [1]);
+            await FireSlotThree(100, 1, -1, slot: 1);
+            await Invoke(source, "HandlePacket117GameReloadAsync", []);
+            await Select(2);
+            await Invoke(source, "HandlePacket142GameReloadReadyAsync", [3]);
+            await FireSlotThree(100, 1, -1, slot: 3);
+            check(enemyPackets.Count(p => Opcode(p) == 113) == beforeBlocked &&
+                  sent.Count(p => Refills(p, rifle) || Refills(p, bow)) == initialRefills,
+                "switching and early reload-ready reports cannot refill or fire a gun or explosive projectile during reload");
+
+            await WaitForAsync(() => sent.Count(p => Refills(p, rifle) || Refills(p, bow)) >= initialRefills + 2);
+            check(sent.Count(p => Refills(p, rifle) || Refills(p, bow)) == initialRefills + 2,
+                "independent reloads finish once for their original equipment, even while another slot is selected");
+            await Invoke(source, "HandlePacket142GameReloadReadyAsync", [3]);
+            await FireSlotThree(100, 1, -1, slot: 3);
+            await Select(0);
+            await FireSlotThree(100, 1, -1, slot: 1);
+            check(enemyPackets.Count(p => Opcode(p) == 113) == beforeBlocked + 2 &&
+                  sent.Count(p => Refills(p, rifle) || Refills(p, bow)) == initialRefills + 2,
+                "firing resumes after reload and a duplicate completion does not refill again");
+
+            Task Select(byte slot) => Invoke(source, "HandlePacket120GameClientNotifyAsync", [slot]);
+            static bool Refills(byte[] packet, PlayerStore.PlayerState.GameLoadoutItem item) =>
+                Opcode(packet) == 143 && packet.Length > 10 && BitConverter.ToInt64(packet, 2) == item.ItemId;
+        }
+
+        async Task FireSlotThree(float x = 0f, float y = 0f, float directionX = 0f, byte slot = 3)
         {
             using var shot = new PacketWriter();
             shot.WriteByte(0);
             shot.WriteShort((short)(x * 256));
             shot.WriteShort((short)(y * 256));
             for (var i = 0; i < 3; i++) shot.WriteShort(0);
-            shot.WriteByte(3);
+            shot.WriteByte(slot);
             shot.WriteFloat(directionX);
             shot.WriteFloat(0);
             shot.WriteFloat(0);
@@ -256,6 +329,39 @@ internal static class BattleEffectsTests
         static async Task WaitForAsync(Func<bool> received)
         {
             for (var i = 0; i < 120 && !received(); i++) await Task.Delay(25);
+        }
+
+        void CheckFirstShotEquipment()
+        {
+            var writeEntry = typeof(PracticeRoomChannelProtocol).GetMethod("WriteGameEquipmentEntry", PrivateInstance)!;
+            foreach (var item in new PlayerStore.PlayerState.GameLoadoutItem[]
+            {
+                new(1, 2, 31, "bow_01", 1, "", 12, RefitLevel: 2, Sid: 20152),
+                new(1, 2, 32, "rpg_21", 3, "", 11, Sid: 20237),
+                new(1, 2, 33, "rpg_36", 4, "", 11, Sid: 1247),
+                new(1, 2, 34, "smg_10", 3, "", 1, Sid: 20010),
+                new(1, 2, 35, "grenadelauncher_01", 3, "", 14, Sid: 20352)
+            })
+            {
+                using var writer = new PacketWriter();
+                writeEntry.Invoke(source, [writer, item]);
+                var bytes = writer.ToBuffer();
+                var strings = new PacketReader(bytes.AsSpan(3).ToArray());
+                check(strings.TryReadString(out var resource) && resource == item.Resource && strings.TryReadString(out _),
+                    $"SC103 writes the correct resource and display fields for {item.Resource}");
+                var fields = bytes.AsSpan(bytes.Length - strings.Remaining);
+                var stats = PracticeRoomChannelProtocol.ResolveGameWeaponRuntimeStats(item);
+                check(BitConverter.ToSingle(fields) == stats.CoolDown &&
+                    BitConverter.ToSingle(fields[8..]) == (item.Subtype is 11 or 12 ? 0f : stats.FireTime) &&
+                    BitConverter.ToInt32(fields[12..]) == stats.AmmoOneClip,
+                    $"SC103 clears first-shot delay only for bow and rocket and keeps cooldown/ammo for {item.Resource}");
+                if (item.Subtype == 12)
+                    check(fields.Length == 51 && BitConverter.ToInt32(fields[20..]) == 1 &&
+                        fields[32] == 0 && fields[33] == 2 && fields[34] == 1 &&
+                        BitConverter.ToSingle(fields[35..]) == 2.5f && BitConverter.ToSingle(fields[39..]) == -45f &&
+                        BitConverter.ToSingle(fields[43..]) == 90f && BitConverter.ToSingle(fields[47..]) == 13.8f,
+                        "SC103 bow matches the reference field order, fuse and trajectory");
+            }
         }
 
         void Equip(int slot, int subtype, int sid, string resource)

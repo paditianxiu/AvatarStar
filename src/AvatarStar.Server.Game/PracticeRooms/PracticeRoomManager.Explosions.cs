@@ -224,8 +224,8 @@ internal sealed partial class PracticeRoomManager
                 var nativePush = channels.ContainsValue(victim.Uid) && !(self && explosion.Kind == BlastKind.Bow);
                 if (hasPush)
                 {
-                    if (self && nativePush && explosion.Kind is (BlastKind.Launcher or BlastKind.Rocket))
-                        victim.Fall.TrackCannonLaunch();
+                    if (nativePush && explosion.Kind is (BlastKind.Launcher or BlastKind.Rocket))
+                        victim.Fall.TrackCannonLaunch(feet.Y, push.Y, now);
                     else
                         victim.Fall.SuppressKnockback(now);
                 }
@@ -273,7 +273,7 @@ internal sealed partial class PracticeRoomManager
     {
         const int stepMs = 40;
         const float step = stepMs / 1000f;
-        const float characterGravity = 25f;
+        const float characterGravity = WeaponExplosion.CharacterGravity;
         const int landingEchoWindowMs = 160;
         var player = motion.Player;
         byte botTick = 0;
@@ -312,6 +312,12 @@ internal sealed partial class PracticeRoomManager
                         next.Y = fallbackFloor;
                         landed = true;
                     }
+                }
+                else if (map is not null && map.TryIntersectSegment(point + bodyOffset, next + bodyOffset,
+                             out var ceiling, out var ceilingNormal) && MathF.Abs(ceilingNormal.Y) > .35f)
+                {
+                    next.Y = MathF.Max(point.Y, ceiling.Y - bodyOffset.Y - .03f);
+                    velocity.Y = 0f;
                 }
 
                 var position = PracticeRoomChannelProtocol.BuildBlastPosition(next);

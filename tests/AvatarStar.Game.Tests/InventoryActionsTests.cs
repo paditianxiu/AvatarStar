@@ -6,6 +6,7 @@ using AvatarStar.Server.Game;
 using AvatarStar.Server.Game.Config;
 using AvatarStar.Server.Game.Resources;
 using AvatarStar.Server.Utilities;
+using Luaon.Linq;
 
 internal static class InventoryActionsTests
 {
@@ -13,6 +14,8 @@ internal static class InventoryActionsTests
 
     internal static async Task Run(SysAvatarPayloadConfig config, Action<bool, string> check)
     {
+        await CheckCharacterSelectionStatsAsync(config, check);
+
         var manager = new PracticeRoomManager();
         var store = new PlayerStore();
         var player = store.CreateCharacter(1, "测试角色", 0, config);
@@ -373,6 +376,59 @@ internal static class InventoryActionsTests
                 throw new InvalidOperationException("Failed to prepare test inventory");
             return player.Storages[type].Values.Single(item => item.Resource == resource && item.Pid == (player.NextPid - 1).ToString());
         }
+    }
+
+    private static async Task CheckCharacterSelectionStatsAsync(SysAvatarPayloadConfig config, Action<bool, string> check)
+    {
+        var store = new PlayerStore();
+        const long accountId = 441;
+        var roles = Enumerable.Range(0, 5)
+            .Select(occupation => store.CreateCharacter(accountId, $"Selection {occupation}", occupation, config))
+            .ToArray();
+        var equippedRole = roles[1];
+        var card = equippedRole.GetEquippedAvatarItem()!;
+        var bonuses = new Dictionary<string, double>
+        {
+            ["stamina"] = 12.5, ["cureQuantity"] = 8, ["recoveryCapacity"] = 7,
+            ["armor"] = 65, ["arp"] = 21
+        };
+        foreach (var storageType in new[] { 5, 6 })
+        {
+            equippedRole.Storages[storageType][card.Slot] = card with { Attributes = bonuses };
+        }
+        store.RememberCharacterSelection(accountId, equippedRole.Character.Id);
+        using var lobby = await LobbySocket.Connect(store, new PracticeRoomManager(), 0, accountId);
+        var response = await lobby.Rpc("player_list");
+        var payload = (LTable)LToken.Parse("{" + response.Replace('\n', ',') + "}");
+        var rows = (LTable)payload["characters"];
+        check(rows.Count == roles.Length && Number(payload["lastPid"]) == equippedRole.Character.Id,
+            "selector returns five roles and preserves the remembered character");
+
+        for (var i = 0; i < roles.Length; i++)
+        {
+            var role = roles[i];
+            var row = (LTable)rows[i + 1];
+            var baseForceKey = i == 4 ? "selectionPlayerForce" : "playerForce";
+            check(Number(row["id"]) == role.Character.Id && Number(row["occupation"]) == i &&
+                  Number(row[baseForceKey]) > 0 &&
+                  Number(row[baseForceKey]) + Number(row["weaponForce"]) == role.GetTotalBattleForce(),
+                $"selector returns numeric battle force for occupation {i}");
+            var equippedAttributes = role.GetEquippedAttributeTotals();
+            check(Number(row["life"]) == role.Character.MaxHealth &&
+                  bonuses.Keys.All(key => Number(row[key]) == 0 &&
+                      Number(row[key + "_p"]) == equippedAttributes.GetValueOrDefault(key)),
+                $"selector returns base health and the equipped bonuses for occupation {i}");
+        }
+
+        var equippedRow = (LTable)rows[2];
+        check(bonuses.All(bonus => Number(equippedRow[bonus.Key + "_p"]) >= bonus.Value),
+            "selector sends nonzero stamina, cure, recovery, armor and penetration from the equipped card");
+        check(((LTable)rows[5])["playerForce"] is null,
+            "Samurai leaves the legacy character selection conversion disabled");
+
+        static double Number(LToken token) => token is LValue { Value: long or int or double or float } value
+            ? Convert.ToDouble(value.Value)
+            : throw new InvalidOperationException("Expected a numeric selector field");
     }
 
     internal sealed class LobbySocket(Socket sender, Socket receiver, GameClient client) : IDisposable

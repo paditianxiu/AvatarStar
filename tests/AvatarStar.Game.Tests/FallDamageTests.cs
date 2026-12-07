@@ -26,11 +26,23 @@ internal static class FallDamageTests
         var (fallChannel, fallUid, local) = Connect(faller, 0, 0);
         var (enemyChannel, enemyUid, remote) = Connect(observer, 1, 256);
 
+        foreach (var (meters, damage) in new (float, int)[]
+        {
+            (12.65f, 0), (12.76f, 0), (13.54f, 30), (13.94f, 50), (14.86f, 80), (17.32f, 160),
+            (19.06f, 220), (20.53f, 280), (25.98f, 470), (29.95f, 610), (31.83f, 670), (48.50f, 1250), (60f, 1660)
+        })
+        {
+            check(PracticeRoomManager.CalculateFallDamage(meters) == damage, $"reference fall damage at {meters}m is {damage}");
+        }
+
         foreach (var meters in new[] { 0f, 7.99f, 12.65f, 12.76f, 200.01f, float.NaN, float.PositiveInfinity })
             await Report(fallChannel, meters);
         check(Health(fallUid) == 2000 && Health(enemyUid) == 2000 && remote.IsEmpty &&
               local.Count == 7 && local.All(p => Opcode(p) == 114), "safe and malformed fall reports only acknowledge the sender");
 
+        faller.Character = faller.Character with { Occupation = 1 };
+        faller.SetSkillLevel(7, 5);
+        manager.ConfigureProfessionSkills(room.RoomId, fallUid, faller);
         local.Clear();
         await Task.WhenAll(Report(fallChannel, 14.86f), Report(fallChannel, 14.86f));
         var hurt = local.Single(p => Opcode(p) == 120);
@@ -38,7 +50,7 @@ internal static class FallDamageTests
               hurt.SequenceEqual(new byte[] { 120, 0, 0, 0, 0x43, 1, fallUid, 0, 0, 0, 0, 0x80, 0x07, 0, 0 }) &&
               local.Count(p => Opcode(p) == 158 && p[2] == fallUid && BitConverter.ToInt32(p, 8) == 1920) == 1 &&
               local.All(p => Opcode(p) is 114 or 120 or 158),
-            "two 14.86m reports deal 80 damage once, and only the falling player receives SC120 and SC158");
+            "two 14.86m reports deal the full 80 damage even with Perseverance, scoped to the falling player");
 
         manager.ApplyProfessionShield(room.RoomId, enemyUid, 1, 0f);
         remote.Clear();
@@ -58,13 +70,32 @@ internal static class FallDamageTests
         tracking.Observe(8 * 256, 4, 2200, out _);
         check(tracking.Observe(8 * 256, 4, 2300, out _) is not null, "a stop after two downward samples creates a landing candidate");
         tracking.Observe(null, 0x10, 2330, out _);
-        check(tracking.Pending is null && tracking.DeviceUntil == 2730, "flight invalidates a pending landing and applies its grace window");
+        check(tracking.Pending is null && tracking.SuppressesBackDeviceReport(2330),
+            "flight invalidates a pending landing and ignores the raw fall report while supported");
         tracking.SuppressKnockback(3000);
         tracking.Observe(22 * 256, 4, 3100, out _);
         tracking.Observe(11 * 256, 4, 3200, out _);
         tracking.Observe(0, 4, 3300, out _);
         check(tracking.Observe(0, 4, 3400, out _) is null && tracking.KnockbackUntil == 9000,
             "position samples during blast knockback cannot accumulate falling distance or extend its grace window");
+
+        tracking.TrackCannonLaunch(20f, 13f, 9100);
+        tracking.Observe(20 * 256, 4, 10100, out _);
+        tracking.Observe((short)(19.75f * 256), 4, 10200, out _);
+        tracking.Observe(17 * 256, 4, 10300, out _);
+        tracking.Observe(12 * 256, 4, 10400, out _);
+        tracking.Observe(4 * 256, 4, 10500, out _);
+        check(tracking.Observe(4 * 256, 4, 10600, out _) is { Meters: 16f, CannonObservedMeters: 16f } &&
+              tracking.Observe((short)(4.2f * 256), 4, 10640, out var confirmed) is { Meters: 16f } && confirmed,
+            "cannon falls measure from the observed apex through a slow turn and confirm on landing rebound");
+        var prematureCannon = new PracticeRoomManager.FallTracking();
+        prematureCannon.TrackCannonLaunch(0f, 13f, 10000);
+        prematureCannon.CompleteLanding(new(0f, 10840, 0.17f), 10840);
+        check(prematureCannon.CannonReportSuppressedUntil > 11936,
+            "a premature cannon landing does not reopen the raw report path before the launch window ends");
+        tracking.GraceAfterServerMove(10700);
+        check(tracking.Pending is null && tracking.ServerMoveUntil == 11100 && !tracking.IsCannonFlight,
+            "a server move invalidates the old falling trajectory");
 
         await Task.Delay(825);
         local.Clear();
@@ -108,6 +139,7 @@ internal static class FallDamageTests
             "a lethal fall uses the normal respawn for both clients");
         await CheckNormalJumpAsync();
         await CheckCannonFallAsync();
+        await CheckBackDeviceFallAsync();
         manager.UnregisterGameChannel(room.RoomId, fallChannel, out _);
         manager.UnregisterGameChannel(room.RoomId, enemyChannel, out _);
 
@@ -117,12 +149,12 @@ internal static class FallDamageTests
             if (!manager.TryGetExplosionOwner(room, fallChannel, fallUid, out var owner, out _))
                 throw new InvalidOperationException("The cannon fall test requires a live shooter.");
 
-            async Task Launch(BlastKind kind)
+            async Task Launch(BlastKind kind, int height = 0)
             {
                 local.Clear();
                 remote.Clear();
-                manager.UpdateGamePosition(room.RoomId, fallUid, new(0, 0, 256, null, null, null, DateTimeOffset.UtcNow));
-                var blast = new WeaponExplosion(kind, 1, new(.6f, 0, 1), 5f, Vector3.UnitX, new Vector3(.6f, 0, 0), 0, false);
+                manager.UpdateGamePosition(room.RoomId, fallUid, new(0, (short)(height * 256), 256, null, null, null, DateTimeOffset.UtcNow));
+                var blast = new WeaponExplosion(kind, 1, new(.6f, height, 1), 5f, Vector3.UnitX, new Vector3(.6f, 0, 0), 0, false);
                 var result = await manager.ApplyWeaponExplosionAsync(owner, fallChannel, blast, 100, default);
                 if (!result.SelfPush || result.EnemyHits != 0 || !local.Any(p => Opcode(p) == 121))
                     throw new InvalidOperationException($"Expected a native {kind} self-launch without splash targets.");
@@ -133,35 +165,102 @@ internal static class FallDamageTests
             check(Health(fallUid) == 2000 && local.All(p => Opcode(p) != 120),
                 "grenade knockback still suppresses fall damage");
 
+            async Task Land(int peak, int floor, float reportedDrop)
+            {
+                await Task.Delay(25);
+                await Position(peak);
+                await Task.Delay(35);
+                await Position(floor + 8);
+                await Task.Delay(35);
+                await Position(floor);
+                await Report(fallChannel, reportedDrop);
+                check(Health(fallUid) == 2000 && local.All(p => Opcode(p) != 120),
+                    "a cannon landing report alone cannot apply damage before the movement settles");
+                await Task.Delay(35);
+                await Position(floor);
+                await Task.Delay(35);
+                await Position(floor);
+                await Report(fallChannel, reportedDrop);
+            }
+
             await Launch(BlastKind.Rocket);
+            var beforeLandingVitals = local.Count(p => Opcode(p) == 158);
+            await Land(18, 0, 17.81f);
+            check(Health(fallUid) == 2000 && Health(enemyUid) == 2000 && local.All(p => Opcode(p) != 120) &&
+                  local.Count(p => Opcode(p) == 158) == beforeLandingVitals + 1 && remote.All(p => Opcode(p) == 110),
+                "same-level rocket landing reconciles HP without charging the excess native animation height");
+
+            await Launch(BlastKind.Launcher, height: 16);
+            await Land(22, 0, 22f);
+            check(Health(fallUid) < 1880 && Health(enemyUid) == 2000 && local.Count(p => Opcode(p) == 120) == 1 &&
+                  remote.All(p => Opcode(p) == 110),
+                "a cannon launch off a platform keeps the real drop and only damages the landing player once");
+        }
+
+        async Task CheckBackDeviceFallAsync()
+        {
+            await Task.Delay(825);
+            manager.TrySetGamePlayerHealth(room.RoomId, fallUid, 2000, out _);
+            local.Clear();
+            remote.Clear();
+            await Position(28, device: true);
+            await Position(14, device: true);
+            await Position(null, device: true);
+            await Report(fallChannel, 14f);
+            check(Health(fallUid) == 2000 && local.All(p => Opcode(p) != 120),
+                "a glide down to 14m and an active-device fall report do not cause impact damage");
+
+            foreach (var height in new[] { 13, 11, 8, 4, 0, 0, 0 })
+            {
+                await Task.Delay(35);
+                await Position(height);
+            }
+            await Report(fallChannel, 28f);
+            check(Health(fallUid) == 1950 && Health(enemyUid) == 2000 && local.Count(p => Opcode(p) == 120) == 1 &&
+                  remote.All(p => Opcode(p) == 110),
+                "a 14m free fall after device flight deals 50 damage once, only to the landing player");
+
+            await Task.Delay(825);
+            local.Clear();
+            remote.Clear();
+            await Position(24, device: true);
+            await Task.Delay(35);
             await Position(16);
             await Task.Delay(35);
-            await Position(8);
-            await Task.Delay(35);
-            await Position(0);
-            check(Health(fallUid) == 2000 && local.All(p => Opcode(p) != 120),
-                "rocket self-push and in-flight motion do not deal damage before landing");
-            await Task.Delay(35);
-            await Position(0);
+            await Position(8, device: true);
+            foreach (var height in new[] { 7, 5, 2, 0, 0, 0 })
+            {
+                await Task.Delay(35);
+                await Position(height);
+            }
+            await Report(fallChannel, 24f);
+            check(Health(fallUid) == 1950 && Health(enemyUid) == 2000 && local.All(p => Opcode(p) != 120),
+                "resuming flight cancels the old descent and an 8m drop stays safe even with an inflated client report");
+
+            await Task.Delay(825);
+            local.Clear();
+            remote.Clear();
+            // 9511 C3, seq 20611–20626. The fall report precedes the first unflagged position.
+            foreach (var hex in new[] { "0E1665041C042D386AF38104", "0E1464049E032038", "0E146104F5021138",
+                         "0E1460045B020438", "0E145D049101F537", "10145B04B500E637" })
+            {
+                await Task.Delay(33);
+                await ReplayPosition(hex);
+            }
+            await Report(fallChannel, BitConverter.ToSingle(Convert.FromHexString("AC9B7441")));
+            check(Health(fallUid) == 1950, "a late flagged descent report waits for landing coordinates");
+            await ReplayPosition("0705125A045300DE37");
+            await ReplayPosition("04050257045300D837");
             using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2)))
             {
-                while (!local.Any(p => Opcode(p) == 120) && !timeout.IsCancellationRequested) await Task.Delay(15);
+                while (!local.Any(p => Opcode(p) == 158) && !timeout.IsCancellationRequested) await Task.Delay(15);
             }
-            await Report(fallChannel, 16f);
-            check(Health(fallUid) == 1880 && Health(enemyUid) == 2000 && local.Count(p => Opcode(p) == 120) == 1 &&
-                  remote.All(p => Opcode(p) == 110),
-                "rocket fall tracking supersedes earlier grenade grace and deducts 120 once for a 16m landing");
+            check(Health(fallUid) == 1860 && Health(enemyUid) == 2000 && local.Count(p => Opcode(p) == 120) == 1 &&
+                remote.All(p => Opcode(p) == 110), "captured back-device landing uses the 15.288m report and deals 90 damage once");
 
-            await Task.Delay(610);
-            await Launch(BlastKind.Launcher);
-            await Report(fallChannel, 10f);
-            check(Health(fallUid) == 1880 && local.All(p => Opcode(p) != 120),
-                "a low self-launch landing stays below the safe fall threshold");
-            await Launch(BlastKind.Launcher);
-            await Report(fallChannel, 20f);
-            await Report(fallChannel, 20f);
-            check(Health(fallUid) == 1620 && Health(enemyUid) == 2000 && local.Count(p => Opcode(p) == 120) == 1 && remote.IsEmpty,
-                "the client's launcher landing report deducts 260 once and reaches only the shooter");
+            Task ReplayPosition(string hex) =>
+                (Task)typeof(PracticeRoomChannelProtocol).GetMethod("HandlePacket105GameSyncAsync", Private)!
+                    .Invoke(fallChannel, [new PacketReader(Convert.FromHexString(hex))])!;
         }
 
         async Task CheckNormalJumpAsync()
@@ -260,14 +359,17 @@ internal static class FallDamageTests
             (Task)typeof(PracticeRoomChannelProtocol).GetMethod("HandlePacket113GameActionScalarAsync", Private)!
                 .Invoke(channel, [new PacketReader(BitConverter.GetBytes(meters))])!;
 
-        Task Position(int height)
+        Task Position(int? height, bool device = false)
         {
             using var writer = new PacketWriter();
             writer.WriteByte(1);
-            writer.WriteByte(4);
-            writer.WriteShort(0);
-            writer.WriteShort((short)(height * 256));
-            writer.WriteShort(256);
+            writer.WriteByte((byte)((height.HasValue ? 4 : 0) | (device ? 0x10 : 0)));
+            if (height is { } y)
+            {
+                writer.WriteShort(0);
+                writer.WriteShort((short)(y * 256));
+                writer.WriteShort(256);
+            }
             return (Task)typeof(PracticeRoomChannelProtocol).GetMethod("HandlePacket105GameSyncAsync", Private)!
                 .Invoke(fallChannel, [new PacketReader(writer.ToBuffer().ToArray())])!;
         }

@@ -1997,6 +1997,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         _silentLoadoutHudRefreshRetriesRemaining = 0;
         _currentWeaponSlot = 0;
         _previousWeaponSlot = 0;
+        ClearWeaponReloads();
         _knownGamePlayerUids.Clear();
         _openSkillAbilityIds.Clear();
         Volatile.Write(ref _bossStageEntitiesSent, 0);
@@ -2321,6 +2322,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         _silentLoadoutHudRefreshRetriesRemaining = 0;
         _currentWeaponSlot = 0;
         _previousWeaponSlot = 0;
+        ClearWeaponReloads();
         _knownGamePlayerUids.Clear();
         _openSkillAbilityIds.Clear();
         Volatile.Write(ref _bossStageEntitiesSent, 0);
@@ -4205,6 +4207,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         _practiceRoomManager.ConfigureBattlePlayer(_currentGameRoom.RoomId, _localGameUid,
             ResolveGameTeamId(localMember), localPlayerState);
         _professionSkillCasts.ClearPending();
+        ClearWeaponReloads();
         UpdateLocalGameSpawnPosition(_currentGameRoom, overwriteExisting: true, "packet162");
 
         await SendPacket111GameSpawnAsync(_currentGameRoom);
@@ -4354,7 +4357,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             await SendPacket110GameMovementAsync(movement);
         }
 
-        if (!blastMotionActive && (movementSample.HasPosition || (flags & 0x10) != 0))
+        if (!blastMotionActive && (movementSample.HasPosition || (flags & PracticeRoomManager.BackDeviceMovementFlag) != 0))
         {
             await _practiceRoomManager.ObserveGameFallAsync(room, this, movement.Uid,
                 movementSample.HasPosition ? movementSample.PositionYRaw : null, flags, sampleAt);
@@ -4489,6 +4492,14 @@ internal sealed partial class PracticeRoomChannelProtocol
         }
 
         var slotOneBased = ResolveShootSlotOneBased(poseState);
+        var weaponItem = ResolveLocalLoadoutItem(slotOneBased);
+        if (weaponItem is not { ItemType: (byte)ShopItemDatabase.ItemType.Equipment }) return;
+        if (IsWeaponReloading(weaponItem))
+        {
+            Log.Information("Shot blocked during reload uid={Uid} slot={Slot} weapon={Weapon}",
+                _localGameUid, slotOneBased, weaponItem.Resource);
+            return;
+        }
         UpdateLocalGamePositionFromActionPose(originX, originY, originZ, facing0Raw, facing1Raw);
         var shoot = new PracticeRoomManager.GameShootAction(
             _localGameUid,
@@ -4503,8 +4514,6 @@ internal sealed partial class PracticeRoomChannelProtocol
             vectorY,
             vectorZ,
             DateTimeOffset.UtcNow);
-        var weaponItem = ResolveLocalLoadoutItem(slotOneBased);
-        if (weaponItem is not { ItemType: (byte)ShopItemDatabase.ItemType.Equipment }) return;
         var clientTargetUid = ResolveClientShootTargetUid(optionalTag, optionalValue);
         if (IsHeavyProjectileWeapon(weaponItem) || IsArrowProjectileWeapon(weaponItem))
         {
@@ -4589,7 +4598,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     private async Task HandlePacket117GameReloadAsync(PacketReader reader)
     {
-        if (_currentGameRoom is null)
+        if (_currentGameRoom is not { } room)
         {
             Log.Warning("Channel packet117 <- {Remote}: reload ignored, no active game room", _remoteLabel);
             return;
@@ -4606,21 +4615,20 @@ internal sealed partial class PracticeRoomChannelProtocol
                 Convert.ToHexString(trailingPayload ?? Array.Empty<byte>()));
         }
 
-        var slotOneBased = ResolveCurrentReloadReadySlot();
-        var ammoRefreshSent = await SendLocalReloadReadyAsync(slotOneBased, "packet117-reload");
-        var broadcastCount = await _practiceRoomManager.BroadcastGameReloadActionAsync(
-            _currentGameRoom.RoomId,
-            this,
-            _localGameUid,
-            (byte)(slotOneBased - 1));
+        var slot = ResolveCurrentReloadReadySlot();
+        if (ResolveLocalLoadoutItem(slot) is not { } item ||
+            IsKnifeRearmGameEquipmentItem(item) || NormalizeGameEquipmentSubtype(item.Subtype) == 10 ||
+            !_practiceRoomManager.TryGetExplosionOwner(room, this, _localGameUid, out var owner, out _)) return;
 
-        Log.Information(
-            "Channel packet117 <- {Remote}: reload uid={Uid}; packet143 local ammo refresh sent={AmmoRefreshSent}; packet175 local ack sent slot={Slot}; broadcastCount={BroadcastCount}",
-            _remoteLabel,
-            _localGameUid,
-            ammoRefreshSent,
-            slotOneBased,
-            broadcastCount);
+        var reload = BeginWeaponReload(owner, item);
+        if (reload is null) return;
+        _ = FinishWeaponReloadAfterDelayAsync(reload);
+
+        // 175 acknowledges the slot's reload animation. Only the timer may refill the clip.
+        await SendPacket175GameReloadReadyAsync(slot, "packet117-reload-start");
+        await _practiceRoomManager.BroadcastGameReloadActionAsync(room.RoomId, this, owner.Uid, (byte)(slot - 1));
+        Log.Information("Reload started uid={Uid} slot={Slot} weapon={Weapon} durationMs={Duration}",
+            owner.Uid, slot, item.Resource, reload.DurationMs);
     }
 
     private async Task HandlePacket118GameDropWeaponAsync(PacketReader reader)
@@ -4684,31 +4692,15 @@ internal sealed partial class PracticeRoomChannelProtocol
             return;
         }
 
-        var slotOneBased = reader.TryReadByte(out var clientSlot) && clientSlot > 0
+        var slot = reader.TryReadByte(out var clientSlot) && clientSlot > 0
             ? clientSlot
             : ResolveCurrentReloadReadySlot();
+        if (slot > ClientWeaponSlotCount || reader.Remaining != 0 || ResolveLocalLoadoutItem(slot) is not { } item) return;
 
-        if (reader.Remaining > 0)
-        {
-            var trailingBytes = reader.Remaining;
-            reader.TryReadFixedBytes(trailingBytes, out var trailingPayload);
-            Log.Verbose(
-                "Channel packet142 <- {Remote}: reload-ready slot={Slot} trailingBytes={TrailingBytes} hex={PayloadHex}",
-                _remoteLabel,
-                slotOneBased,
-                trailingBytes,
-                Convert.ToHexString(trailingPayload ?? Array.Empty<byte>()));
-        }
-
-        slotOneBased = (byte)Math.Clamp((int)slotOneBased, 1, ClientWeaponSlotCount);
-        var ammoRefreshSent = await SendLocalReloadReadyAsync(slotOneBased, "packet142-reload-ready");
-
-        Log.Information(
-            "Channel packet142 <- {Remote}: reload-ready uid={Uid}; packet143 local ammo refresh sent={AmmoRefreshSent}; packet175 local ack sent slot={Slot}",
-            _remoteLabel,
-            _localGameUid,
-            ammoRefreshSent,
-            slotOneBased);
+        // This notification is advisory. Both early and repeated reports leave the
+        // pending refill to the original CS117 deadline, or the grenade rearm timer.
+        if (!IsWeaponReloading(item) && NormalizeGameEquipmentSubtype(item.Subtype) != 10)
+            await SendPacket175GameReloadReadyAsync(slot, "packet142-reload-ack");
     }
 
     private async Task HandlePacket143GameActionStateAsync(PacketReader reader)
@@ -7110,6 +7102,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         string trigger)
     {
         _knownGamePlayerUids.Add(_localGameUid);
+        ClearWeaponReloads();
         UpdateLocalGameSpawnPosition(room, overwriteExisting: true, trigger);
         return SendPacket111GameSpawnAsync(room, trigger);
     }
@@ -7253,6 +7246,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         var sentCount = 0;
         foreach (var item in loadoutItems.Where(IsSupportedGameEquipmentItem).OrderBy(item => item.Slot))
         {
+            if (IsWeaponReloading(item) || IsGrenadeRearming(item)) continue;
             await SendPacket143GameLoadoutItemRefreshAsync(item, trigger);
             sentCount++;
         }
@@ -7820,8 +7814,10 @@ internal sealed partial class PracticeRoomChannelProtocol
                 WriteThrowableExplosiveEquipmentPayload(writer, item);
                 break;
             case 11:
-            case 12:
                 WriteExplosiveProjectileEquipmentPayload(writer, item);
+                break;
+            case 12:
+                WriteBowEquipmentPayload(writer, item);
                 break;
             case 14:
                 WriteGrenadeLauncherEquipmentPayload(writer, item);
@@ -7931,6 +7927,28 @@ internal sealed partial class PracticeRoomChannelProtocol
         writer.WriteFloat(stats.OwnerType);
         writer.WriteFloat(stats.TrajectoryValue);
         writer.WriteFloat(stats.ExplodeParticleHasBuff);
+    }
+
+    private void WriteBowEquipmentPayload(PacketWriter writer, PlayerStore.PlayerState.GameLoadoutItem item)
+    {
+        var stats = ResolveGameWeaponRuntimeStatsForClient(item);
+        WriteGameEquipmentCommonPayload(writer, item);
+        writer.WriteFloat(stats.FireTime);
+        writer.WriteInt(stats.AmmoOneClip);
+        writer.WriteFloat(stats.ShotSpread);
+        // SC103 bow_01 uses three ints and a byte before the upgrade and grade bytes.
+        writer.WriteInt(stats.ShootBulletCount);
+        writer.WriteInt(0);
+        writer.WriteInt(0);
+        writer.WriteByte(0);
+        writer.WriteByte((byte)Math.Clamp(item.RefitLevel, 0, byte.MaxValue));
+        writer.WriteByte(item.Grade);
+
+        // Projectile parameters from the retail bow equipment entry.
+        writer.WriteFloat(stats.ExplodeTime);
+        writer.WriteFloat(-45f);
+        writer.WriteFloat(90f);
+        writer.WriteFloat(13.8f);
     }
 
     private void WriteThrowableExplosiveEquipmentPayload(
@@ -8294,6 +8312,10 @@ internal sealed partial class PracticeRoomChannelProtocol
     {
         var stats = ResolveGameWeaponRuntimeStats(item);
         var ammoOneClip = ResolveAmmoOneClipForClient(item);
+        // On the single-shot rocket and bow this equipment field gates the initial shot.
+        // The ordinary weapon time floor still applies to server-side timing.
+        if (NormalizeGameEquipmentSubtype(item.Subtype) is 11 or 12)
+            stats = stats with { FireTime = 0f };
 
         // 应用射速覆盖
         if (_setWeaponFireTimeOverridesByItemId.TryGetValue(item.ItemId, out var overriddenFireTime))

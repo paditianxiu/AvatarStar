@@ -105,6 +105,11 @@ internal sealed class ProfessionCombatState
     {
         var reduction = AtLevel(PerseverancePercent, PerseveranceLevel);
         damage = Math.Max(1, (int)((long)damage * (100 - reduction) / 100));
+        return AbsorbWithShield(damage, now);
+    }
+
+    internal int AbsorbWithShield(int damage, long now)
+    {
         if (ShieldUntil <= now || ShieldHealth <= 0) return damage;
 
         var absorbed = Math.Min(damage, ShieldHealth);

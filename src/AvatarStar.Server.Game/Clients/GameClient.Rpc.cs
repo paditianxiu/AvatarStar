@@ -1911,13 +1911,31 @@ internal partial class GameClient
                     var c = characters[i];
                     var player = _playerStore.GetOrCreate(c.Id);
                     var equippedAvatar = player.GetEquippedAvatarItem();
+                    var force = player.GetBattleForceTotals();
+                    var attributes = player.GetEquippedAttributeTotals();
+                    var isSamurai = c.Occupation == 4;
                     characterObjects[i] = new
                     {
                         id = c.Id,
                         name = c.Name,
                         level = c.Level,
                         occupation = c.Occupation,
-                        battleForce = player.GetTotalBattleForce().ToString(CultureInfo.InvariantCulture),
+                        battleForce = (force.BaseBattle + force.EquipmentBattle).ToString(CultureInfo.InvariantCulture),
+                        // The original selector's stamina conversion only supports occupations 0–3.
+                        playerForce = isSamurai ? (int?)null : force.BaseBattle,
+                        selectionPlayerForce = isSamurai ? force.BaseBattle : (int?)null,
+                        weaponForce = force.EquipmentBattle,
+                        life = Math.Max(1000, c.MaxHealth),
+                        stamina = 0,
+                        stamina_p = attributes.GetValueOrDefault("stamina"),
+                        cureQuantity = 0,
+                        cureQuantity_p = attributes.GetValueOrDefault("cureQuantity"),
+                        recoveryCapacity = 0,
+                        recoveryCapacity_p = attributes.GetValueOrDefault("recoveryCapacity"),
+                        armor = 0,
+                        armor_p = attributes.GetValueOrDefault("armor"),
+                        arp = 0,
+                        arp_p = attributes.GetValueOrDefault("arp"),
                         // Fields required by `scripts/select_character.lua` UI logic.
                         freezeTime = -1,
                         isColseRole = false,
@@ -1929,8 +1947,11 @@ internal partial class GameClient
                     };
                 }
 
-                var walletCharacter = characters.FirstOrDefault(character => character.Id == _activeRoleId)
+                var lastSelectedCharacterId = _playerStore.GetLastSelectedCharacterId(_accountId);
+                var preferredCharacter = characters.FirstOrDefault(character => character.Id == lastSelectedCharacterId)
                     ?? characters.FirstOrDefault();
+                var walletCharacter = characters.FirstOrDefault(character => character.Id == _activeRoleId)
+                    ?? preferredCharacter;
                 var mb = walletCharacter is null ? 0 : _playerStore.GetOrCreate(walletCharacter.Id).Mb;
                 var charactersLua = LuaSerializer.Serialize(characterObjects);
                 writer.WriteString(
@@ -1944,7 +1965,7 @@ internal partial class GameClient
                     "bannedReason = \"\"\n" +
                     "sysTimeNow = 0\n" +
                     "characters = " + charactersLua + "\n" +
-                    "lastPid = 0");
+                    $"lastPid = {preferredCharacter?.Id ?? 0}");
                 await SendAsync(writer);
                 return;
             }

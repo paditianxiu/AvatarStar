@@ -12,7 +12,12 @@ internal static class BlastKindExtensions
 internal readonly record struct WeaponExplosion(BlastKind Kind, byte Slot, Vector3 Center, float Radius,
     Vector3 ShotDirection, Vector3? ReportedDisplacement, byte AttachedUid, bool ExcludeShooter)
 {
+    internal const float CharacterGravity = 16.9f;
     private const float WallProbeDistance = 1.2f;
+    // Captured cannon and grenade self-launches top out around 12.5 m/s. Reserve a little
+    // headroom and cap the final velocity, including point-blank ground and wall bonuses.
+    private const float SelfLaunchSpeedCap = 13f;
+    private const float WallHorizontalSpeedCap = 2.9f;
 
     internal Vector3 ResolvePush(AiNavigation? map, Vector3 center, Vector3 feet, float distance, float wallFactor,
         bool self, bool enemy, out string? suppression)
@@ -84,10 +89,10 @@ internal readonly record struct WeaponExplosion(BlastKind Kind, byte Slot, Vecto
         if (self && Kind == BlastKind.Bow)
         {
             var airScale = ReportedDisplacement is null && center.Y - feet.Y > 1.2f ? .35f : 1f;
-            return ToPush(direction, horizontal * airScale, lift * airScale);
+            return ToPush(direction, horizontal * airScale * wallFactor, lift * airScale * wallFactor);
         }
 
-        var liftFalloff = self && Kind != BlastKind.Launcher ? falloff : Kind switch
+        var liftFalloff = self ? falloff : Kind switch
         {
             BlastKind.Grenade => 1f,
             BlastKind.Launcher => falloff * falloff,
@@ -101,10 +106,11 @@ internal readonly record struct WeaponExplosion(BlastKind Kind, byte Slot, Vecto
             lift *= 1.3f;
         }
         if (self && Kind == BlastKind.Rocket) lift *= 1.3f;
-        if (self && nearWall && Kind is BlastKind.Launcher or BlastKind.Rocket)
+        if (self)
         {
-            horizontal = Math.Clamp(horizontal, -2.9f, 2.9f);
-            lift = Math.Clamp(lift, -13f, 13f);
+            // Height is proportional to velocity squared, so the height ceiling falls off linearly.
+            lift = Math.Clamp(lift, 0f, SelfLaunchSpeedCap * MathF.Sqrt(falloff));
+            if (nearWall) horizontal = MathF.Min(horizontal, WallHorizontalSpeedCap);
         }
         return ToPush(direction, horizontal, lift);
     }

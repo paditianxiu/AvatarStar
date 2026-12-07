@@ -10,6 +10,11 @@ internal sealed partial class PracticeRoomChannelProtocol
     private const float MaxReportedBlastTravel = 120f;
     private const float GrenadeGravity = 4.9f;
     private const int ImpactReportGraceMs = 120;
+    private const int RocketMinimumImpactWindowMs = 150;
+    private const float RocketFlightSpeed = 25.3f;
+    private const int RocketEarlyImpactWindowMs = 60;
+    private const float RocketEarlyImpactTolerance = .6f;
+    private const float BowFlightSpeed = 360f;
     private const int LauncherDetonateReportMs = 40;
     private const int LauncherFuseReportLeadMs = 250;
     private const int LauncherDetonateCommand = 0x40;
@@ -21,7 +26,7 @@ internal sealed partial class PracticeRoomChannelProtocol
     private sealed record PendingExplosion(PracticeRoomManager.ExplosionOwner Owner,
         PlayerStore.PlayerState.GameLoadoutItem Item, BlastKind Kind, Vector3 Origin, Vector3 Direction,
         Vector3 EstimatedCenter, int DelayMs, byte AttachedUid = 0, bool ExcludeShooter = false,
-        Vector3 ThrowVelocity = default, float ThrowTime = 0f)
+        Vector3 ThrowVelocity = default, float ThrowTime = 0f, int EarliestDetonationMs = 0)
     {
         public byte Slot => Item.Slot;
         public long LaunchedAt { get; } = Environment.TickCount64;
@@ -74,18 +79,31 @@ internal sealed partial class PracticeRoomChannelProtocol
             ActionPoseRawToWorldCoordinate(shot.OriginYRaw), ActionPoseRawToWorldCoordinate(shot.OriginZRaw));
         var hitRule = ResolveGameWeaponHitRule(item);
         var aim = _practiceRoomManager.ResolveExplosionAim(owner, shot, origin, kind, hitRule.MaxRange, clientTargetUid);
-        var speed = kind switch { BlastKind.Launcher => LauncherFlightSpeed, BlastKind.Rocket => 25.3f, BlastKind.Bow => 360f, _ => 45f };
+        var speed = kind switch { BlastKind.Launcher => LauncherFlightSpeed, BlastKind.Rocket => RocketFlightSpeed, BlastKind.Bow => BowFlightSpeed, _ => 45f };
         var fuse = aim.Missed && !kind.IsArrow() ? .6f : Vector3.Distance(origin, aim.Center) / speed;
         if (kind == BlastKind.Launcher)
             fuse = ResolveGameWeaponRuntimeStatsForClient(item).ExplodeTime;
         else if (kind.IsArrow() && TryGetWeaponTipNumber(item, "explodeTime", out var configured) && configured > 0f)
             fuse = configured;
+        var fuseMs = (int)MathF.Ceiling(Math.Clamp(fuse, 0f, 30f) * 1000f);
+        var waitMs = fuseMs + ImpactReportGraceMs;
+        if (kind == BlastKind.Rocket)
+        {
+            // Give the real projectile time to hit even when the estimated ray
+            // intersects a nearby wall that the projectile did not actually hit.
+            var travelMs = Math.Clamp(hitRule.MaxRange, 12f, 75f) / speed * 1000f;
+            waitMs = Math.Max(RocketMinimumImpactWindowMs, (int)travelMs + ImpactReportGraceMs);
+        }
         var pending = new PendingExplosion(owner, item, kind, origin, aim.Direction, aim.Center,
-            (int)(Math.Clamp(fuse, .05f, 30f) * 1000) + ImpactReportGraceMs, kind.IsArrow() ? aim.TargetUid : (byte)0,
-            ExcludeShooter: aim.Missed && (kind is BlastKind.Rocket || kind.IsArrow()));
+            waitMs, kind.IsArrow() ? aim.TargetUid : (byte)0,
+            ExcludeShooter: aim.Missed && (kind is BlastKind.Rocket || kind.IsArrow()),
+            EarliestDetonationMs: kind.IsArrow() ? fuseMs : 0);
         if (!ArmExplosion(pending)) return;
-        var sent = await _practiceRoomManager.BroadcastGameShootAsync(room.RoomId, this, shot);
+        // CS106 is the firing frame. Arm and start the flight clock on that frame,
+        // independently of the time it takes to send the animation to peers.
+        var relay = _practiceRoomManager.BroadcastGameShootAsync(room.RoomId, this, shot);
         _ = RunDelayedExplosionAsync(pending);
+        var sent = await relay;
         Log.Information("Channel packet106 <- {Remote}: armed projectile uid={Uid} slot={Slot} resource={Resource} peers={Peers}",
             _remoteLabel, shot.Uid, item.Slot, item.Resource, sent);
     }
@@ -132,12 +150,21 @@ internal sealed partial class PracticeRoomChannelProtocol
     {
         try
         {
-            await Task.Delay(manualDetonation ? LauncherDetonateReportMs : pending.DelayMs);
+            var deadline = manualDetonation
+                ? pending.DetonateRequestedAt!.Value + LauncherDetonateReportMs
+                : pending.LaunchedAt + pending.DelayMs;
+            var remaining = deadline - Environment.TickCount64;
+            if (remaining > 0) await Task.Delay((int)remaining);
             lock (_explosionLock)
             {
                 // A queued right-click has its own report window. Only one path may take a shell.
                 if (!manualDetonation && pending.DetonateRequestedAt.HasValue) return;
                 if (!_pendingExplosions.Remove(pending)) return;
+            }
+            if (pending.Kind == BlastKind.Rocket && pending.ReportedDisplacement is null)
+            {
+                Log.Debug("Rocket impact expired uid={Uid} slot={Slot}", pending.Owner.Uid, pending.Slot);
+                return;
             }
             await ExplodeAsync(pending);
         }
@@ -172,6 +199,13 @@ internal sealed partial class PracticeRoomChannelProtocol
             previous = next;
         }
         return center;
+    }
+
+    private bool IsGrenadeRearming(PlayerStore.PlayerState.GameLoadoutItem item)
+    {
+        if (NormalizeGameEquipmentSubtype(item.Subtype) != 10) return false;
+        lock (_explosionLock)
+            return _grenadeReadyAt.Any(entry => entry.Key.Item2 == item.Slot && entry.Value > Environment.TickCount64);
     }
 
     private async Task RearmGrenadeAsync(PendingExplosion pending, int rearmMs)
@@ -234,8 +268,18 @@ internal sealed partial class PracticeRoomChannelProtocol
                 return false;
             }
             if (pending is null || pending.ReportedDisplacement is not null) return false;
+            var ageMs = Environment.TickCount64 - pending.LaunchedAt;
+            if (pending.Kind == BlastKind.Rocket)
+            {
+                var distance = displacement.Length();
+                // An old impact report can arrive just after a weapon switch and another shot.
+                // Keep the new shot armed unless the early impact is physically reachable.
+                if (distance < .0001f || (ageMs < RocketEarlyImpactWindowMs &&
+                    distance > RocketFlightSpeed * ageMs / 1000f + RocketEarlyImpactTolerance)) return false;
+            }
             pending.ReportedDisplacement = displacement;
-            if (pending.Kind.IsArrow()) return true;
+            if (pending.Kind.IsArrow() && ageMs < pending.EarliestDetonationMs)
+                return true;
             _pendingExplosions.Remove(pending);
         }
         await ExplodeAsync(pending);
@@ -250,7 +294,10 @@ internal sealed partial class PracticeRoomChannelProtocol
         var item = pending.Item;
         var displacement = pending.ReportedDisplacement;
         var center = pending.EstimatedCenter;
-        if (displacement is { } delta && pending.AttachedUid == 0)
+        // A short bow notify may carry only a direction. Keep the estimated ray point
+        // in that case so a distant shot cannot become a point-blank self-launch.
+        if (displacement is { } delta && pending.AttachedUid == 0 &&
+            (!pending.Kind.IsArrow() || delta.LengthSquared() >= .25f))
         {
             center = pending.Origin - delta;
             if (pending.Kind == BlastKind.Grenade)
@@ -266,7 +313,8 @@ internal sealed partial class PracticeRoomChannelProtocol
         }
         var radius = ResolveExplosionRadius(item, pending.Kind);
         var explosion = new WeaponExplosion(pending.Kind, pending.Slot, center, radius, pending.Direction,
-            displacement, pending.AttachedUid, (displacement is null || pending.Kind.IsArrow()) && pending.ExcludeShooter);
+            displacement, pending.AttachedUid, pending.ExcludeShooter &&
+            (displacement is null || (pending.Kind.IsArrow() && displacement.Value.LengthSquared() < .25f)));
         var (enemyHits, selfPush) = await _practiceRoomManager.ApplyWeaponExplosionAsync(pending.Owner, this,
             explosion, ResolveGameWeaponDamage(item), ResolveGameWeaponHitRule(item));
         Log.Information("Weapon explosion {Resource} uid={Uid} slot={Slot} center={Center} radius={Radius} reported={Reported} enemyHits={EnemyHits} selfPush={SelfPush}",

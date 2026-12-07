@@ -11,6 +11,7 @@ internal sealed partial class PlayerStore
     private readonly object _lock = new();
     private readonly Dictionary<int, PlayerState> _players = new();
     private readonly Dictionary<long, HashSet<int>> _characterIdsByAccount = new();
+    private readonly Dictionary<long, int> _lastSelectedCharacterByAccount = new();
     private int _nextCharacterId = 1;
 
     public void LoadAccount(long accountId, PlayerStoreSnapshot? snapshot)
@@ -43,6 +44,11 @@ internal sealed partial class PlayerStore
             }
 
             _characterIdsByAccount[accountId] = characterIds;
+            _lastSelectedCharacterByAccount.Remove(accountId);
+            if (snapshot is { LastSelectedCharacterId: > 0 } && characterIds.Contains(snapshot.LastSelectedCharacterId))
+            {
+                _lastSelectedCharacterByAccount[accountId] = snapshot.LastSelectedCharacterId;
+            }
             _nextCharacterId = Math.Max(_nextCharacterId, _players.Keys.DefaultIfEmpty(0).Max() + 1);
         }
     }
@@ -63,9 +69,11 @@ internal sealed partial class PlayerStore
                 ? ids
                 : new HashSet<int>();
 
+            var lastSelectedCharacterId = _lastSelectedCharacterByAccount.GetValueOrDefault(accountId);
             return new PlayerStoreSnapshot
             {
                 NextCharacterId = Math.Max(_nextCharacterId, _players.Keys.DefaultIfEmpty(0).Max() + 1),
+                LastSelectedCharacterId = lastSelectedCharacterId == excludedCharacterId ? 0 : lastSelectedCharacterId,
                 Players = characterIds
                     .Where(characterId => characterId != excludedCharacterId)
                     .Select(characterId => _players.TryGetValue(characterId, out var player) ? player : null)
@@ -115,6 +123,25 @@ internal sealed partial class PlayerStore
             return characterId is > 0 and <= int.MaxValue &&
                    _characterIdsByAccount.TryGetValue(accountId, out var characterIds) &&
                    characterIds.Contains((int)characterId) && _players.ContainsKey((int)characterId);
+        }
+    }
+
+    public int GetLastSelectedCharacterId(long accountId)
+    {
+        lock (_lock)
+        {
+            return _lastSelectedCharacterByAccount.GetValueOrDefault(accountId);
+        }
+    }
+
+    public void RememberCharacterSelection(long accountId, long characterId)
+    {
+        lock (_lock)
+        {
+            if (OwnsCharacter(accountId, characterId))
+            {
+                _lastSelectedCharacterByAccount[accountId] = (int)characterId;
+            }
         }
     }
 
@@ -315,6 +342,11 @@ internal sealed partial class PlayerStore
                 !characterIds.Remove(characterId))
             {
                 return false;
+            }
+
+            if (_lastSelectedCharacterByAccount.GetValueOrDefault(accountId) == characterId)
+            {
+                _lastSelectedCharacterByAccount.Remove(accountId);
             }
 
             return _players.Remove(characterId);

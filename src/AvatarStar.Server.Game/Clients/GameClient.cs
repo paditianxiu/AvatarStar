@@ -474,6 +474,7 @@ internal partial class GameClient : Client, IDisconnectAwareClient
 
         DumpPacket("C->S", RemoteEndPoint, reader.DataSpan);
 
+        long? selectedCharacterId = null;
         switch (_state)
         {
             case ProtocolState.AwaitHandshake:
@@ -490,7 +491,7 @@ internal partial class GameClient : Client, IDisconnectAwareClient
 
             case ProtocolState.Connected:
             {
-                await HandleConnected(reader);
+                selectedCharacterId = await HandleConnected(reader);
                 break;
             }
 
@@ -509,7 +510,7 @@ internal partial class GameClient : Client, IDisconnectAwareClient
 
         if (_state == ProtocolState.Connected && _accountDataLoaded)
         {
-            await SaveActiveAccountAsync();
+            await SaveActiveAccountAsync(selectedCharacterId);
         }
     }
 
@@ -690,7 +691,7 @@ internal partial class GameClient : Client, IDisconnectAwareClient
         _state = ProtocolState.Connected;
     }
 
-    private async Task HandleConnected(PacketReader reader)
+    private async Task<long?> HandleConnected(PacketReader reader)
     {
         Log.Debug("Handling connected packet with payload length {PacketLen}", reader.Remaining);
 
@@ -774,7 +775,7 @@ internal partial class GameClient : Client, IDisconnectAwareClient
                 writer.WriteInt(1);           // int32 (treat as "newbie/tutorial" hint)
 
                 await SendAsync(writer);
-                break;
+                return roleId;
             }
             // Client sends a config blob (often key bindings) as UTF-8 script text.
             case 31:
@@ -851,6 +852,8 @@ internal partial class GameClient : Client, IDisconnectAwareClient
                 break;
             }
         }
+
+        return null;
     }
 
     internal async Task SaveBattleMedicineUseAsync(long characterId)
@@ -866,7 +869,7 @@ internal partial class GameClient : Client, IDisconnectAwareClient
         }
     }
 
-    private async Task SaveActiveAccountAsync()
+    private async Task SaveActiveAccountAsync(long? selectedCharacterId = null)
     {
         if (_accountId <= 0)
         {
@@ -877,6 +880,11 @@ internal partial class GameClient : Client, IDisconnectAwareClient
         await accountLock.WaitAsync();
         try
         {
+            if (selectedCharacterId is { } characterId)
+            {
+                _playerStore.RememberCharacterSelection(_accountId, characterId);
+            }
+
             var snapshot = _playerStore.CreateSnapshot(_accountId);
             await _gameDataRepository.SaveAccountAsync(_accountId, snapshot);
         }

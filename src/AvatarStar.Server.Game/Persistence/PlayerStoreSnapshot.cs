@@ -4,6 +4,7 @@ internal sealed class PlayerStoreSnapshot
 {
     public List<PlayerStateSnapshot> Players { get; set; } = new();
     public int NextCharacterId { get; set; } = 1;
+    public int LastSelectedCharacterId { get; set; }
 }
 
 internal sealed class PlayerStateSnapshot
