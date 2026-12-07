@@ -13,34 +13,58 @@ internal partial class GameClient
             ? GetActivePlayerStateOrDefault()
             : null;
 
-    private async Task HandleWeaponDecompositionAsync(Dictionary<string, string> args, PacketWriter writer)
+    private Task HandleWeaponDecompositionAsync(Dictionary<string, string> args, PacketWriter writer) =>
+        HandleInventoryBatchAsync(args, writer, decompose: true);
+
+    private Task HandleStorageRemoveAsync(Dictionary<string, string> args, PacketWriter writer) =>
+        HandleInventoryBatchAsync(args, writer, decompose: false);
+
+    private async Task HandleInventoryBatchAsync(Dictionary<string, string> args, PacketWriter writer, bool decompose)
     {
-        const int maxBatch = 50;
-        var single = args.GetValueOrDefault("itemId");
-        var batch = args.GetValueOrDefault("itemIds");
-        string[] pids = batch is null
-            ? (string.IsNullOrWhiteSpace(single) ? [] : [single])
-            : batch.Split(';', maxBatch + 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var storage = GetIntArg(args, decompose ? "itemType" : "t", decompose ? 0 : 2);
+        var batch = args.GetValueOrDefault("itemIds") ?? args.GetValueOrDefault("pids");
+        var single = args.GetValueOrDefault("pid") ?? args.GetValueOrDefault("itemId");
         var player = GetInventoryActionPlayer();
-        if (player is null || pids.Length is 0 or > maxBatch || (single is not null && batch is not null))
+        var pids = ReadInventoryBatchPids(batch, single, decompose);
+        if (player is null || pids is null || storage is < 2 or > 6 || (decompose && storage == 4))
         {
             writer.WriteString($"error={LuaEscape(InvalidInventoryRequest)}");
         }
-        else if (args.GetValueOrDefault("itemType") != "2")
-        {
-            writer.WriteString("error=\"msgbox_common_conditionkey_181\"");
-        }
         else
         {
-            var result = player.DecomposeWeapons(pids);
-            writer.WriteString(result.Done == 0
-                ? $"error={LuaEscape(result.SkipKey ?? "msgbox_common_conditionkey_183")}"
-                : $"done={result.Done}\nskipped={result.Skipped}\n" +
-                  (result.SkipKey is null ? "" : $"skipKey={LuaEscape(result.SkipKey)}\n") +
-                  $"list={LuaSerializer.SerializeSequential(result.Materials)}");
+            var result = player.ApplyInventoryBatch(storage, pids, decompose);
+            var counts = $"done={result.Done}\nskipped={result.Skipped}\n";
+            if (result.Done == 0)
+                writer.WriteString($"error={LuaEscape(result.SkipKey ?? InvalidInventoryRequest)}\n" + counts);
+            else
+            {
+                var skipped = result.SkipKey is null ? "" : $"skipKey={LuaEscape(result.SkipKey)}\n";
+                writer.WriteString(counts + "error=nil\n" + skipped +
+                    (decompose ? $"list={LuaSerializer.SerializeSequential(result.Materials)}" : ""));
+            }
         }
 
         await SendAsync(writer);
+    }
+
+    private static string[]? ReadInventoryBatchPids(string? batch, string? single, bool decompose)
+    {
+        const int maxBatch = 50;
+        if (batch is not null && single is not null)
+            return null;
+
+        var raw = batch ?? single;
+        if (string.IsNullOrWhiteSpace(raw) || raw.Length > 2048)
+            return null;
+        // Native multiselect sends semicolon-delimited decimal PIDs. Also accept the
+        // reference server's comma/pipe lists and bare Lua list delimiters.
+        var flags = StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries;
+        var tokens = batch is not null || !decompose
+            ? raw.Trim().Trim('{', '}', '[', ']').Split([',', ';', '|', ' ', '\t', '\n', '\r'], maxBatch + 1, flags)
+            : new[] { raw.Trim() };
+        var pids = tokens.Select(token => token.Trim('"', '\'')).ToArray();
+        return pids.Length is > 0 and <= maxBatch &&
+               pids.All(pid => pid.Length is > 0 and <= 20 && pid.All(char.IsAsciiDigit)) ? pids : null;
     }
 
     private async Task HandleLoudspeakerAsync(Dictionary<string, string> args, PacketWriter writer)

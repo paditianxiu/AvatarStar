@@ -144,11 +144,15 @@ public static class ShopItemProvider
             else
             {
                 var available = items.ToList();
-                var nameMatches = available.Where(item => Matches(GameTextDatabase.Translate(item.Display), keyword)).ToList();
+                var nameKeyword = RemoveSearchWhitespace(keyword);
+                var nameMatches = available.Where(item =>
+                    Matches(RemoveSearchWhitespace(GameTextDatabase.Translate(item.Display)), nameKeyword)).ToList();
                 items = nameMatches.Count > 0 ? nameMatches : available.Where(item => Matches(item.Resource, keyword));
             }
         }
         return (items.OrderBy(x => x.Sid).ToList(), pageSize, page, currencySet);
+
+        static string RemoveSearchWhitespace(string value) => string.Concat(value.Where(c => !char.IsWhiteSpace(c)));
 
         static bool Matches(string? text, string keyword) => text?.Normalize(System.Text.NormalizationForm.FormKC)
             .Contains(keyword, StringComparison.OrdinalIgnoreCase) == true;

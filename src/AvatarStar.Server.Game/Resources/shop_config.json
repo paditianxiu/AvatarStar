@@ -10624,32 +10624,27 @@
           {
             "sid": 20019,
             "resource": "smg_21",
-            "display": "id_weapon_name_weapon_01",
-            "description": "战龙套装\\n步枪表面包裹着巨龙的鳞甲，好似翔龙展开双翼翱翔于天际，散发出祥瑞的光辉。前重后轻的设计抵消了部分后坐力，让射击更加稳定，舒适。",
+            "display": "翔龙之辉",
+            "description": "战龙套装\n步枪表面包裹着巨龙的鳞甲,好似翔龙展开双翼翱翔于天际,散发出祥瑞的光辉。前重后轻的设计抵消了部分后坐力,让射击更加稳定,舒适。",
             "grade": 5,
             "type": 2,
             "subtype": 1,
             "level": 10,
             "occupation": 1,
             "quantity": 1,
-            "isLimited": false,
+            "bindType": 2,
             "prices": [
               {
-                "priceId": 1,
+                "priceId": 1000005272,
                 "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 2,
-                "unit": 100,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
                 "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
+                "isGive": false,
+                "isRenew": false
               }
             ],
             "tip": {
@@ -10661,36 +10656,20 @@
                 334,
                 null
               ],
-              "fireSpeed": [
-                0.22,
-                null
-              ],
-              "ammoOneClip": [
-                32,
-                null
-              ],
               "criticalRate": [
                 0.085,
                 null
               ],
-              "shootSpread": [
-                0.58,
-                null
-              ],
-              "id": "527",
-              "type": 2,
-              "subType": 1,
-              "level": 10,
-              "grade": 5,
-              "occupation": 1,
-              "bindType": 2,
-              "unitType": 2,
-              "unit": 100,
-              "equipOnly": "false",
-              "canUnbind": false,
-              "isRenew": false,
               "criticalDamage": [
                 2,
+                null
+              ],
+              "fireSpeed": [
+                0.22,
+                null
+              ],
+              "shootSpread": [
+                0.58,
                 null
               ],
               "damageRadius": [
@@ -10701,6 +10680,10 @@
                 2,
                 null
               ],
+              "ammoOneClip": [
+                32,
+                null
+              ],
               "distance": [
                 1200,
                 null
@@ -10709,81 +10692,332 @@
                 0,
                 null
               ],
-              "plusMap": {},
-              "effect": "+2护甲",
-              "templateSource": {
-                "file": "weapon_detail_smg_templates.json",
-                "schemaVersion": 1,
-                "weaponClass": "smg",
-                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
-                "matchedResource": "smg_21",
-                "identity": {
-                  "resource": "smg_21",
-                  "display": "id_weapon_name_weapon_01",
-                  "description": "tips_weapon_intro_weapon_02",
-                  "effect": ""
-                },
-                "detail": {
-                  "id": "527",
-                  "type": 2,
-                  "subType": 1,
-                  "level": 10,
-                  "grade": 5,
-                  "battleForce": 366,
-                  "occupation": 1,
-                  "bindType": 2,
-                  "unitType": 2,
-                  "unit": 100,
-                  "equipOnly": "false",
-                  "ventureForce": 183,
-                  "ratio": 0,
-                  "canUnbind": false,
-                  "isRenew": false
-                },
-                "stats": {
-                  "output": [
-                    334,
-                    null
-                  ],
-                  "criticalRate": [
-                    0.085,
-                    null
-                  ],
-                  "criticalDamage": [
-                    2,
-                    null
-                  ],
-                  "fireSpeed": [
-                    0.22,
-                    null
-                  ],
-                  "shootSpread": [
-                    0.58,
-                    null
-                  ],
-                  "damageRadius": [
-                    0,
-                    null
-                  ],
-                  "coolDown": [
-                    2,
-                    null
-                  ],
-                  "ammoOneClip": [
-                    32,
-                    null
-                  ],
-                  "distance": [
-                    1200,
-                    null
-                  ],
-                  "explodeTime": [
-                    0,
-                    null
-                  ]
-                },
-                "plusMap": {}
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 811,
+            "resource": "smg_21",
+            "display": "翔龙之辉 II",
+            "description": "战龙套装\n步枪表面包裹着巨龙的鳞甲,好似翔龙展开双翼翱翔于天际,散发出祥瑞的光辉。前重后轻的设计抵消了部分后坐力,让射击更加稳定,舒适。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 1,
+            "level": 10,
+            "occupation": 1,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000008112,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
               }
+            ],
+            "tip": {
+              "battleForce": 396,
+              "ventureForce": 198,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                346,
+                null
+              ],
+              "criticalRate": [
+                0.085,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.22,
+                null
+              ],
+              "shootSpread": [
+                0.58,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                2,
+                null
+              ],
+              "ammoOneClip": [
+                32,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1308,
+            "resource": "smg_21",
+            "display": "翔龙之辉 III",
+            "description": "战龙套装\n步枪表面包裹着巨龙的鳞甲,好似翔龙展开双翼翱翔于天际,散发出祥瑞的光辉。前重后轻的设计抵消了部分后坐力,让射击更加稳定,舒适。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 1,
+            "level": 10,
+            "occupation": 1,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000013082,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 414,
+              "ventureForce": 207,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                363,
+                null
+              ],
+              "criticalRate": [
+                0.085,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.22,
+                null
+              ],
+              "shootSpread": [
+                0.58,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                2,
+                null
+              ],
+              "ammoOneClip": [
+                32,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8101,
+            "resource": "smg_21",
+            "display": "翔龙之辉Ⅳ",
+            "description": "战龙套装\n步枪表面包裹着巨龙的鳞甲,好似翔龙展开双翼翱翔于天际,散发出祥瑞的光辉。前重后轻的设计抵消了部分后坐力,让射击更加稳定,舒适。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 1,
+            "level": 10,
+            "occupation": 1,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008101,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                388,
+                null
+              ],
+              "criticalRate": [
+                0.085,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.22,
+                null
+              ],
+              "shootSpread": [
+                0.58,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                2,
+                null
+              ],
+              "ammoOneClip": [
+                32,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8201,
+            "resource": "smg_21",
+            "display": "翔龙之辉Ⅴ",
+            "description": "战龙套装\n步枪表面包裹着巨龙的鳞甲,好似翔龙展开双翼翱翔于天际,散发出祥瑞的光辉。前重后轻的设计抵消了部分后坐力,让射击更加稳定,舒适。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 1,
+            "level": 10,
+            "occupation": 1,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008201,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                407,
+                null
+              ],
+              "criticalRate": [
+                0.085,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.22,
+                null
+              ],
+              "shootSpread": [
+                0.58,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                2,
+                null
+              ],
+              "ammoOneClip": [
+                32,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
             }
           },
           {
@@ -40864,32 +41098,27 @@
           {
             "sid": 20093,
             "resource": "knives_21",
-            "display": "id_weapon_name_weapon_06",
-            "description": "战龙套装\\n巨大的龙牙间镶嵌有锋利的合金刀刃，在作战时龙牙和刀刃会造成双重打击，产生惊人的伤害。",
+            "display": "嗜血龙牙",
+            "description": "战龙套装\n巨大的龙牙间镶嵌有锋利的合金刀刃,在作战时龙牙和刀刃会造成双重打击,产生惊人的伤害。",
             "grade": 5,
             "type": 2,
             "subtype": 6,
             "level": 10,
             "occupation": 4,
             "quantity": 1,
-            "isLimited": false,
+            "bindType": 2,
             "prices": [
               {
-                "priceId": 1,
+                "priceId": 1000005322,
                 "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 2,
-                "unit": 100,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
                 "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
+                "isGive": false,
+                "isRenew": false
               }
             ],
             "tip": {
@@ -40901,32 +41130,16 @@
                 567,
                 null
               ],
-              "fireSpeed": [
-                1.8,
-                null
-              ],
               "criticalRate": [
                 0.14,
                 null
               ],
-              "distance": [
-                2.1,
-                null
-              ],
-              "id": "532",
-              "type": 2,
-              "subType": 6,
-              "level": 10,
-              "grade": 5,
-              "occupation": 4,
-              "bindType": 2,
-              "unitType": 2,
-              "unit": 100,
-              "equipOnly": "false",
-              "canUnbind": false,
-              "isRenew": false,
               "criticalDamage": [
                 2,
+                null
+              ],
+              "fireSpeed": [
+                1.8,
                 null
               ],
               "shootSpread": [
@@ -40945,85 +41158,340 @@
                 0,
                 null
               ],
+              "distance": [
+                2.1,
+                null
+              ],
               "explodeTime": [
                 0,
                 null
               ],
-              "plusMap": {},
-              "effect": "+2护甲",
-              "templateSource": {
-                "file": "weapon_detail_knives_templates.json",
-                "schemaVersion": 1,
-                "weaponClass": "knives",
-                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
-                "matchedResource": "knives_21",
-                "identity": {
-                  "resource": "knives_21",
-                  "display": "id_weapon_name_weapon_06",
-                  "description": "tips_weapon_intro_weapon_07",
-                  "effect": ""
-                },
-                "detail": {
-                  "id": "532",
-                  "type": 2,
-                  "subType": 6,
-                  "level": 10,
-                  "grade": 5,
-                  "battleForce": 366,
-                  "occupation": 4,
-                  "bindType": 2,
-                  "unitType": 2,
-                  "unit": 100,
-                  "equipOnly": "false",
-                  "ventureForce": 183,
-                  "ratio": 0,
-                  "canUnbind": false,
-                  "isRenew": false
-                },
-                "stats": {
-                  "output": [
-                    567,
-                    null
-                  ],
-                  "criticalRate": [
-                    0.14,
-                    null
-                  ],
-                  "criticalDamage": [
-                    2,
-                    null
-                  ],
-                  "fireSpeed": [
-                    1.8,
-                    null
-                  ],
-                  "shootSpread": [
-                    120,
-                    null
-                  ],
-                  "damageRadius": [
-                    0,
-                    null
-                  ],
-                  "coolDown": [
-                    0,
-                    null
-                  ],
-                  "ammoOneClip": [
-                    0,
-                    null
-                  ],
-                  "distance": [
-                    2.1,
-                    null
-                  ],
-                  "explodeTime": [
-                    0,
-                    null
-                  ]
-                },
-                "plusMap": {}
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 816,
+            "resource": "knives_21",
+            "display": "嗜血龙牙 II",
+            "description": "战龙套装\n巨大的龙牙间镶嵌有锋利的合金刀刃,在作战时龙牙和刀刃会造成双重打击,产生惊人的伤害。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 6,
+            "level": 10,
+            "occupation": 4,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000008162,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
               }
+            ],
+            "tip": {
+              "battleForce": 396,
+              "ventureForce": 198,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                587,
+                null
+              ],
+              "criticalRate": [
+                0.14,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                1.8,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "distance": [
+                2.1,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1313,
+            "resource": "knives_21",
+            "display": "嗜血龙牙 III",
+            "description": "战龙套装\n巨大的龙牙间镶嵌有锋利的合金刀刃,在作战时龙牙和刀刃会造成双重打击,产生惊人的伤害。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 6,
+            "level": 10,
+            "occupation": 4,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000013132,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 414,
+              "ventureForce": 207,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                616,
+                null
+              ],
+              "criticalRate": [
+                0.14,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                1.8,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "distance": [
+                2.1,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8106,
+            "resource": "knives_21",
+            "display": "嗜血龙牙Ⅳ",
+            "description": "战龙套装\n巨大的龙牙间镶嵌有锋利的合金刀刃,在作战时龙牙和刀刃会造成双重打击,产生惊人的伤害。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 6,
+            "level": 10,
+            "occupation": 4,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008106,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                653,
+                null
+              ],
+              "criticalRate": [
+                0.14,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                1.8,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "distance": [
+                2.1,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8206,
+            "resource": "knives_21",
+            "display": "嗜血龙牙Ⅴ",
+            "description": "战龙套装\n巨大的龙牙间镶嵌有锋利的合金刀刃,在作战时龙牙和刀刃会造成双重打击,产生惊人的伤害。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 6,
+            "level": 10,
+            "occupation": 4,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008206,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                686,
+                null
+              ],
+              "criticalRate": [
+                0.14,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                1.8,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "distance": [
+                2.1,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
             }
           },
           {
@@ -54087,32 +54555,27 @@
           {
             "sid": 20134,
             "resource": "shield_21",
-            "display": "id_weapon_name_weapon_07",
-            "description": "战龙套装\\n炎龙伏卧在巨大的盾牌上，双眼凝视着目标，等待逆袭的时机。龙脊和龙鳞打造的战斧放射出耀眼的金光。当它亮出熔岩斧刃，便是敌人毁灭之时。",
+            "display": "伏龙巨盾+龙鳞战斧",
+            "description": "战龙套装\n炎龙伏卧在巨大的盾牌上,双眼凝视着目标,等待逆袭的时机。龙脊和龙鳞打造的战斧放射出耀眼的金光。当它亮出熔岩斧刃,便是敌人毁灭之时。",
             "grade": 5,
             "type": 2,
             "subtype": 13,
             "level": 10,
             "occupation": 2,
             "quantity": 1,
-            "isLimited": false,
+            "bindType": 2,
             "prices": [
               {
-                "priceId": 1,
+                "priceId": 1000005332,
                 "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 2,
-                "unit": 100,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
                 "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
+                "isGive": false,
+                "isRenew": false
               }
             ],
             "tip": {
@@ -54124,32 +54587,16 @@
                 520,
                 null
               ],
-              "fireSpeed": [
-                2.7,
-                null
-              ],
               "criticalRate": [
                 0.115,
                 null
               ],
-              "distance": [
-                2.85,
-                null
-              ],
-              "id": "533",
-              "type": 2,
-              "subType": 13,
-              "level": 10,
-              "grade": 5,
-              "occupation": 2,
-              "bindType": 2,
-              "unitType": 2,
-              "unit": 100,
-              "equipOnly": "false",
-              "canUnbind": false,
-              "isRenew": false,
               "criticalDamage": [
                 2,
+                null
+              ],
+              "fireSpeed": [
+                2.7,
                 null
               ],
               "shootSpread": [
@@ -54168,85 +54615,340 @@
                 0,
                 null
               ],
+              "distance": [
+                2.85,
+                null
+              ],
               "explodeTime": [
                 0,
                 null
               ],
-              "plusMap": {},
-              "effect": "+2护甲",
-              "templateSource": {
-                "file": "weapon_detail_shield_templates.json",
-                "schemaVersion": 1,
-                "weaponClass": "shield",
-                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
-                "matchedResource": "shield_21",
-                "identity": {
-                  "resource": "shield_21",
-                  "display": "id_weapon_name_weapon_07",
-                  "description": "tips_weapon_intro_weapon_08",
-                  "effect": ""
-                },
-                "detail": {
-                  "id": "533",
-                  "type": 2,
-                  "subType": 13,
-                  "level": 10,
-                  "grade": 5,
-                  "battleForce": 366,
-                  "occupation": 2,
-                  "bindType": 2,
-                  "unitType": 2,
-                  "unit": 100,
-                  "equipOnly": "false",
-                  "ventureForce": 183,
-                  "ratio": 0,
-                  "canUnbind": false,
-                  "isRenew": false
-                },
-                "stats": {
-                  "output": [
-                    520,
-                    null
-                  ],
-                  "criticalRate": [
-                    0.115,
-                    null
-                  ],
-                  "criticalDamage": [
-                    2,
-                    null
-                  ],
-                  "fireSpeed": [
-                    2.7,
-                    null
-                  ],
-                  "shootSpread": [
-                    120,
-                    null
-                  ],
-                  "damageRadius": [
-                    0,
-                    null
-                  ],
-                  "coolDown": [
-                    0,
-                    null
-                  ],
-                  "ammoOneClip": [
-                    0,
-                    null
-                  ],
-                  "distance": [
-                    2.85,
-                    null
-                  ],
-                  "explodeTime": [
-                    0,
-                    null
-                  ]
-                },
-                "plusMap": {}
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 817,
+            "resource": "shield_21",
+            "display": "伏龙巨盾+龙鳞战斧 II",
+            "description": "战龙套装\n炎龙伏卧在巨大的盾牌上,双眼凝视着目标,等待逆袭的时机。龙脊和龙鳞打造的战斧放射出耀眼的金光。当它亮出熔岩斧刃,便是敌人毁灭之时。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 13,
+            "level": 10,
+            "occupation": 2,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000008172,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
               }
+            ],
+            "tip": {
+              "battleForce": 396,
+              "ventureForce": 198,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                539,
+                null
+              ],
+              "criticalRate": [
+                0.115,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                2.7,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "distance": [
+                2.85,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1314,
+            "resource": "shield_21",
+            "display": "伏龙巨盾+龙鳞战斧 III",
+            "description": "战龙套装\n炎龙伏卧在巨大的盾牌上,双眼凝视着目标,等待逆袭的时机。龙脊和龙鳞打造的战斧放射出耀眼的金光。当它亮出熔岩斧刃,便是敌人毁灭之时。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 13,
+            "level": 10,
+            "occupation": 2,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000013142,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 414,
+              "ventureForce": 207,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                567,
+                null
+              ],
+              "criticalRate": [
+                0.115,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                2.7,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "distance": [
+                2.85,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8107,
+            "resource": "shield_21",
+            "display": "伏龙巨盾+龙鳞战斧Ⅳ",
+            "description": "战龙套装\n炎龙伏卧在巨大的盾牌上,双眼凝视着目标,等待逆袭的时机。龙脊和龙鳞打造的战斧放射出耀眼的金光。当它亮出熔岩斧刃,便是敌人毁灭之时。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 13,
+            "level": 10,
+            "occupation": 2,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008107,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                590,
+                null
+              ],
+              "criticalRate": [
+                0.115,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                2.7,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "distance": [
+                2.85,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8207,
+            "resource": "shield_21",
+            "display": "伏龙巨盾+龙鳞战斧Ⅴ",
+            "description": "战龙套装\n炎龙伏卧在巨大的盾牌上,双眼凝视着目标,等待逆袭的时机。龙脊和龙鳞打造的战斧放射出耀眼的金光。当它亮出熔岩斧刃,便是敌人毁灭之时。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 13,
+            "level": 10,
+            "occupation": 2,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008207,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                620,
+                null
+              ],
+              "criticalRate": [
+                0.115,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                2.7,
+                null
+              ],
+              "shootSpread": [
+                120,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                0,
+                null
+              ],
+              "ammoOneClip": [
+                0,
+                null
+              ],
+              "distance": [
+                2.85,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
             }
           },
           {
@@ -59601,32 +60303,27 @@
           {
             "sid": 20170,
             "resource": "bow_21",
-            "display": "id_weapon_name_weapon_08",
-            "description": "战龙套装\\n双龙盘踞在弓壁上，跃跃欲试，龙身和弓弦相互配合产生强筋的拉力，将箭矢瞬间射向目标，造成大量的伤害。",
+            "display": "盘龙刺",
+            "description": "战龙套装\n双龙盘踞在弓壁上,跃跃欲试,龙身和弓弦相互配合产生强筋的拉力,将箭矢瞬间射向目标,造成大量的伤害。",
             "grade": 5,
             "type": 2,
             "subtype": 12,
             "level": 10,
             "occupation": 1,
             "quantity": 1,
-            "isLimited": false,
+            "bindType": 2,
             "prices": [
               {
-                "priceId": 1,
+                "priceId": 1000005342,
                 "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 2,
-                "unit": 100,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
                 "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
+                "isGive": false,
+                "isRenew": false
               }
             ],
             "tip": {
@@ -59638,30 +60335,10 @@
                 625,
                 null
               ],
-              "coolDown": [
-                1.4,
-                null
-              ],
               "criticalRate": [
                 0.066,
                 null
               ],
-              "distance": [
-                4.5,
-                null
-              ],
-              "id": "534",
-              "type": 2,
-              "subType": 12,
-              "level": 10,
-              "grade": 5,
-              "occupation": 1,
-              "bindType": 2,
-              "unitType": 2,
-              "unit": 100,
-              "equipOnly": "false",
-              "canUnbind": false,
-              "isRenew": false,
               "criticalDamage": [
                 2,
                 null
@@ -59678,89 +60355,348 @@
                 5,
                 null
               ],
+              "coolDown": [
+                1.4,
+                null
+              ],
               "ammoOneClip": [
                 1,
+                null
+              ],
+              "distance": [
+                4.5,
                 null
               ],
               "explodeTime": [
                 2.5,
                 null
               ],
-              "plusMap": {},
-              "effect": "+2护甲",
-              "templateSource": {
-                "file": "weapon_detail_bow_templates.json",
-                "schemaVersion": 1,
-                "weaponClass": "bow",
-                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
-                "matchedResource": "bow_21",
-                "identity": {
-                  "resource": "bow_21",
-                  "display": "id_weapon_name_weapon_08",
-                  "description": "tips_weapon_intro_weapon_09",
-                  "effect": ""
-                },
-                "detail": {
-                  "id": "534",
-                  "type": 2,
-                  "subType": 12,
-                  "level": 10,
-                  "grade": 5,
-                  "battleForce": 366,
-                  "occupation": 1,
-                  "bindType": 2,
-                  "unitType": 2,
-                  "unit": 100,
-                  "equipOnly": "false",
-                  "ventureForce": 183,
-                  "ratio": 0,
-                  "canUnbind": false,
-                  "isRenew": false
-                },
-                "stats": {
-                  "output": [
-                    625,
-                    null
-                  ],
-                  "criticalRate": [
-                    0.066,
-                    null
-                  ],
-                  "criticalDamage": [
-                    2,
-                    null
-                  ],
-                  "fireSpeed": [
-                    0,
-                    null
-                  ],
-                  "shootSpread": [
-                    0,
-                    null
-                  ],
-                  "damageRadius": [
-                    5,
-                    null
-                  ],
-                  "coolDown": [
-                    1.4,
-                    null
-                  ],
-                  "ammoOneClip": [
-                    1,
-                    null
-                  ],
-                  "distance": [
-                    4.5,
-                    null
-                  ],
-                  "explodeTime": [
-                    2.5,
-                    null
-                  ]
-                },
-                "plusMap": {}
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 818,
+            "resource": "bow_21",
+            "display": "盘龙刺 II",
+            "description": "战龙套装\n双龙盘踞在弓壁上,跃跃欲试,龙身和弓弦相互配合产生强筋的拉力,将箭矢瞬间射向目标,造成大量的伤害。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 12,
+            "level": 10,
+            "occupation": 1,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000008182,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
               }
+            ],
+            "tip": {
+              "battleForce": 396,
+              "ventureForce": 198,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                647,
+                null
+              ],
+              "criticalRate": [
+                0.066,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                1.4,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "distance": [
+                4.5,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1315,
+            "resource": "bow_21",
+            "display": "盘龙刺 III",
+            "description": "战龙套装\n双龙盘踞在弓壁上,跃跃欲试,龙身和弓弦相互配合产生强筋的拉力,将箭矢瞬间射向目标,造成大量的伤害。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 12,
+            "level": 10,
+            "occupation": 1,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000013152,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 414,
+              "ventureForce": 207,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                676,
+                null
+              ],
+              "criticalRate": [
+                0.066,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                1.4,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "distance": [
+                4.5,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8108,
+            "resource": "bow_21",
+            "display": "盘龙刺Ⅳ",
+            "description": "战龙套装\n双龙盘踞在弓壁上,跃跃欲试,龙身和弓弦相互配合产生强筋的拉力,将箭矢瞬间射向目标,造成大量的伤害。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 12,
+            "level": 10,
+            "occupation": 1,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008108,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                703,
+                null
+              ],
+              "criticalRate": [
+                0.066,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                1.4,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "distance": [
+                4.5,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8208,
+            "resource": "bow_21",
+            "display": "盘龙刺Ⅴ",
+            "description": "战龙套装\n双龙盘踞在弓壁上,跃跃欲试,龙身和弓弦相互配合产生强筋的拉力,将箭矢瞬间射向目标,造成大量的伤害。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 12,
+            "level": 10,
+            "occupation": 1,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008208,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                738,
+                null
+              ],
+              "criticalRate": [
+                0.066,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                1.4,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "distance": [
+                4.5,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
             }
           },
           {
@@ -66528,32 +67464,27 @@
           {
             "sid": 20237,
             "resource": "rpg_21",
-            "display": "id_weapon_name_weapon_09",
-            "description": "战龙套装\\n狂暴的炎龙撑开巨大的下颚，吐出的气息夹杂着熔岩碎块和火星，让敌人难以睁开双眼。",
+            "display": "狂龙之息",
+            "description": "战龙套装\n狂暴的炎龙撑开巨大的下颚,吐出的气息夹杂着熔岩碎块和火星,让敌人难以睁开双眼。",
             "grade": 5,
             "type": 2,
             "subtype": 11,
-            "level": 1,
+            "level": 10,
             "occupation": 2,
             "quantity": 1,
-            "isLimited": false,
+            "bindType": 2,
             "prices": [
               {
-                "priceId": 1,
+                "priceId": 1000005352,
                 "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 2,
-                "unit": 100,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
                 "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
+                "isGive": false,
+                "isRenew": false
               }
             ],
             "tip": {
@@ -66565,30 +67496,10 @@
                 1017,
                 null
               ],
-              "coolDown": [
-                3.9,
-                null
-              ],
               "criticalRate": [
                 0.1,
                 null
               ],
-              "distance": [
-                5,
-                null
-              ],
-              "id": "535",
-              "type": 2,
-              "subType": 11,
-              "level": 10,
-              "grade": 5,
-              "occupation": 2,
-              "bindType": 2,
-              "unitType": 2,
-              "unit": 100,
-              "equipOnly": "false",
-              "canUnbind": false,
-              "isRenew": false,
               "criticalDamage": [
                 2,
                 null
@@ -66605,89 +67516,348 @@
                 5,
                 null
               ],
+              "coolDown": [
+                3.9,
+                null
+              ],
               "ammoOneClip": [
                 1,
+                null
+              ],
+              "distance": [
+                5,
                 null
               ],
               "explodeTime": [
                 15,
                 null
               ],
-              "plusMap": {},
-              "effect": "+2护甲",
-              "templateSource": {
-                "file": "weapon_detail_rpg_templates.json",
-                "schemaVersion": 1,
-                "weaponClass": "rpg",
-                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
-                "matchedResource": "rpg_21",
-                "identity": {
-                  "resource": "rpg_21",
-                  "display": "id_weapon_name_weapon_09",
-                  "description": "tips_weapon_intro_weapon_10",
-                  "effect": ""
-                },
-                "detail": {
-                  "id": "535",
-                  "type": 2,
-                  "subType": 11,
-                  "level": 10,
-                  "grade": 5,
-                  "battleForce": 366,
-                  "occupation": 2,
-                  "bindType": 2,
-                  "unitType": 2,
-                  "unit": 100,
-                  "equipOnly": "false",
-                  "ventureForce": 183,
-                  "ratio": 0,
-                  "canUnbind": false,
-                  "isRenew": false
-                },
-                "stats": {
-                  "output": [
-                    1017,
-                    null
-                  ],
-                  "criticalRate": [
-                    0.1,
-                    null
-                  ],
-                  "criticalDamage": [
-                    2,
-                    null
-                  ],
-                  "fireSpeed": [
-                    0,
-                    null
-                  ],
-                  "shootSpread": [
-                    0,
-                    null
-                  ],
-                  "damageRadius": [
-                    5,
-                    null
-                  ],
-                  "coolDown": [
-                    3.9,
-                    null
-                  ],
-                  "ammoOneClip": [
-                    1,
-                    null
-                  ],
-                  "distance": [
-                    5,
-                    null
-                  ],
-                  "explodeTime": [
-                    15,
-                    null
-                  ]
-                },
-                "plusMap": {}
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 819,
+            "resource": "rpg_21",
+            "display": "狂龙之息 II",
+            "description": "战龙套装\n狂暴的炎龙撑开巨大的下颚,吐出的气息夹杂着熔岩碎块和火星,让敌人难以睁开双眼。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 11,
+            "level": 10,
+            "occupation": 2,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000008192,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
               }
+            ],
+            "tip": {
+              "battleForce": 396,
+              "ventureForce": 198,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                1053,
+                null
+              ],
+              "criticalRate": [
+                0.1,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                3.9,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "distance": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                15,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1316,
+            "resource": "rpg_21",
+            "display": "狂龙之息 III",
+            "description": "战龙套装\n狂暴的炎龙撑开巨大的下颚,吐出的气息夹杂着熔岩碎块和火星,让敌人难以睁开双眼。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 11,
+            "level": 10,
+            "occupation": 2,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000013162,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 414,
+              "ventureForce": 207,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                1105,
+                null
+              ],
+              "criticalRate": [
+                0.1,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                3.9,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "distance": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                15,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8109,
+            "resource": "rpg_21",
+            "display": "狂龙之息Ⅳ",
+            "description": "战龙套装\n狂暴的炎龙撑开巨大的下颚,吐出的气息夹杂着熔岩碎块和火星,让敌人难以睁开双眼。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 11,
+            "level": 10,
+            "occupation": 2,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008109,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                1177,
+                null
+              ],
+              "criticalRate": [
+                0.1,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                3.9,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "distance": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                15,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8209,
+            "resource": "rpg_21",
+            "display": "狂龙之息Ⅴ",
+            "description": "战龙套装\n狂暴的炎龙撑开巨大的下颚,吐出的气息夹杂着熔岩碎块和火星,让敌人难以睁开双眼。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 11,
+            "level": 10,
+            "occupation": 2,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008209,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                1236,
+                null
+              ],
+              "criticalRate": [
+                0.1,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                3.9,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "distance": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                15,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
             }
           },
           {
@@ -74153,32 +75323,27 @@
           {
             "sid": 20276,
             "resource": "machinegun_21",
-            "display": "id_weapon_name_weapon_02",
-            "description": "战龙套装\\n炎龙的巨爪螺旋着镶嵌在枪口，滚烫的熔岩不断渗出，散发出炙热的酸性气体。当武器激发子弹时，龙爪快速旋转生出红色的火焰，一发发被加热的子弹携带着熔岩碎块飞速射向敌人，猛烈的火力压制让敌人难有反抗的机会。",
+            "display": "火龙钻",
+            "description": "战龙套装\n炎龙的巨爪螺旋着镶嵌在枪口,滚烫的熔岩不断渗出,散发出炙热的酸性气体。当武器激发子弹时,龙爪快速旋转生出红色的火焰,一发发被加热的子弹携带着熔岩碎块飞速射向敌人,猛烈的火力压制让敌人难有反抗的机会。",
             "grade": 5,
             "type": 2,
             "subtype": 3,
             "level": 10,
             "occupation": 2,
             "quantity": 1,
-            "isLimited": false,
+            "bindType": 2,
             "prices": [
               {
-                "priceId": 1,
+                "priceId": 1000005282,
                 "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 2,
-                "unit": 100,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
                 "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
+                "isGive": false,
+                "isRenew": false
               }
             ],
             "tip": {
@@ -74190,36 +75355,20 @@
                 261,
                 null
               ],
-              "fireSpeed": [
-                0.162,
-                null
-              ],
-              "ammoOneClip": [
-                85,
-                null
-              ],
               "criticalRate": [
                 0.08,
                 null
               ],
-              "shootSpread": [
-                1.38,
-                null
-              ],
-              "id": "528",
-              "type": 2,
-              "subType": 3,
-              "level": 10,
-              "grade": 5,
-              "occupation": 2,
-              "bindType": 2,
-              "unitType": 2,
-              "unit": 100,
-              "equipOnly": "false",
-              "canUnbind": false,
-              "isRenew": false,
               "criticalDamage": [
                 2,
+                null
+              ],
+              "fireSpeed": [
+                0.162,
+                null
+              ],
+              "shootSpread": [
+                1.38,
                 null
               ],
               "damageRadius": [
@@ -74230,6 +75379,10 @@
                 4,
                 null
               ],
+              "ammoOneClip": [
+                85,
+                null
+              ],
               "distance": [
                 1200,
                 null
@@ -74238,81 +75391,332 @@
                 0,
                 null
               ],
-              "plusMap": {},
-              "effect": "+2护甲",
-              "templateSource": {
-                "file": "weapon_detail_machinegun_templates.json",
-                "schemaVersion": 1,
-                "weaponClass": "machinegun",
-                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
-                "matchedResource": "machinegun_21",
-                "identity": {
-                  "resource": "machinegun_21",
-                  "display": "id_weapon_name_weapon_02",
-                  "description": "tips_weapon_intro_weapon_03",
-                  "effect": ""
-                },
-                "detail": {
-                  "id": "528",
-                  "type": 2,
-                  "subType": 3,
-                  "level": 10,
-                  "grade": 5,
-                  "battleForce": 366,
-                  "occupation": 2,
-                  "bindType": 2,
-                  "unitType": 2,
-                  "unit": 100,
-                  "equipOnly": "false",
-                  "ventureForce": 183,
-                  "ratio": 0,
-                  "canUnbind": false,
-                  "isRenew": false
-                },
-                "stats": {
-                  "output": [
-                    261,
-                    null
-                  ],
-                  "criticalRate": [
-                    0.08,
-                    null
-                  ],
-                  "criticalDamage": [
-                    2,
-                    null
-                  ],
-                  "fireSpeed": [
-                    0.162,
-                    null
-                  ],
-                  "shootSpread": [
-                    1.38,
-                    null
-                  ],
-                  "damageRadius": [
-                    0,
-                    null
-                  ],
-                  "coolDown": [
-                    4,
-                    null
-                  ],
-                  "ammoOneClip": [
-                    85,
-                    null
-                  ],
-                  "distance": [
-                    1200,
-                    null
-                  ],
-                  "explodeTime": [
-                    0,
-                    null
-                  ]
-                },
-                "plusMap": {}
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 812,
+            "resource": "machinegun_21",
+            "display": "火龙钻 II",
+            "description": "战龙套装\n炎龙的巨爪螺旋着镶嵌在枪口,滚烫的熔岩不断渗出,散发出炙热的酸性气体。当武器激发子弹时,龙爪快速旋转生出红色的火焰,一发发被加热的子弹携带着熔岩碎块飞速射向敌人,猛烈的火力压制让敌人难有反抗的机会。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 3,
+            "level": 10,
+            "occupation": 2,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000008122,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
               }
+            ],
+            "tip": {
+              "battleForce": 396,
+              "ventureForce": 198,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                270,
+                null
+              ],
+              "criticalRate": [
+                0.08,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.162,
+                null
+              ],
+              "shootSpread": [
+                1.38,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                85,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1309,
+            "resource": "machinegun_21",
+            "display": "火龙钻 III",
+            "description": "战龙套装\n炎龙的巨爪螺旋着镶嵌在枪口,滚烫的熔岩不断渗出,散发出炙热的酸性气体。当武器激发子弹时,龙爪快速旋转生出红色的火焰,一发发被加热的子弹携带着熔岩碎块飞速射向敌人,猛烈的火力压制让敌人难有反抗的机会。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 3,
+            "level": 10,
+            "occupation": 2,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000013092,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 414,
+              "ventureForce": 207,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                283,
+                null
+              ],
+              "criticalRate": [
+                0.08,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.162,
+                null
+              ],
+              "shootSpread": [
+                1.38,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                85,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8102,
+            "resource": "machinegun_21",
+            "display": "火龙钻Ⅳ",
+            "description": "战龙套装\n炎龙的巨爪螺旋着镶嵌在枪口,滚烫的熔岩不断渗出,散发出炙热的酸性气体。当武器激发子弹时,龙爪快速旋转生出红色的火焰,一发发被加热的子弹携带着熔岩碎块飞速射向敌人,猛烈的火力压制让敌人难有反抗的机会。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 3,
+            "level": 10,
+            "occupation": 2,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008102,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                294,
+                null
+              ],
+              "criticalRate": [
+                0.08,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.162,
+                null
+              ],
+              "shootSpread": [
+                1.38,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                85,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8202,
+            "resource": "machinegun_21",
+            "display": "火龙钻Ⅴ",
+            "description": "战龙套装\n炎龙的巨爪螺旋着镶嵌在枪口,滚烫的熔岩不断渗出,散发出炙热的酸性气体。当武器激发子弹时,龙爪快速旋转生出红色的火焰,一发发被加热的子弹携带着熔岩碎块飞速射向敌人,猛烈的火力压制让敌人难有反抗的机会。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 3,
+            "level": 10,
+            "occupation": 2,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008202,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                309,
+                null
+              ],
+              "criticalRate": [
+                0.08,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.162,
+                null
+              ],
+              "shootSpread": [
+                1.38,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                85,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
             }
           },
           {
@@ -83032,32 +84436,27 @@
           {
             "sid": 20329,
             "resource": "sniperrifle_21",
-            "display": "id_weapon_name_weapon_03",
-            "description": "战龙套装\\n魔龙的灵魂附于龙骨和鳞甲之中，让巨龙的骨骸重新苏醒，狰狞的面孔向前探去，两排巨大的獠牙已无皮肉的遮挡尽显无疑，致命的一击已无法避免，死亡之吻就要降临。",
+            "display": "魔龙之吻",
+            "description": "战龙套装\n魔龙的灵魂附于龙骨和鳞甲之中,让巨龙的骨骸重新苏醒,狰狞的面孔向前探去,两排巨大的獠牙已无皮肉的遮挡尽显无疑,致命的一击已无法避免,死亡之吻就要降临。",
             "grade": 5,
             "type": 2,
             "subtype": 2,
             "level": 10,
             "occupation": 4,
             "quantity": 1,
-            "isLimited": false,
+            "bindType": 2,
             "prices": [
               {
-                "priceId": 1,
+                "priceId": 1000005292,
                 "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 2,
-                "unit": 100,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
                 "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
+                "isGive": false,
+                "isRenew": false
               }
             ],
             "tip": {
@@ -83069,36 +84468,20 @@
                 925,
                 null
               ],
-              "fireSpeed": [
-                0.735,
-                null
-              ],
-              "ammoOneClip": [
-                10,
-                null
-              ],
               "criticalRate": [
                 0.245,
                 null
               ],
-              "shootSpread": [
-                0.1,
-                null
-              ],
-              "id": "529",
-              "type": 2,
-              "subType": 2,
-              "level": 10,
-              "grade": 5,
-              "occupation": 4,
-              "bindType": 2,
-              "unitType": 2,
-              "unit": 100,
-              "equipOnly": "false",
-              "canUnbind": false,
-              "isRenew": false,
               "criticalDamage": [
                 2,
+                null
+              ],
+              "fireSpeed": [
+                0.735,
+                null
+              ],
+              "shootSpread": [
+                0.1,
                 null
               ],
               "damageRadius": [
@@ -83109,6 +84492,10 @@
                 3,
                 null
               ],
+              "ammoOneClip": [
+                10,
+                null
+              ],
               "distance": [
                 1200,
                 null
@@ -83117,81 +84504,332 @@
                 0,
                 null
               ],
-              "plusMap": {},
-              "effect": "+2护甲",
-              "templateSource": {
-                "file": "weapon_detail_sniperrifle_templates.json",
-                "schemaVersion": 1,
-                "weaponClass": "sniperrifle",
-                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
-                "matchedResource": "sniperrifle_21",
-                "identity": {
-                  "resource": "sniperrifle_21",
-                  "display": "id_weapon_name_weapon_03",
-                  "description": "tips_weapon_intro_weapon_04",
-                  "effect": ""
-                },
-                "detail": {
-                  "id": "529",
-                  "type": 2,
-                  "subType": 2,
-                  "level": 10,
-                  "grade": 5,
-                  "battleForce": 366,
-                  "occupation": 4,
-                  "bindType": 2,
-                  "unitType": 2,
-                  "unit": 100,
-                  "equipOnly": "false",
-                  "ventureForce": 183,
-                  "ratio": 0,
-                  "canUnbind": false,
-                  "isRenew": false
-                },
-                "stats": {
-                  "output": [
-                    925,
-                    null
-                  ],
-                  "criticalRate": [
-                    0.245,
-                    null
-                  ],
-                  "criticalDamage": [
-                    2,
-                    null
-                  ],
-                  "fireSpeed": [
-                    0.735,
-                    null
-                  ],
-                  "shootSpread": [
-                    0.1,
-                    null
-                  ],
-                  "damageRadius": [
-                    0,
-                    null
-                  ],
-                  "coolDown": [
-                    3,
-                    null
-                  ],
-                  "ammoOneClip": [
-                    10,
-                    null
-                  ],
-                  "distance": [
-                    1200,
-                    null
-                  ],
-                  "explodeTime": [
-                    0,
-                    null
-                  ]
-                },
-                "plusMap": {}
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 813,
+            "resource": "sniperrifle_21",
+            "display": "魔龙之吻 II",
+            "description": "战龙套装\n魔龙的灵魂附于龙骨和鳞甲之中,让巨龙的骨骸重新苏醒,狰狞的面孔向前探去,两排巨大的獠牙已无皮肉的遮挡尽显无疑,致命的一击已无法避免,死亡之吻就要降临。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 2,
+            "level": 10,
+            "occupation": 4,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000008132,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
               }
+            ],
+            "tip": {
+              "battleForce": 396,
+              "ventureForce": 198,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                958,
+                null
+              ],
+              "criticalRate": [
+                0.245,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.735,
+                null
+              ],
+              "shootSpread": [
+                0.1,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                3,
+                null
+              ],
+              "ammoOneClip": [
+                10,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1310,
+            "resource": "sniperrifle_21",
+            "display": "魔龙之吻 III",
+            "description": "战龙套装\n魔龙的灵魂附于龙骨和鳞甲之中,让巨龙的骨骸重新苏醒,狰狞的面孔向前探去,两排巨大的獠牙已无皮肉的遮挡尽显无疑,致命的一击已无法避免,死亡之吻就要降临。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 2,
+            "level": 10,
+            "occupation": 4,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000013102,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 414,
+              "ventureForce": 207,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                1008,
+                null
+              ],
+              "criticalRate": [
+                0.245,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.735,
+                null
+              ],
+              "shootSpread": [
+                0.1,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                3,
+                null
+              ],
+              "ammoOneClip": [
+                10,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8103,
+            "resource": "sniperrifle_21",
+            "display": "魔龙之吻Ⅳ",
+            "description": "战龙套装\n魔龙的灵魂附于龙骨和鳞甲之中,让巨龙的骨骸重新苏醒,狰狞的面孔向前探去,两排巨大的獠牙已无皮肉的遮挡尽显无疑,致命的一击已无法避免,死亡之吻就要降临。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 2,
+            "level": 10,
+            "occupation": 4,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008103,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                1074,
+                null
+              ],
+              "criticalRate": [
+                0.245,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.735,
+                null
+              ],
+              "shootSpread": [
+                0.1,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                3,
+                null
+              ],
+              "ammoOneClip": [
+                10,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8203,
+            "resource": "sniperrifle_21",
+            "display": "魔龙之吻Ⅴ",
+            "description": "战龙套装\n魔龙的灵魂附于龙骨和鳞甲之中,让巨龙的骨骸重新苏醒,狰狞的面孔向前探去,两排巨大的獠牙已无皮肉的遮挡尽显无疑,致命的一击已无法避免,死亡之吻就要降临。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 2,
+            "level": 10,
+            "occupation": 4,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008203,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                1128,
+                null
+              ],
+              "criticalRate": [
+                0.245,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.735,
+                null
+              ],
+              "shootSpread": [
+                0.1,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                3,
+                null
+              ],
+              "ammoOneClip": [
+                10,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
             }
           },
           {
@@ -90610,32 +92248,27 @@
           {
             "sid": 20365,
             "resource": "grenadelauncher_21",
-            "display": "id_weapon_weapon_kanglongzhinu",
-            "description": "战龙套装 血色双眸怒视前方，一副舍我其谁的霸主之气，蔑视一切，傲视群龙，口中吐出巨大榴弹，可瞬间将敌人淹没在火海之中。",
+            "display": "亢龙之怒",
+            "description": "战龙套装\n血色双眸怒视前方，一副舍我其谁的霸主之气，蔑视一切，傲视群龙，口中吐出巨大榴弹，可瞬间将敌人淹没在火海之中。",
             "grade": 5,
             "type": 2,
             "subtype": 14,
             "level": 10,
             "occupation": 8,
             "quantity": 1,
-            "isLimited": false,
+            "bindType": 2,
             "prices": [
               {
-                "priceId": 1,
+                "priceId": 1000011492,
                 "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 2,
-                "unit": 100,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
                 "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
+                "isGive": false,
+                "isRenew": false
               }
             ],
             "tip": {
@@ -90644,39 +92277,19 @@
               "ratio": 0,
               "refitRatio": 0,
               "output": [
-                683,
-                null
-              ],
-              "fireSpeed": [
-                0.8,
+                563,
                 null
               ],
               "criticalRate": [
                 0.12,
                 null
               ],
-              "ammoOneClip": [
-                6,
-                null
-              ],
-              "distance": [
-                5,
-                null
-              ],
-              "id": "1149",
-              "type": 2,
-              "subType": 14,
-              "level": 10,
-              "grade": 5,
-              "occupation": 8,
-              "bindType": 2,
-              "unitType": 2,
-              "unit": 100,
-              "equipOnly": "false",
-              "canUnbind": false,
-              "isRenew": false,
               "criticalDamage": [
                 2,
+                null
+              ],
+              "fireSpeed": [
+                0.4,
                 null
               ],
               "shootSpread": [
@@ -90691,85 +92304,344 @@
                 4,
                 null
               ],
+              "ammoOneClip": [
+                6,
+                null
+              ],
+              "distance": [
+                5,
+                null
+              ],
               "explodeTime": [
                 8,
                 null
               ],
-              "plusMap": {},
-              "effect": "+2护甲",
-              "templateSource": {
-                "file": "weapon_detail_grenadelauncher_templates.json",
-                "schemaVersion": 1,
-                "weaponClass": "grenadelauncher",
-                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
-                "matchedResource": "grenadelauncher_21",
-                "identity": {
-                  "resource": "grenadelauncher_21",
-                  "display": "id_weapon_weapon_kanglongzhinu",
-                  "description": "UI_abilities_type_weapon_zhanlong01",
-                  "effect": ""
-                },
-                "detail": {
-                  "id": "1149",
-                  "type": 2,
-                  "subType": 14,
-                  "level": 10,
-                  "grade": 5,
-                  "battleForce": 366,
-                  "occupation": 8,
-                  "bindType": 2,
-                  "unitType": 2,
-                  "unit": 100,
-                  "equipOnly": "false",
-                  "ventureForce": 183,
-                  "ratio": 0,
-                  "canUnbind": false,
-                  "isRenew": false
-                },
-                "stats": {
-                  "output": [
-                    683,
-                    null
-                  ],
-                  "criticalRate": [
-                    0.12,
-                    null
-                  ],
-                  "criticalDamage": [
-                    2,
-                    null
-                  ],
-                  "fireSpeed": [
-                    0.8,
-                    null
-                  ],
-                  "shootSpread": [
-                    0,
-                    null
-                  ],
-                  "damageRadius": [
-                    5,
-                    null
-                  ],
-                  "coolDown": [
-                    4,
-                    null
-                  ],
-                  "ammoOneClip": [
-                    6,
-                    null
-                  ],
-                  "distance": [
-                    5,
-                    null
-                  ],
-                  "explodeTime": [
-                    8,
-                    null
-                  ]
-                },
-                "plusMap": {}
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1153,
+            "resource": "grenadelauncher_21",
+            "display": "亢龙之怒 II",
+            "description": "战龙套装\n血色双眸怒视前方，一副舍我其谁的霸主之气，蔑视一切，傲视群龙，口中吐出巨大榴弹，可瞬间将敌人淹没在火海之中。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 14,
+            "level": 10,
+            "occupation": 8,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000011532,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
               }
+            ],
+            "tip": {
+              "battleForce": 396,
+              "ventureForce": 198,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                590,
+                null
+              ],
+              "criticalRate": [
+                0.12,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.4,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                6,
+                null
+              ],
+              "distance": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                8,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1318,
+            "resource": "grenadelauncher_21",
+            "display": "亢龙之怒 III",
+            "description": "战龙套装\n血色双眸怒视前方，一副舍我其谁的霸主之气，蔑视一切，傲视群龙，口中吐出巨大榴弹，可瞬间将敌人淹没在火海之中。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 14,
+            "level": 10,
+            "occupation": 8,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000013182,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 414,
+              "ventureForce": 207,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                625,
+                null
+              ],
+              "criticalRate": [
+                0.12,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.4,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                6,
+                null
+              ],
+              "distance": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                8,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8111,
+            "resource": "grenadelauncher_21",
+            "display": "亢龙之怒Ⅳ",
+            "description": "战龙套装\n血色双眸怒视前方，一副舍我其谁的霸主之气，蔑视一切，傲视群龙，口中吐出巨大榴弹，可瞬间将敌人淹没在火海之中。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 14,
+            "level": 10,
+            "occupation": 8,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008111,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                669,
+                null
+              ],
+              "criticalRate": [
+                0.12,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.4,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                6,
+                null
+              ],
+              "distance": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                8,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8211,
+            "resource": "grenadelauncher_21",
+            "display": "亢龙之怒Ⅴ",
+            "description": "战龙套装\n血色双眸怒视前方，一副舍我其谁的霸主之气，蔑视一切，傲视群龙，口中吐出巨大榴弹，可瞬间将敌人淹没在火海之中。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 14,
+            "level": 10,
+            "occupation": 8,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008211,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                702,
+                null
+              ],
+              "criticalRate": [
+                0.12,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.4,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                6,
+                null
+              ],
+              "distance": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                8,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
             }
           },
           {
@@ -95526,32 +97398,27 @@
           {
             "sid": 20399,
             "resource": "crossbow_21",
-            "display": "id_weapon_weapon_xielongzhiying",
-            "description": "战龙套装 饮血之龙，天性杀戮，敏锐矫捷，伺机而动。擅长捕捉敌人的要害，吸吮目标的生命能量。",
+            "display": "邪龙之饮",
+            "description": "战龙套装\n饮血之龙，天性杀戮，敏锐矫捷，伺机而动。擅长捕捉敌人的要害，吸吮目标的生命能量。",
             "grade": 5,
             "type": 2,
             "subtype": 16,
             "level": 10,
             "occupation": 8,
             "quantity": 1,
-            "isLimited": false,
+            "bindType": 2,
             "prices": [
               {
-                "priceId": 1,
+                "priceId": 1000011512,
                 "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 2,
-                "unit": 100,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
                 "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
+                "isGive": false,
+                "isRenew": false
               }
             ],
             "tip": {
@@ -95563,32 +97430,16 @@
                 600,
                 null
               ],
-              "fireSpeed": [
-                0.49,
-                null
-              ],
               "criticalRate": [
                 0.12,
                 null
               ],
-              "ammoOneClip": [
-                18,
-                null
-              ],
-              "id": "1151",
-              "type": 2,
-              "subType": 16,
-              "level": 10,
-              "grade": 5,
-              "occupation": 8,
-              "bindType": 2,
-              "unitType": 2,
-              "unit": 100,
-              "equipOnly": "false",
-              "canUnbind": false,
-              "isRenew": false,
               "criticalDamage": [
                 2,
+                null
+              ],
+              "fireSpeed": [
+                0.49,
                 null
               ],
               "shootSpread": [
@@ -95603,6 +97454,10 @@
                 1.8,
                 null
               ],
+              "ammoOneClip": [
+                18,
+                null
+              ],
               "distance": [
                 0,
                 null
@@ -95611,81 +97466,332 @@
                 2.5,
                 null
               ],
-              "plusMap": {},
-              "effect": "+2护甲",
-              "templateSource": {
-                "file": "weapon_detail_crossbow_templates.json",
-                "schemaVersion": 1,
-                "weaponClass": "crossbow",
-                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
-                "matchedResource": "crossbow_21",
-                "identity": {
-                  "resource": "crossbow_21",
-                  "display": "id_weapon_weapon_xielongzhiying",
-                  "description": "UI_abilities_type_weapon_zhanlong03",
-                  "effect": ""
-                },
-                "detail": {
-                  "id": "1151",
-                  "type": 2,
-                  "subType": 16,
-                  "level": 10,
-                  "grade": 5,
-                  "battleForce": 366,
-                  "occupation": 8,
-                  "bindType": 2,
-                  "unitType": 2,
-                  "unit": 100,
-                  "equipOnly": "false",
-                  "ventureForce": 183,
-                  "ratio": 0,
-                  "canUnbind": false,
-                  "isRenew": false
-                },
-                "stats": {
-                  "output": [
-                    600,
-                    null
-                  ],
-                  "criticalRate": [
-                    0.12,
-                    null
-                  ],
-                  "criticalDamage": [
-                    2,
-                    null
-                  ],
-                  "fireSpeed": [
-                    0.49,
-                    null
-                  ],
-                  "shootSpread": [
-                    0,
-                    null
-                  ],
-                  "damageRadius": [
-                    0,
-                    null
-                  ],
-                  "coolDown": [
-                    1.8,
-                    null
-                  ],
-                  "ammoOneClip": [
-                    18,
-                    null
-                  ],
-                  "distance": [
-                    0,
-                    null
-                  ],
-                  "explodeTime": [
-                    2.5,
-                    null
-                  ]
-                },
-                "plusMap": {}
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1155,
+            "resource": "crossbow_21",
+            "display": "邪龙之饮 II",
+            "description": "战龙套装\n饮血之龙，天性杀戮，敏锐矫捷，伺机而动。擅长捕捉敌人的要害，吸吮目标的生命能量。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 16,
+            "level": 10,
+            "occupation": 8,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000011552,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
               }
+            ],
+            "tip": {
+              "battleForce": 396,
+              "ventureForce": 198,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                620,
+                null
+              ],
+              "criticalRate": [
+                0.12,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.49,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                1.8,
+                null
+              ],
+              "ammoOneClip": [
+                18,
+                null
+              ],
+              "distance": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1320,
+            "resource": "crossbow_21",
+            "display": "邪龙之饮 III",
+            "description": "战龙套装\n饮血之龙，天性杀戮，敏锐矫捷，伺机而动。擅长捕捉敌人的要害，吸吮目标的生命能量。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 16,
+            "level": 10,
+            "occupation": 8,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000013202,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 414,
+              "ventureForce": 207,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                650,
+                null
+              ],
+              "criticalRate": [
+                0.12,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.49,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                1.8,
+                null
+              ],
+              "ammoOneClip": [
+                18,
+                null
+              ],
+              "distance": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8113,
+            "resource": "crossbow_21",
+            "display": "邪龙之饮Ⅳ",
+            "description": "战龙套装\n饮血之龙，天性杀戮，敏锐矫捷，伺机而动。擅长捕捉敌人的要害，吸吮目标的生命能量。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 16,
+            "level": 10,
+            "occupation": 8,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008113,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                693,
+                null
+              ],
+              "criticalRate": [
+                0.12,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.49,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                1.8,
+                null
+              ],
+              "ammoOneClip": [
+                18,
+                null
+              ],
+              "distance": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8213,
+            "resource": "crossbow_21",
+            "display": "邪龙之饮Ⅴ",
+            "description": "战龙套装\n饮血之龙，天性杀戮，敏锐矫捷，伺机而动。擅长捕捉敌人的要害，吸吮目标的生命能量。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 16,
+            "level": 10,
+            "occupation": 8,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008213,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                728,
+                null
+              ],
+              "criticalRate": [
+                0.12,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.49,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                1.8,
+                null
+              ],
+              "ammoOneClip": [
+                18,
+                null
+              ],
+              "distance": [
+                0,
+                null
+              ],
+              "explodeTime": [
+                2.5,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
             }
           },
           {
@@ -100451,32 +102557,27 @@
           {
             "sid": 20433,
             "resource": "sprayer_21",
-            "display": "id_weapon_weapon_dulongzhiyu",
-            "description": "战龙套装 毒龙坚挺着脊背，高昂着头颅，浓黑的毒雾从口中倾泻而出，腐蚀着大地。以此告诫敌人，凡毒雾所及之处都是他的领地，不容侵犯。",
+            "display": "毒龙之域",
+            "description": "战龙套装\n毒龙坚挺着脊背，高昂着头颅，浓黑的毒雾从口中倾泻而出，腐蚀着大地。以此告诫敌人，凡毒雾所及之处都是他的领地，不容侵犯。",
             "grade": 5,
             "type": 2,
             "subtype": 15,
             "level": 10,
             "occupation": 8,
             "quantity": 1,
-            "isLimited": false,
+            "bindType": 2,
             "prices": [
               {
-                "priceId": 1,
+                "priceId": 1000011502,
                 "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 2,
-                "unit": 100,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
                 "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
+                "isGive": false,
+                "isRenew": false
               }
             ],
             "tip": {
@@ -100488,36 +102589,16 @@
                 268,
                 null
               ],
-              "fireSpeed": [
-                0.22,
-                null
-              ],
               "criticalRate": [
                 0.06,
                 null
               ],
-              "ammoOneClip": [
-                45,
-                null
-              ],
-              "distance": [
-                5,
-                null
-              ],
-              "id": "1150",
-              "type": 2,
-              "subType": 15,
-              "level": 10,
-              "grade": 5,
-              "occupation": 8,
-              "bindType": 2,
-              "unitType": 2,
-              "unit": 100,
-              "equipOnly": "false",
-              "canUnbind": false,
-              "isRenew": false,
               "criticalDamage": [
                 2,
+                null
+              ],
+              "fireSpeed": [
+                0.22,
                 null
               ],
               "shootSpread": [
@@ -100532,85 +102613,344 @@
                 4,
                 null
               ],
+              "ammoOneClip": [
+                45,
+                null
+              ],
+              "distance": [
+                5,
+                null
+              ],
               "explodeTime": [
                 0,
                 null
               ],
-              "plusMap": {},
-              "effect": "+2护甲",
-              "templateSource": {
-                "file": "weapon_detail_sprayer_templates.json",
-                "schemaVersion": 1,
-                "weaponClass": "sprayer",
-                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
-                "matchedResource": "sprayer_21",
-                "identity": {
-                  "resource": "sprayer_21",
-                  "display": "id_weapon_weapon_dulongzhiyu",
-                  "description": "UI_abilities_type_weapon_zhanlong02",
-                  "effect": ""
-                },
-                "detail": {
-                  "id": "1150",
-                  "type": 2,
-                  "subType": 15,
-                  "level": 10,
-                  "grade": 5,
-                  "battleForce": 366,
-                  "occupation": 8,
-                  "bindType": 2,
-                  "unitType": 2,
-                  "unit": 100,
-                  "equipOnly": "false",
-                  "ventureForce": 183,
-                  "ratio": 0,
-                  "canUnbind": false,
-                  "isRenew": false
-                },
-                "stats": {
-                  "output": [
-                    268,
-                    null
-                  ],
-                  "criticalRate": [
-                    0.06,
-                    null
-                  ],
-                  "criticalDamage": [
-                    2,
-                    null
-                  ],
-                  "fireSpeed": [
-                    0.22,
-                    null
-                  ],
-                  "shootSpread": [
-                    36,
-                    null
-                  ],
-                  "damageRadius": [
-                    0,
-                    null
-                  ],
-                  "coolDown": [
-                    4,
-                    null
-                  ],
-                  "ammoOneClip": [
-                    45,
-                    null
-                  ],
-                  "distance": [
-                    5,
-                    null
-                  ],
-                  "explodeTime": [
-                    0,
-                    null
-                  ]
-                },
-                "plusMap": {}
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1154,
+            "resource": "sprayer_21",
+            "display": "毒龙之域 II",
+            "description": "战龙套装\n毒龙坚挺着脊背，高昂着头颅，浓黑的毒雾从口中倾泻而出，腐蚀着大地。以此告诫敌人，凡毒雾所及之处都是他的领地，不容侵犯。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 15,
+            "level": 10,
+            "occupation": 8,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000011542,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
               }
+            ],
+            "tip": {
+              "battleForce": 396,
+              "ventureForce": 198,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                277,
+                null
+              ],
+              "criticalRate": [
+                0.06,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.22,
+                null
+              ],
+              "shootSpread": [
+                36,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                45,
+                null
+              ],
+              "distance": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1319,
+            "resource": "sprayer_21",
+            "display": "毒龙之域 III",
+            "description": "战龙套装\n毒龙坚挺着脊背，高昂着头颅，浓黑的毒雾从口中倾泻而出，腐蚀着大地。以此告诫敌人，凡毒雾所及之处都是他的领地，不容侵犯。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 15,
+            "level": 10,
+            "occupation": 8,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000013192,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 414,
+              "ventureForce": 207,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                291,
+                null
+              ],
+              "criticalRate": [
+                0.06,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.22,
+                null
+              ],
+              "shootSpread": [
+                36,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                45,
+                null
+              ],
+              "distance": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8112,
+            "resource": "sprayer_21",
+            "display": "毒龙之域Ⅳ",
+            "description": "战龙套装\n毒龙坚挺着脊背，高昂着头颅，浓黑的毒雾从口中倾泻而出，腐蚀着大地。以此告诫敌人，凡毒雾所及之处都是他的领地，不容侵犯。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 15,
+            "level": 10,
+            "occupation": 8,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008112,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                303,
+                null
+              ],
+              "criticalRate": [
+                0.06,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.22,
+                null
+              ],
+              "shootSpread": [
+                36,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                45,
+                null
+              ],
+              "distance": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8212,
+            "resource": "sprayer_21",
+            "display": "毒龙之域Ⅴ",
+            "description": "战龙套装\n毒龙坚挺着脊背，高昂着头颅，浓黑的毒雾从口中倾泻而出，腐蚀着大地。以此告诫敌人，凡毒雾所及之处都是他的领地，不容侵犯。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 15,
+            "level": 10,
+            "occupation": 8,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008212,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                318,
+                null
+              ],
+              "criticalRate": [
+                0.06,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.22,
+                null
+              ],
+              "shootSpread": [
+                36,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                45,
+                null
+              ],
+              "distance": [
+                5,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
             }
           },
           {
@@ -107628,32 +109968,27 @@
           {
             "sid": 20466,
             "resource": "shotgun_21",
-            "display": "id_weapon_name_weapon_04",
-            "description": "战龙套装\\n愤怒的雷龙弓起脊背，低下头颅，双眼怒视前方，发出隆隆的低吼，枪声犹如巨龙的呻吟震彻寰宇。",
+            "display": "雷龙之吟",
+            "description": "战龙套装\n愤怒的雷龙弓起脊背,低下头颅,双眼怒视前方,发出隆隆的低吼,枪声犹如巨龙的呻吟震彻寰宇。",
             "grade": 5,
             "type": 2,
             "subtype": 4,
             "level": 10,
             "occupation": 1,
             "quantity": 1,
-            "isLimited": false,
+            "bindType": 2,
             "prices": [
               {
-                "priceId": 1,
+                "priceId": 1000005302,
                 "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 2,
-                "unit": 100,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
                 "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
+                "isGive": false,
+                "isRenew": false
               }
             ],
             "tip": {
@@ -107665,36 +110000,20 @@
                 102,
                 null
               ],
-              "fireSpeed": [
-                0.55,
-                null
-              ],
-              "ammoOneClip": [
-                5,
-                null
-              ],
               "criticalRate": [
                 0.05,
                 null
               ],
-              "shootSpread": [
-                1.9,
-                null
-              ],
-              "id": "530",
-              "type": 2,
-              "subType": 4,
-              "level": 10,
-              "grade": 5,
-              "occupation": 1,
-              "bindType": 2,
-              "unitType": 2,
-              "unit": 100,
-              "equipOnly": "false",
-              "canUnbind": false,
-              "isRenew": false,
               "criticalDamage": [
                 2,
+                null
+              ],
+              "fireSpeed": [
+                0.55,
+                null
+              ],
+              "shootSpread": [
+                1.9,
                 null
               ],
               "damageRadius": [
@@ -107705,6 +110024,10 @@
                 4,
                 null
               ],
+              "ammoOneClip": [
+                5,
+                null
+              ],
               "distance": [
                 1200,
                 null
@@ -107713,81 +110036,332 @@
                 0,
                 null
               ],
-              "plusMap": {},
-              "effect": "+2护甲",
-              "templateSource": {
-                "file": "weapon_detail_shotgun_templates.json",
-                "schemaVersion": 1,
-                "weaponClass": "shotgun",
-                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
-                "matchedResource": "shotgun_21",
-                "identity": {
-                  "resource": "shotgun_21",
-                  "display": "id_weapon_name_weapon_04",
-                  "description": "tips_weapon_intro_weapon_05",
-                  "effect": ""
-                },
-                "detail": {
-                  "id": "530",
-                  "type": 2,
-                  "subType": 4,
-                  "level": 10,
-                  "grade": 5,
-                  "battleForce": 366,
-                  "occupation": 1,
-                  "bindType": 2,
-                  "unitType": 2,
-                  "unit": 100,
-                  "equipOnly": "false",
-                  "ventureForce": 183,
-                  "ratio": 0,
-                  "canUnbind": false,
-                  "isRenew": false
-                },
-                "stats": {
-                  "output": [
-                    102,
-                    null
-                  ],
-                  "criticalRate": [
-                    0.05,
-                    null
-                  ],
-                  "criticalDamage": [
-                    2,
-                    null
-                  ],
-                  "fireSpeed": [
-                    0.55,
-                    null
-                  ],
-                  "shootSpread": [
-                    1.9,
-                    null
-                  ],
-                  "damageRadius": [
-                    0,
-                    null
-                  ],
-                  "coolDown": [
-                    4,
-                    null
-                  ],
-                  "ammoOneClip": [
-                    5,
-                    null
-                  ],
-                  "distance": [
-                    1200,
-                    null
-                  ],
-                  "explodeTime": [
-                    0,
-                    null
-                  ]
-                },
-                "plusMap": {}
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 814,
+            "resource": "shotgun_21",
+            "display": "雷龙之吟 II",
+            "description": "战龙套装\n愤怒的雷龙弓起脊背,低下头颅,双眼怒视前方,发出隆隆的低吼,枪声犹如巨龙的呻吟震彻寰宇。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 4,
+            "level": 10,
+            "occupation": 1,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000008142,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
               }
+            ],
+            "tip": {
+              "battleForce": 396,
+              "ventureForce": 198,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                108,
+                null
+              ],
+              "criticalRate": [
+                0.05,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.55,
+                null
+              ],
+              "shootSpread": [
+                1.9,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                5,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1311,
+            "resource": "shotgun_21",
+            "display": "雷龙之吟 III",
+            "description": "战龙套装\n愤怒的雷龙弓起脊背,低下头颅,双眼怒视前方,发出隆隆的低吼,枪声犹如巨龙的呻吟震彻寰宇。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 4,
+            "level": 10,
+            "occupation": 1,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000013112,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 414,
+              "ventureForce": 207,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                113,
+                null
+              ],
+              "criticalRate": [
+                0.05,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.55,
+                null
+              ],
+              "shootSpread": [
+                1.9,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                5,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8104,
+            "resource": "shotgun_21",
+            "display": "雷龙之吟Ⅳ",
+            "description": "战龙套装\n愤怒的雷龙弓起脊背,低下头颅,双眼怒视前方,发出隆隆的低吼,枪声犹如巨龙的呻吟震彻寰宇。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 4,
+            "level": 10,
+            "occupation": 1,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008104,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                120,
+                null
+              ],
+              "criticalRate": [
+                0.05,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.55,
+                null
+              ],
+              "shootSpread": [
+                1.9,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                5,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8204,
+            "resource": "shotgun_21",
+            "display": "雷龙之吟Ⅴ",
+            "description": "战龙套装\n愤怒的雷龙弓起脊背,低下头颅,双眼怒视前方,发出隆隆的低吼,枪声犹如巨龙的呻吟震彻寰宇。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 4,
+            "level": 10,
+            "occupation": 1,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008204,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                126,
+                null
+              ],
+              "criticalRate": [
+                0.05,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.55,
+                null
+              ],
+              "shootSpread": [
+                1.9,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                4,
+                null
+              ],
+              "ammoOneClip": [
+                5,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
             }
           },
           {
@@ -115865,32 +118439,27 @@
           {
             "sid": 20500,
             "resource": "pistol_21",
-            "display": "id_weapon_name_weapon_05",
-            "description": "战龙套装\\n巫龙的咒语灌注在这把武器中，冥冥中好似有种未知的力量驱使着它摧毁一个又一个目标。",
+            "display": "巫龙之咒",
+            "description": "战龙套装\n巫龙的咒语灌注在这把武器中,冥冥中好似有种未知的力量驱使着它摧毁一个又一个目标。",
             "grade": 5,
             "type": 2,
             "subtype": 5,
             "level": 10,
             "occupation": 4,
             "quantity": 1,
-            "isLimited": false,
+            "bindType": 2,
             "prices": [
               {
-                "priceId": 1,
+                "priceId": 1000005312,
                 "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 2,
-                "unit": 100,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
                 "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
+                "isGive": false,
+                "isRenew": false
               }
             ],
             "tip": {
@@ -115902,36 +118471,20 @@
                 336,
                 null
               ],
-              "fireSpeed": [
-                0.3,
-                null
-              ],
-              "ammoOneClip": [
-                8,
-                null
-              ],
               "criticalRate": [
                 0.07,
                 null
               ],
-              "shootSpread": [
-                0.875,
-                null
-              ],
-              "id": "531",
-              "type": 2,
-              "subType": 5,
-              "level": 10,
-              "grade": 5,
-              "occupation": 4,
-              "bindType": 2,
-              "unitType": 2,
-              "unit": 100,
-              "equipOnly": "false",
-              "canUnbind": false,
-              "isRenew": false,
               "criticalDamage": [
                 2,
+                null
+              ],
+              "fireSpeed": [
+                0.3,
+                null
+              ],
+              "shootSpread": [
+                0.875,
                 null
               ],
               "damageRadius": [
@@ -115942,6 +118495,10 @@
                 2,
                 null
               ],
+              "ammoOneClip": [
+                8,
+                null
+              ],
               "distance": [
                 1200,
                 null
@@ -115950,81 +118507,332 @@
                 0,
                 null
               ],
-              "plusMap": {},
-              "effect": "+2护甲",
-              "templateSource": {
-                "file": "weapon_detail_pistol_templates.json",
-                "schemaVersion": 1,
-                "weaponClass": "pistol",
-                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
-                "matchedResource": "pistol_21",
-                "identity": {
-                  "resource": "pistol_21",
-                  "display": "id_weapon_name_weapon_05",
-                  "description": "tips_weapon_intro_weapon_06",
-                  "effect": ""
-                },
-                "detail": {
-                  "id": "531",
-                  "type": 2,
-                  "subType": 5,
-                  "level": 10,
-                  "grade": 5,
-                  "battleForce": 366,
-                  "occupation": 4,
-                  "bindType": 2,
-                  "unitType": 2,
-                  "unit": 100,
-                  "equipOnly": "false",
-                  "ventureForce": 183,
-                  "ratio": 0,
-                  "canUnbind": false,
-                  "isRenew": false
-                },
-                "stats": {
-                  "output": [
-                    336,
-                    null
-                  ],
-                  "criticalRate": [
-                    0.07,
-                    null
-                  ],
-                  "criticalDamage": [
-                    2,
-                    null
-                  ],
-                  "fireSpeed": [
-                    0.3,
-                    null
-                  ],
-                  "shootSpread": [
-                    0.875,
-                    null
-                  ],
-                  "damageRadius": [
-                    0,
-                    null
-                  ],
-                  "coolDown": [
-                    2,
-                    null
-                  ],
-                  "ammoOneClip": [
-                    8,
-                    null
-                  ],
-                  "distance": [
-                    1200,
-                    null
-                  ],
-                  "explodeTime": [
-                    0,
-                    null
-                  ]
-                },
-                "plusMap": {}
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 815,
+            "resource": "pistol_21",
+            "display": "巫龙之咒 II",
+            "description": "战龙套装\n巫龙的咒语灌注在这把武器中,冥冥中好似有种未知的力量驱使着它摧毁一个又一个目标。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 5,
+            "level": 10,
+            "occupation": 4,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000008152,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
               }
+            ],
+            "tip": {
+              "battleForce": 396,
+              "ventureForce": 198,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                348,
+                null
+              ],
+              "criticalRate": [
+                0.07,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.3,
+                null
+              ],
+              "shootSpread": [
+                0.875,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                2,
+                null
+              ],
+              "ammoOneClip": [
+                8,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1312,
+            "resource": "pistol_21",
+            "display": "巫龙之咒 III",
+            "description": "战龙套装\n巫龙的咒语灌注在这把武器中,冥冥中好似有种未知的力量驱使着它摧毁一个又一个目标。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 5,
+            "level": 10,
+            "occupation": 4,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000013122,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 414,
+              "ventureForce": 207,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                365,
+                null
+              ],
+              "criticalRate": [
+                0.07,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.3,
+                null
+              ],
+              "shootSpread": [
+                0.875,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                2,
+                null
+              ],
+              "ammoOneClip": [
+                8,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8105,
+            "resource": "pistol_21",
+            "display": "巫龙之咒Ⅳ",
+            "description": "战龙套装\n巫龙的咒语灌注在这把武器中,冥冥中好似有种未知的力量驱使着它摧毁一个又一个目标。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 5,
+            "level": 10,
+            "occupation": 4,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008105,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 433,
+              "ventureForce": 217,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                385,
+                null
+              ],
+              "criticalRate": [
+                0.07,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.3,
+                null
+              ],
+              "shootSpread": [
+                0.875,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                2,
+                null
+              ],
+              "ammoOneClip": [
+                8,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8205,
+            "resource": "pistol_21",
+            "display": "巫龙之咒Ⅴ",
+            "description": "战龙套装\n巫龙的咒语灌注在这把武器中,冥冥中好似有种未知的力量驱使着它摧毁一个又一个目标。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 5,
+            "level": 10,
+            "occupation": 4,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008205,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 433,
+              "ventureForce": 217,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                404,
+                null
+              ],
+              "criticalRate": [
+                0.07,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.3,
+                null
+              ],
+              "shootSpread": [
+                0.875,
+                null
+              ],
+              "damageRadius": [
+                0,
+                null
+              ],
+              "coolDown": [
+                2,
+                null
+              ],
+              "ammoOneClip": [
+                8,
+                null
+              ],
+              "distance": [
+                1200,
+                null
+              ],
+              "explodeTime": [
+                0,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
             }
           },
           {
@@ -121341,32 +124149,25 @@
           {
             "sid": 20528,
             "resource": "grenade_21",
-            "display": "id_weapon_name_weapon_10",
-            "description": "战龙套装 相传英雄\"萨隆\"打败了黑暗巨龙\"奎尔蒂斯\",并在其巢穴中发现了数枚龙蛋碎壳,萨隆明白龙蛋可能被毁也可能已经孵化,为了防止黑暗龙族的复兴,他用奎尔蒂斯的鳞甲和筋骨打造了传世的\"战龙套装\"以备后人使用,用碎裂的蛋壳制成了威力巨大的炸弹。为警示后人将其命名为\"灭世龙珠\"。",
+            "display": "灭世龙珠",
+            "description": "战龙套装\n相传英雄\"萨隆\"打败了黑暗巨龙\"奎尔蒂斯\",并在其巢穴中发现了数枚龙蛋碎壳,萨隆明白龙蛋可能被毁也可能已经孵化,为了防止黑暗龙族的复兴,他用奎尔蒂斯的鳞甲和筋骨打造了传世的\"战龙套装\"以备后人使用,用碎裂的蛋壳制成了威力巨大的炸弹。为警示后人将其命名为\"灭世龙珠\"。",
             "grade": 5,
             "type": 2,
             "subtype": 10,
             "level": 10,
             "occupation": 0,
             "quantity": 1,
-            "isLimited": false,
+            "bindType": 2,
             "prices": [
               {
-                "priceId": 1,
+                "priceId": 1000005362,
                 "currency": 1,
-                "price": 1,
-                "rebatePrice": 0,
-                "sellState": 2,
-                "unitType": 2,
-                "unit": 100,
-                "repeatDuration": 1,
-                "accomplishCount": 0,
-                "isRenew": false,
-                "isCardPrice": false,
-                "isGive": false,
-                "vipLevel": 0,
-                "startDateTime": 0,
-                "endDateTime": 0
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0
               }
             ],
             "tip": {
@@ -121382,26 +124183,6 @@
                 0.04,
                 null
               ],
-              "explodeTime": [
-                0.8,
-                null
-              ],
-              "distance": [
-                7,
-                null
-              ],
-              "id": "536",
-              "type": 2,
-              "subType": 10,
-              "level": 10,
-              "grade": 5,
-              "occupation": 0,
-              "bindType": 2,
-              "unitType": 2,
-              "unit": 100,
-              "equipOnly": "false",
-              "canUnbind": false,
-              "isRenew": false,
               "criticalDamage": [
                 2,
                 null
@@ -121426,81 +124207,334 @@
                 1,
                 null
               ],
-              "plusMap": {},
-              "effect": "+2护甲",
-              "templateSource": {
-                "file": "weapon_detail_grenade_templates.json",
-                "schemaVersion": 1,
-                "weaponClass": "grenade",
-                "nullPolicy": "JSON null preserves captured Lua nil array slots.",
-                "matchedResource": "grenade_21",
-                "identity": {
-                  "resource": "grenade_21",
-                  "display": "id_weapon_name_weapon_10",
-                  "description": "tips_weapon_intro_weapon_11",
-                  "effect": ""
-                },
-                "detail": {
-                  "id": "536",
-                  "type": 2,
-                  "subType": 10,
-                  "level": 10,
-                  "grade": 5,
-                  "battleForce": 366,
-                  "occupation": 0,
-                  "bindType": 2,
-                  "unitType": 2,
-                  "unit": 100,
-                  "equipOnly": "false",
-                  "ventureForce": 183,
-                  "ratio": 0,
-                  "canUnbind": false,
-                  "isRenew": false
-                },
-                "stats": {
-                  "output": [
-                    820,
-                    null
-                  ],
-                  "criticalRate": [
-                    0.04,
-                    null
-                  ],
-                  "criticalDamage": [
-                    2,
-                    null
-                  ],
-                  "fireSpeed": [
-                    0.8,
-                    null
-                  ],
-                  "shootSpread": [
-                    0,
-                    null
-                  ],
-                  "damageRadius": [
-                    5,
-                    null
-                  ],
-                  "coolDown": [
-                    5,
-                    null
-                  ],
-                  "ammoOneClip": [
-                    1,
-                    null
-                  ],
-                  "distance": [
-                    7,
-                    null
-                  ],
-                  "explodeTime": [
-                    0.8,
-                    null
-                  ]
-                },
-                "plusMap": {}
+              "distance": [
+                7,
+                null
+              ],
+              "explodeTime": [
+                0.8,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 820,
+            "resource": "grenade_21",
+            "display": "灭世龙珠 II",
+            "description": "战龙套装\n相传英雄\"萨隆\"打败了黑暗巨龙\"奎尔蒂斯\",并在其巢穴中发现了数枚龙蛋碎壳,萨隆明白龙蛋可能被毁也可能已经孵化,为了防止黑暗龙族的复兴,他用奎尔蒂斯的鳞甲和筋骨打造了传世的\"战龙套装\"以备后人使用,用碎裂的蛋壳制成了威力巨大的炸弹。为警示后人将其命名为\"灭世龙珠\"。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 10,
+            "level": 10,
+            "occupation": 0,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000008202,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0
               }
+            ],
+            "tip": {
+              "battleForce": 396,
+              "ventureForce": 198,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                849,
+                null
+              ],
+              "criticalRate": [
+                0.04,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.8,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                5,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "distance": [
+                7,
+                null
+              ],
+              "explodeTime": [
+                0.8,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 1317,
+            "resource": "grenade_21",
+            "display": "灭世龙珠 III",
+            "description": "战龙套装\n相传英雄\"萨隆\"打败了黑暗巨龙\"奎尔蒂斯\",并在其巢穴中发现了数枚龙蛋碎壳,萨隆明白龙蛋可能被毁也可能已经孵化,为了防止黑暗龙族的复兴,他用奎尔蒂斯的鳞甲和筋骨打造了传世的\"战龙套装\"以备后人使用,用碎裂的蛋壳制成了威力巨大的炸弹。为警示后人将其命名为\"灭世龙珠\"。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 10,
+            "level": 10,
+            "occupation": 0,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1000013172,
+                "currency": 1,
+                "unitType": 1,
+                "unit": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "vipLevel": 0
+              }
+            ],
+            "tip": {
+              "battleForce": 414,
+              "ventureForce": 207,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                891,
+                null
+              ],
+              "criticalRate": [
+                0.04,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.8,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                5,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "distance": [
+                7,
+                null
+              ],
+              "explodeTime": [
+                0.8,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [],
+              "effect": "",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8110,
+            "resource": "grenade_21",
+            "display": "灭世龙珠Ⅳ",
+            "description": "战龙套装\n相传英雄\"萨隆\"打败了黑暗巨龙\"奎尔蒂斯\",并在其巢穴中发现了数枚龙蛋碎壳,萨隆明白龙蛋可能被毁也可能已经孵化,为了防止黑暗龙族的复兴,他用奎尔蒂斯的鳞甲和筋骨打造了传世的\"战龙套装\"以备后人使用,用碎裂的蛋壳制成了威力巨大的炸弹。为警示后人将其命名为\"灭世龙珠\"。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 10,
+            "level": 10,
+            "occupation": 0,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008110,
+                "currency": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                944,
+                null
+              ],
+              "criticalRate": [
+                0.04,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.8,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                5,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "distance": [
+                7,
+                null
+              ],
+              "explodeTime": [
+                0.8,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
+            }
+          },
+          {
+            "sid": 8210,
+            "resource": "grenade_21",
+            "display": "灭世龙珠Ⅴ",
+            "description": "战龙套装\n相传英雄\"萨隆\"打败了黑暗巨龙\"奎尔蒂斯\",并在其巢穴中发现了数枚龙蛋碎壳,萨隆明白龙蛋可能被毁也可能已经孵化,为了防止黑暗龙族的复兴,他用奎尔蒂斯的鳞甲和筋骨打造了传世的\"战龙套装\"以备后人使用,用碎裂的蛋壳制成了威力巨大的炸弹。为警示后人将其命名为\"灭世龙珠\"。",
+            "grade": 5,
+            "type": 2,
+            "subtype": 10,
+            "level": 10,
+            "occupation": 0,
+            "quantity": 1,
+            "bindType": 2,
+            "resourceVariant": true,
+            "prices": [
+              {
+                "priceId": 1800008210,
+                "currency": 1,
+                "price": 5000,
+                "rebatePrice": 4500,
+                "sellState": 1,
+                "unitType": 1,
+                "unit": 1,
+                "isGive": false,
+                "isRenew": false
+              }
+            ],
+            "tip": {
+              "battleForce": 519,
+              "ventureForce": 282,
+              "ratio": 0,
+              "refitRatio": 0,
+              "output": [
+                991,
+                null
+              ],
+              "criticalRate": [
+                0.04,
+                null
+              ],
+              "criticalDamage": [
+                2,
+                null
+              ],
+              "fireSpeed": [
+                0.8,
+                null
+              ],
+              "shootSpread": [
+                0,
+                null
+              ],
+              "damageRadius": [
+                5,
+                null
+              ],
+              "coolDown": [
+                5,
+                null
+              ],
+              "ammoOneClip": [
+                1,
+                null
+              ],
+              "distance": [
+                7,
+                null
+              ],
+              "explodeTime": [
+                0.8,
+                null
+              ],
+              "equipOnly": "false",
+              "plusMap": [
+                {
+                  "property": "armor",
+                  "value": 2
+                }
+              ],
+              "effect": "+2护甲",
+              "grade": 5
             }
           },
           {

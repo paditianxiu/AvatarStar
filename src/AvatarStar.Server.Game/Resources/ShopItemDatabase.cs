@@ -655,7 +655,8 @@ public class ShopItemDatabase
                     }
 
                     newItems[shopItem.Sid] = shopItem;
-                    if (!string.IsNullOrWhiteSpace(shopItem.Resource))
+                    // Variants have their own SID but share the base item's asset.
+                    if (!item.ResourceVariant && !string.IsNullOrWhiteSpace(shopItem.Resource))
                     {
                         newItemsByResource[shopItem.Resource] = shopItem;
                     }
@@ -922,6 +923,7 @@ public class ShopItemDatabase
         public object? Avatar { get; set; }
         public int? AvatarLevel { get; set; }
         public object? Tip { get; set; }
+        public bool ResourceVariant { get; set; }
         public int Quantity { get; set; } = 1;
         public bool IsLimited { get; set; }
         public int BindType { get; set; }

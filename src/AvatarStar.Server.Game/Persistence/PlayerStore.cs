@@ -2470,7 +2470,7 @@ internal sealed partial class PlayerStore
                 Subtype: (byte)Math.Clamp(item?.Subtype ?? slot.Subtype, 0, byte.MaxValue),
                 RefitLevel: Math.Max(0, item?.RefitLevel ?? slot.RefitLevel),
                 AdditionMap: item?.AdditionMap,
-                Sid: item?.Sid ?? 0,
+                Sid: item?.Sid ?? slot.Sid,
                 MachineGunSkillLevel: (item?.Subtype ?? slot.Subtype) == 3 && Character.Occupation == 1 ? GetSkillLevel(10) : 0,
                 Quantity: item is { Type: (int)ShopItemDatabase.ItemType.Item } ? GetItemCountForConsume(item) : 0);
         }
@@ -2491,6 +2491,7 @@ internal sealed partial class PlayerStore
             return equipmentStorage.Values
                 .Where(candidate =>
                     candidate.Type == slot.Type &&
+                    (slot.Sid <= 0 || candidate.Sid == slot.Sid) &&
                     string.Equals(candidate.Resource, slot.Resource, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(candidate => candidate.Slot)
                 .FirstOrDefault();

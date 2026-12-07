@@ -56,6 +56,7 @@ var config = new SysAvatarPayloadConfig();
 var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../.."));
 if (args.Length > 0) root = Path.GetFullPath(args[0]);
 SysAvatarPayloadLoader.Load(config, Path.Combine(root, "src/AvatarStar.Server.Game/Config"));
+await WarDragonWeaponTests.Run(config, Check);
 var store = new PlayerStore();
 for (var occupation = 0; occupation <= 4; occupation++)
 {

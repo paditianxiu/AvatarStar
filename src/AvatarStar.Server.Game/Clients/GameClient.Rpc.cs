@@ -2732,7 +2732,7 @@ internal partial class GameClient
                 return;
             }
 
-            case "storage_remove" when GetIntArg(rpcArgs, "t", 0) == 6:
+            case "storage_remove" when GetIntArg(rpcArgs, "t", 0) == 6 && !rpcArgs.ContainsKey("pids") && !rpcArgs.ContainsKey("itemIds"):
             {
                 var player = GetActivePlayerStateOrDefault();
                 var ok = player.TryRemoveWorkshopAvatarCard(rpcArgs.GetValueOrDefault("pid"), out var errorKey);
@@ -2740,6 +2740,10 @@ internal partial class GameClient
                 await SendAsync(writer);
                 return;
             }
+
+            case "storage_remove":
+                await HandleStorageRemoveAsync(rpcArgs, writer);
+                return;
 
             case "player_dream_avatar_buy":
             case "player_dream_avatar_delete":
@@ -4064,7 +4068,7 @@ internal partial class GameClient
                         $"canEquip = \"Y\"\n" +
                         $"isEquip = {LuaEscape(effectiveIsEquip)}\n" +
                         $"isBind = {LuaEscape(effectiveIsBind)}\n" +
-                        "bindType = 0\n" +
+                        $"bindType = {item?.BindType ?? 0}\n" +
                         $"unitType = {effectiveUnitType}\n" +
                         $"unit = {effectiveUnit}\n" +
                         $"remain = {effectiveRemain}\n" +

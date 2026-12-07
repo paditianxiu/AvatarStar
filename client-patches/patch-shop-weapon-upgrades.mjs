@@ -27,7 +27,7 @@ const luaNumber = number => {
   return data;
 };
 
-function editChunk(original, patches) {
+export function editChunk(original, patches, { stripLineInfo = false } = {}) {
   luaStrings(original);
   let cursor = 12;
   const edits = [];
@@ -64,6 +64,7 @@ function editChunk(original, patches) {
     const linesAt = cursor;
     const lineCount = u32();
     cursor += lineCount * 4;
+    if (stripLineInfo && lineCount > 0) replace(linesAt, cursor, word(0));
     const patch = patches[path];
     if (patch) {
       if (lineCount !== codeCount) throw new Error(`Unexpected debug lines in ${path}`);
@@ -91,9 +92,11 @@ function editChunk(original, patches) {
       replace(codeCountAt, constCountAt, Buffer.concat([word(code.length), ...code.map(word)]));
       replace(constCountAt, constCountAt + 4, word(constCount + pending.length));
       replace(constEnd, constEnd, Buffer.concat(pending));
-      const lineAt = linesAt + 4 + at * 4;
-      replace(linesAt, linesAt + 4, word(lineCount + added.length));
-      replace(lineAt, lineAt, Buffer.concat(added.map(() => original.subarray(lineAt, lineAt + 4))));
+      if (!stripLineInfo) {
+        const lineAt = linesAt + 4 + at * 4;
+        replace(linesAt, linesAt + 4, word(lineCount + added.length));
+        replace(lineAt, lineAt, Buffer.concat(added.map(() => original.subarray(lineAt, lineAt + 4))));
+      }
       const localCount = u32();
       for (let i = 0; i < localCount; i++) {
         string();

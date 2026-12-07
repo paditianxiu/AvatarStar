@@ -153,30 +153,71 @@ internal static class InventoryActionsTests
         var speaker = Grant(3, 100, "loudspeaker_gold", 20600, 2);
         var secondStack = Grant(3, 100, "loudspeaker_blue", 20598);
         int Material(string resource) => player.Storages[3].Values.Single(item => item.Resource == resource).Quantity;
-        var steel = Material("wim_steel");
-        var composite = Material("wim_composite");
+        int MaterialTotal() => Material("wim_steel") + Material("wim_composite");
+        var materials = MaterialTotal();
 
         var reply = await sending.Rpc("weapon_decomposition", ("itemId", starter.Pid), ("itemType", "2"));
         check(reply.Contains("conditionkey_182") && player.FindInventoryItemByPid(starter.Pid) is not null,
             "single decomposition rejects the original weapon without removing it");
         reply = await sending.Rpc("weapon_decomposition", ("itemIds", $"{spare.Pid};{spare.Pid};{equipped.Pid};{speaker.Pid};999999;"), ("itemType", "2"));
         check(reply.Contains("done=1\n") && reply.Contains("skipped=3\n") && reply.Contains("list={{") &&
-              reply.Contains("wim_steel") && reply.Contains("wim_composite") && reply.Contains("prizeId"),
-            "batch decomposition reports successful and skipped weapons and returns the loot list");
+              (reply.Contains("wim_steel") ^ reply.Contains("wim_composite")) && reply.Contains("prizeId"),
+            "batch decomposition reports successes and skips and returns one material per piece");
         check(player.FindInventoryItemByPid(spare.Pid) is null && player.FindInventoryItemByPid(equipped.Pid) is not null &&
-              Material("wim_steel") == steel + 5 && Material("wim_composite") == composite + 3,
-            "duplicate PIDs yield a single reward and equipped or unrelated items are preserved");
+              MaterialTotal() == materials + 5, "duplicate PIDs yield five materials and equipped or unrelated items are preserved");
 
         var weapon = Grant(2, 1, "smg_21", 20019);
-        var material = player.Storages[3].Values.Single(item => item.Resource == "wim_composite");
-        player.Storages[3][material.Slot] = material with { Quantity = int.MaxValue, Unit = int.MaxValue };
+        var gear = Grant(2, 103, "ring54_indie", 1607);
+        var salvageStacks = player.Storages[3].Values.Where(item => item.Resource is "wim_steel" or "wim_composite").ToArray();
+        foreach (var stack in salvageStacks)
+            player.Storages[3][stack.Slot] = stack with { Quantity = int.MaxValue, Unit = int.MaxValue };
         reply = await sending.Rpc("weapon_decomposition", ("itemId", weapon.Pid), ("itemType", "2"));
         check(reply.Contains("conditionkey_183") && player.FindInventoryItemByPid(weapon.Pid) is not null &&
-              Material("wim_steel") == steel + 5, "failed material grant rolls back atomically");
-        player.Storages[3][material.Slot] = material;
-        reply = await sending.Rpc("weapon_decomposition", ("itemId", weapon.Pid), ("itemType", "2"));
-        check(reply.Contains("done=1\n") && player.FindInventoryItemByPid(weapon.Pid) is null && Material("wim_steel") == steel + 10,
-            "single decomposition of a separate purchased instance succeeds");
+              salvageStacks.All(stack => Material(stack.Resource) == int.MaxValue), "failed material grant preserves the source and its reward stacks");
+        foreach (var stack in salvageStacks) player.Storages[3][stack.Slot] = stack;
+        reply = await sending.Rpc("weapon_decomposition", ("itemIds", $"{{'{weapon.Pid}','{gear.Pid}'}}"), ("itemType", "2"));
+        check(reply.Contains("done=2\n") && player.FindInventoryItemByPid(weapon.Pid) is null &&
+              player.FindInventoryItemByPid(gear.Pid) is null && MaterialTotal() == materials + 10 + gear.Grade,
+            "the same equipment batch can decompose weapons and rings and preserve each material quantity");
+
+        var salvageGem = Grant(3, 302, "gem_red03", ShopItemDatabase.GetAllShopItems().Values.Single(x => x.Resource == "gem_red03").Sid, 3);
+        var rawStone = Grant(3, 302, "gem01", 999908, grade: 1);
+        var gift = Grant(3, 109, "libao02", 443, 2);
+        reply = await sending.Rpc("weapon_decomposition", ("itemIds", $"{salvageGem.Pid};{gift.Pid};{rawStone.Pid};{speaker.Pid};"), ("itemType", "3"));
+        check(reply.Contains("done=2\nskipped=2\n") && reply.Contains("wim_abrasive") && reply.Contains("avatar_design01") &&
+              player.FindInventoryItemByPid(salvageGem.Pid)?.Quantity == 2 && player.FindInventoryItemByPid(gift.Pid)?.Quantity == 1 &&
+              player.FindInventoryItemByPid(rawStone.Pid) is not null && player.FindInventoryItemByPid(speaker.Pid)?.Quantity == 2 &&
+              player.GetStorageResourceCount(3, "wim_abrasive") == 20,
+            "a props batch consumes one eligible unit per selection and grants the reference gem and gift rewards");
+        var rewardTip = await sending.Rpc("tip_sys_decomposition_prize", ("prizeId", "624011"));
+        check(rewardTip.Contains("wim_abrasive"), "the result window can resolve the returned essence tooltip");
+
+        var defaultCard = player.Storages[5][1];
+        var salvageCard = Grant(5, 1, "humancard", 999801, display: "Batch card");
+        var otherCard = Grant(5, 1, "herocard", 999802, display: "Discarded card");
+        salvageCard = salvageCard with { SocketedGems = new Dictionary<int, InventoryItem> { [1] = salvageGem with { Quantity = 1, Unit = 1, IsBind = "Y" } } };
+        player.Storages[5][salvageCard.Slot] = salvageCard;
+        reply = await sending.Rpc("weapon_decomposition", ("itemIds", $"{salvageCard.Pid};{defaultCard.Pid};"), ("itemType", "5"));
+        check(reply.Contains("done=1\nskipped=1\n") && reply.Contains("gem_red03") &&
+              player.FindInventoryItemByPid(salvageCard.Pid) is null && player.FindInventoryItemByPid(defaultCard.Pid) is not null &&
+              player.Storages[3].Values.Any(x => x.Resource == salvageGem.Resource && x.IsBind == "Y" && x.Quantity == 1),
+            "card decomposition returns sockets to the props warehouse and protects the default card");
+        reply = await sending.Rpc("storage_remove", ("pids", $"{otherCard.Pid};{defaultCard.Pid};{speaker.Pid};"), ("t", "5"));
+        check(reply.Contains("done=1\nskipped=2\n") && reply.Contains("error=nil") &&
+              player.FindInventoryItemByPid(otherCard.Pid) is null && player.FindInventoryItemByPid(speaker.Pid) is not null,
+            "card trash skips the default and a PID in another warehouse");
+        reply = await sending.Rpc("storage_remove", ("pid", "999999"), ("t", "3"), ("slot", salvageGem.Slot.ToString()));
+        check(reply.StartsWith("error=") && player.FindInventoryItemByPid(salvageGem.Pid)?.Quantity == 2,
+            "stale trash requests do not remove the replacement in the same slot");
+        reply = await sending.Rpc("storage_remove", ("pids", $"{salvageGem.Pid};{rawStone.Pid};"), ("t", "3"));
+        check(reply.Contains("done=2\nskipped=0\n") && player.FindInventoryItemByPid(salvageGem.Pid) is null &&
+              player.FindInventoryItemByPid(rawStone.Pid) is null && player.GetStorageResourceCount(3, "wim_abrasive") == 20,
+            "props trash removes the whole selected stacks without awarding decomposition materials");
+        var freeWeapon = Grant(2, 1, "smg_21", 20019);
+        reply = await sending.Rpc("storage_remove", ("pids", $"{freeWeapon.Pid};{equipped.Pid};{starter.Pid};"), ("t", "2"));
+        check(reply.Contains("done=1\nskipped=2\n") && player.FindInventoryItemByPid(freeWeapon.Pid) is null &&
+              player.FindInventoryItemByPid(equipped.Pid) is not null && player.FindInventoryItemByPid(starter.Pid) is not null,
+            "equipment trash preserves equipped and original weapons");
 
         reply = await sending.Rpc("storage_storage_list", ("t", "3"), ("p", "1"), ("s", "24"));
         check(reply.Contains("loudspeaker_gold") && reply.Contains("category=101"), "legacy speaker stack offers the Use context menu");
@@ -206,7 +247,7 @@ internal static class InventoryActionsTests
         check(reply.StartsWith("error=") && sending.Pending == 0 && receiving.Pending == 0, "exhausted PID cannot publish again");
         var restored = PlayerStore.PlayerState.FromSnapshot(player.ToSnapshot());
         check(restored.FindInventoryItemByPid(speaker.Pid) is null && restored.FindInventoryItemByPid(weapon.Pid) is null &&
-              restored.Storages[3].Values.Single(item => item.Resource == "wim_steel").Quantity == steel + 10,
+              restored.GetStorageResourceCount(3, "wim_steel") + restored.GetStorageResourceCount(3, "wim_composite") == materials + 10 + gear.Grade,
             "inventory changes survive a persisted snapshot");
 
         var cardPrice = ShopItemDatabase.GetShopItem(624023)!.Prices!.Single();
