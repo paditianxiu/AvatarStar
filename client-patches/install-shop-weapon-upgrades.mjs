@@ -1,18 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PdeArchive, sha256, luaStrings } from '../tools/localization/client-localization.mjs';
+import { patchShop, patchTip } from './patch-shop-weapon-upgrades.mjs';
 
 // Replaces two entries inside their existing allocations. The local backup keeps the original bytecode and sizes.
 const [operation, archivePath, workPath] = process.argv.slice(2);
-if (!['install', 'rollback'].includes(operation) || !archivePath || !workPath) {
-  throw new Error('Usage: node install-shop-weapon-upgrades.mjs <install|rollback> <AvatarStar.pde> <build-directory>');
+if (!['stage', 'install', 'rollback'].includes(operation) || !archivePath || !workPath) {
+  throw new Error('Usage: node install-shop-weapon-upgrades.mjs <stage|install|rollback> <AvatarStar.pde> <build-directory>');
 }
 const backup = path.join(workPath, 'client-backup');
 const manifestPath = path.join(backup, 'manifest.json');
 const archiveFile = path.resolve(archivePath);
 const entries = [
-  ['scripts/lobby/shop/shop.lua', 'shop', '381067e7d6f7424aa80fd2fed6494ff340f9158bcbda3ba6f44b1f6c5587dd7b'],
-  ['scripts/lobby/tip/tip.lua', 'tip', 'ac45a9520698ed6ddeb97a01b7a576df350d962eaf3b14d703c7468f9b1ed1b6'],
+  ['scripts/lobby/shop/shop.lua', 'shop', '381067e7d6f7424aa80fd2fed6494ff340f9158bcbda3ba6f44b1f6c5587dd7b', patchShop],
+  ['scripts/lobby/tip/tip.lua', 'tip', 'ac45a9520698ed6ddeb97a01b7a576df350d962eaf3b14d703c7468f9b1ed1b6', patchTip],
 ];
 const archive = new PdeArchive(archiveFile);
 try {
@@ -20,7 +21,7 @@ try {
   if (manifest && (manifest.archive !== archiveFile || manifest.size !== archive.size)) throw new Error('Rollback archive changed');
   if (!manifest && fs.existsSync(manifestPath)) throw new Error('A backup already exists. Keep it for rollback.');
   const index = new Map(archive.entries().map(entry => [entry.path, entry]));
-  const changes = entries.map(([entryPath, stem, originalHash]) => {
+  const changes = entries.map(([entryPath, stem, originalHash, patch]) => {
     const entry = index.get(entryPath);
     if (!entry) throw new Error(`Missing ${entryPath}`);
     const original = archive.data(entry);
@@ -32,13 +33,27 @@ try {
     if (previous && (entry.directoryOffset !== previous.entry.directoryOffset || entry.block !== blocks[0])) {
       throw new Error(`Archive allocation changed for ${entryPath}`);
     }
-    const updated = fs.readFileSync(path.join(manifest ? backup : workPath, `${stem}.luac`));
+    const updated = manifest ? fs.readFileSync(path.join(backup, `${stem}.luac`)) : patch(original);
     if (!original.subarray(0, 12).equals(updated.subarray(0, 12)) || updated.length > blocks.length * 4096 ||
         (manifest && sha256(updated) !== originalHash)) throw new Error(`Unexpected Lua or allocation format for ${entryPath}`);
     luaStrings(updated);
     return { entry, stem, original, updated, blocks, originalHash, updatedHash: sha256(updated) };
   });
 
+  if (operation === 'stage') {
+    fs.mkdirSync(workPath, { recursive: true });
+    for (const { stem, updated, updatedHash } of changes) {
+      fs.writeFileSync(path.join(workPath, `${stem}.luac`), updated);
+      console.log(`stage: ${stem}, ${updated.length} bytes, ${updatedHash}`);
+    }
+  } else {
+    writeChanges(changes, manifest);
+  }
+} finally {
+  archive.close();
+}
+
+function writeChanges(changes, manifest) {
   if (!manifest) {
     fs.mkdirSync(backup, { recursive: true });
     for (const { stem, original } of changes) fs.writeFileSync(path.join(backup, `${stem}.luac`), original, { flag: 'wx' });
@@ -77,6 +92,4 @@ try {
   } finally {
     fs.closeSync(fd);
   }
-} finally {
-  archive.close();
 }
