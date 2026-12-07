@@ -97,6 +97,26 @@ internal static class ShopTabsTests
         var noDelisted = await lobby.Rpc("shop_item_list", ("q", removed.First().Sid.ToString()));
         check(!Sids(noDelisted).Any() && noDelisted.Contains("total = 0"), "search does not restore delisted items");
 
+        var weaponTypes = new HashSet<int> { 1, 2, 3, 4, 5, 6, 10, 11, 12, 13, 14, 15, 16 };
+        var weapons = ShopItemDatabase.GetAllShopItems().Values.Where(item =>
+            item.Type == ShopItemDatabase.ItemType.Equipment && weaponTypes.Contains(item.Subtype) &&
+            ShopItemProvider.CanPurchaseItem(item.Sid)).ToArray();
+        check(weapons.Length > 0 && weapons.All(item => !string.IsNullOrWhiteSpace(item.Description) &&
+              !Regex.IsMatch(item.Description, @"^(?:id|tips|ui)_[a-z0-9_]+$", RegexOptions.IgnoreCase)),
+            "every shop weapon has readable description text");
+        var referenceWeapon = await lobby.Rpc("tip_sys_item", ("sid", "20000"));
+        check(referenceWeapon.Contains("resource = \"stick_sh01\"") &&
+              referenceWeapon.Contains("僵尸猎人遗失了他心爱的球棒"),
+            "the maritime baseball bat shows its reference description in the shop tooltip");
+        var importedRifle = await lobby.Rpc("tip_sys_item", ("sid", "220001"));
+        var importedSword = await lobby.Rpc("tip_sys_item", ("sid", "220005"));
+        check(importedRifle.Contains("description = \"「AK47」") &&
+              importedSword.Contains("description = \"「阔剑」") && importedRifle.Contains("弹匣容量 35 发"),
+            "imported weapon tooltips describe the selected item and its configured stats");
+        var weaponOffer = await lobby.Rpc("shop_item_list", ("t", "2"), ("q", "220001"));
+        check(Sids(weaponOffer).SequenceEqual(new[] { 220001 }) && weaponOffer.Contains("「AK47」"),
+            "the shop listing exposes the same item-specific description");
+
         Task<string> List(string type, string tab, int page) => lobby.Rpc("shop_item_list",
             ("t", type), ("st", tab), ("currency", "1,2,4"), ("p", page.ToString()), ("pageSize", "8"));
         Task<string> Buy(int sid)
