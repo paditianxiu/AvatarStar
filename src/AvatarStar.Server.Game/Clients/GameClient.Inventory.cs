@@ -41,6 +41,11 @@ internal partial class GameClient
                 var item = x.Value;
                 // Trust dictionary key as canonical slot to avoid legacy saved data
                 // with mismatched item.Slot causing client UI indexing issues.
+                if (SocketGemCatalog.Find(item) is { } gem)
+                    return item with { Slot = x.Key, Sid = gem.Sid, Subtype = gem.Subtype, SubType = gem.Subtype,
+                        Grade = gem.Grade, Display = gem.Display, Description = gem.Description };
+                if (SocketGemCatalog.IsDrill(item))
+                    return item with { Slot = x.Key, Subtype = SocketGemCatalog.Drill, SubType = SocketGemCatalog.Drill, Category = 1 };
                 return item.Slot == x.Key ? item : item with { Slot = x.Key };
             })
             .AsEnumerable();
@@ -113,6 +118,8 @@ internal partial class GameClient
                     ? ShopItemDatabase.MatchWeapon(x.Sid, x.Resource, x.Subtype)
                     : null;
                 var shopItem = weapon ?? ShopItemDatabase.GetShopItem(x.Sid);
+                var stone = SocketGemCatalog.Find(x);
+                var bonuses = stone is not null ? SocketGemCatalog.GetAttributes(stone) : player.GetCardGemAttributes(x);
                 var effectiveSubType = x.SubType > 0 ? x.SubType : x.Subtype;
                 var payloadSubtype = x.Subtype;
                 var payloadSubType = effectiveSubType;
@@ -172,11 +179,15 @@ internal partial class GameClient
                     // Reinforce/insert UI assumes `pluses` exists when inspecting items.
                     pluses = new
                     {
-                        stamina = 0,
-                        cureQuantity = 0,
-                        armor = 0,
-                        recovery = 0
+                        stamina = bonuses.GetValueOrDefault("stamina"),
+                        cureQuantity = bonuses.GetValueOrDefault("cureQuantity"),
+                        armor = bonuses.GetValueOrDefault("armor"),
+                        recovery = bonuses.GetValueOrDefault("recovery")
                     },
+                    staminaGem = bonuses.GetValueOrDefault("stamina"),
+                    cureQuantityGem = bonuses.GetValueOrDefault("cureQuantity"),
+                    armorGem = bonuses.GetValueOrDefault("armor"),
+                    recoveryGem = bonuses.GetValueOrDefault("recovery"),
                     // 强化武器 (refit) 进度：官方客户端在物品列表里同时下发 plusLevel/refitTotalExp/refitLevel。
                     plusLevel = x.PlusLevel,
                     refitTotalExp = x.RefitTotalExp,
@@ -277,6 +288,7 @@ internal partial class GameClient
     /// 造型卡没有等级/强化概念，所以数值字段统一给 0。
     /// </summary>
     private static string BuildAvatarCardTipPayload(
+        PlayerStore.PlayerState player,
         InventoryItem? invItem,
         ShopItemDatabase.ShopItem? shopItem,
         string id,
@@ -327,7 +339,7 @@ internal partial class GameClient
             sb.Append("popularity = 0\n");
             sb.Append("resource = ").Append(LuaEscape(resource)).Append('\n');
             sb.Append("position = ").Append(invItem.Position ?? 0).Append('\n');
-            sb.Append("battleForce = 0\n");
+            sb.Append("battleForce = ").Append(player.GetCardGemBattleForce(invItem)).Append('\n');
             sb.Append("isLock = 0\n");
             sb.Append("lockExpireTime = 0\n");
             sb.Append("level = ").Append(level).Append('\n');
@@ -340,15 +352,16 @@ internal partial class GameClient
         sb.Append("recovery = 0\n");
         sb.Append("cureQuantity = 0\n");
         sb.Append("stamina = 0\n");
-        sb.Append("armorGem = 0\n");
-        sb.Append("recoveryGem = 0\n");
-        sb.Append("cureQuantityGem = 0\n");
-        sb.Append("staminaGem = 0\n");
+        var bonuses = player.GetCardGemAttributes(invItem);
+        foreach (var key in new[] { "armor", "recovery", "cureQuantity", "stamina" })
+            sb.Append(key).Append("Gem = ").Append(bonuses.GetValueOrDefault(key).ToString(CultureInfo.InvariantCulture)).Append('\n');
         sb.Append("isRenew = ").Append(invItem?.IsRenew == true ? "true" : "false").Append('\n');
         sb.Append("now = ").Append(nowMs).Append('\n');
         sb.Append("sysAvatarPlus = {}\n");
         sb.Append("avatar = ").Append(avatar is null ? "{}" : LuaSerializer.Serialize(avatar)).Append('\n');
-        sb.Append("slots = ").Append(LuaSerializer.Serialize(ShopItemDatabase.AvatarCardSlotTemplate));
+        sb.Append("slots = ").Append(LuaSerializer.Serialize(invItem is not null
+            ? PlayerStore.PlayerState.BuildCardGemSlots(invItem)
+            : ShopItemDatabase.AvatarCardSlotTemplate));
 
         return sb.ToString();
     }

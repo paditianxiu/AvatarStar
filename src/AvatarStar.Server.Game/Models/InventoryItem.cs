@@ -70,9 +70,8 @@ internal sealed record InventoryItem
     private int _grade;
     public int Grade
     {
-        // Legacy saves retain their item IDs, upgrades and attributes. Resolve
-        // weapon rarity at the model boundary for storage, tips and loadouts.
-        get => WeaponQuality.Resolve(Type, Subtype > 0 ? Subtype : SubType, _grade);
+        // Resolve old saves against the current catalog without rewriting item instances.
+        get => WeaponQuality.Resolve(Type, Subtype > 0 ? Subtype : SubType, _grade, Sid, Resource);
         init => _grade = value;
     }
     public int Quantity { get; init; }
@@ -93,10 +92,14 @@ internal sealed record InventoryItem
     public string Description { get; init; } = string.Empty;
     public IReadOnlyDictionary<string, double>? Attributes { get; init; }
 
+    public int OpenGemSlotMask { get; init; }
+    public IReadOnlyDictionary<int, InventoryItem>? SocketedGems { get; init; }
+
     // 强化武器 (weapon refit) progress. RefitTotalExp is the accumulated enhancement
     // exp, RefitLevel the resulting level (0..20) and PlusLevel the mirror value the
     // client shows on the item payload (`plusLevel`).
     public int RefitTotalExp { get; init; }
     public int RefitLevel { get; init; }
     public int PlusLevel { get; init; }
+    public IReadOnlyDictionary<string, double>? AdditionMap { get; init; }
 }

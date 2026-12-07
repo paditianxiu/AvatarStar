@@ -15,6 +15,26 @@ internal sealed partial class PlayerStore
         return player?.GetCombatAttributes() ?? default;
     }
 
+    internal static int ApplyArmorToDamage(int damage, float armor, float penetration)
+    {
+        if (damage <= 0) return 0;
+        var effectiveArmor = Math.Max(0f, armor - penetration);
+        var armorFactor = 1f - .75f * (1f - 1f / (1f + effectiveArmor / 470f));
+        return Math.Max(1, (int)MathF.Round(damage * armorFactor));
+    }
+
+    internal static int StaminaHealthBonus(double stamina, int occupation)
+    {
+        var scale = occupation switch { 1 => 1.22, 2 => 0.83, _ => 1.0 };
+        return (int)Math.Clamp(Math.Floor(3.619847 * stamina * scale), 0d, 100_000d);
+    }
+
+    internal static int PassiveRecoveryAmount(double recovery) =>
+        (int)Math.Clamp(Math.Floor(1.107684 * recovery), 0d, 100_000d);
+
+    internal static int ScaleOutgoingHealing(int amount, double cureQuantity) =>
+        (int)Math.Clamp(Math.Round(amount * (1 + Math.Clamp(cureQuantity, 0d, 100_000d) * 0.002002)), 0d, int.MaxValue);
+
     public sealed partial class PlayerState
     {
         private static bool TryReadNumber(object? raw, out double value) =>
@@ -23,14 +43,27 @@ internal sealed partial class PlayerStore
 
         internal (float Armor, float ArmorPenetration) GetCombatAttributes()
         {
+            var totals = GetEquippedAttributeTotals();
+            return ((float)Math.Clamp(totals.GetValueOrDefault("armor"), 0d, int.MaxValue),
+                (float)Math.Clamp(totals.GetValueOrDefault("arp"), 0d, int.MaxValue));
+        }
+
+        internal int GetBattleMaxHealth()
+        {
+            var stamina = GetEquippedAttributeTotals().GetValueOrDefault("stamina");
+            return Math.Max(1000, Character.MaxHealth) + StaminaHealthBonus(stamina, Character.Occupation);
+        }
+
+        internal Dictionary<string, double> GetEquippedAttributeTotals()
+        {
             lock (_stateLock)
             {
-                var armor = 0d;
-                var penetration = 0d;
+                var totals = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
                 foreach (var pid in GetEquippedEquipmentPids())
                 {
                     if (FindItemByPid(pid, (int)ShopItemDatabase.ItemType.Equipment) is not { } item) continue;
-                    var tip = ShopItemDatabase.GetShopItem(item.Sid)?.Tip;
+                    var subtype = item.Subtype > 0 ? item.Subtype : item.SubType;
+                    var tip = ShopItemDatabase.MatchWeapon(item.Sid, item.Resource, subtype)?.Tip;
                     if (tip is IReadOnlyDictionary<string, object?> properties)
                     {
                         var hasNumericBonus = false;
@@ -61,9 +94,12 @@ internal sealed partial class PlayerStore
                     }
                     AddInstanceAttributes(item);
                 }
-                if (FindItemByPid(EquippedAvatarPid, (int)ShopItemDatabase.ItemType.AvatarCard) is { } card)
+                if (FindItemByPid(EquippedAvatarPid, 5, 6) is { } card)
+                {
                     AddInstanceAttributes(card);
-                return ((float)Math.Clamp(armor, 0d, int.MaxValue), (float)Math.Clamp(penetration, 0d, int.MaxValue));
+                    foreach (var (key, value) in GetCardGemAttributes(card)) AddBonus(key, value);
+                }
+                return totals;
 
                 void AddInstanceAttributes(InventoryItem item)
                 {
@@ -74,10 +110,18 @@ internal sealed partial class PlayerStore
                 void AddBonus(string? key, double value)
                 {
                     if (!double.IsFinite(value)) return;
-                    switch (key?.Trim().ToLowerInvariant())
+                    var property = key?.Trim().ToLowerInvariant() switch
                     {
-                        case "armor" or "护甲": armor += value; break;
-                        case "arp" or "破甲" or "穿甲" or "护甲穿透": penetration += value; break;
+                        "armor" or "护甲" => "armor",
+                        "arp" or "破甲" or "穿甲" or "护甲穿透" => "arp",
+                        "stamina" => "stamina",
+                        "cure" or "curequantity" => "cureQuantity",
+                        "recovery" or "recoverycapacity" => "recoveryCapacity",
+                        _ => null
+                    };
+                    if (property is not null && value != 0d)
+                    {
+                        totals[property] = totals.GetValueOrDefault(property) + value;
                     }
                 }
             }

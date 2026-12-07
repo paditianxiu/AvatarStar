@@ -2306,13 +2306,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             localCharacterId,
             localCharacterName);
         var localPlayerState = ResolvePlayerState(localCharacterId);
-        _practiceRoomManager.UpdateGamePlayerState(
-            room.RoomId,
-            _localGameUid,
-            ResolveGameTeamId(localMember),
-            ResolveLocalGamePlayerMaxHealth(localPlayerState?.Character));
-        _practiceRoomManager.ConfigureSamurai(room.RoomId, _localGameUid, localPlayerState);
-        _practiceRoomManager.ConfigureProfessionSkills(room.RoomId, _localGameUid, localPlayerState);
+        _practiceRoomManager.ConfigureBattlePlayer(room.RoomId, _localGameUid, ResolveGameTeamId(localMember), localPlayerState);
         UpdateLocalGameSpawnPosition(room, overwriteExisting: true, source);
         _localPlayerEnterPacketSent = false;
         _gameScoreSnapshotSent = false;
@@ -4027,13 +4021,8 @@ internal sealed partial class PracticeRoomChannelProtocol
             var localMember = GetLocalGameMember(_currentGameRoom);
             var localCharacterId = localMember?.CharacterId ?? _currentGameRoom.HostCharacterId;
             var localPlayerState = ResolvePlayerState(localCharacterId);
-            _practiceRoomManager.UpdateGamePlayerState(
-                _currentGameRoom.RoomId,
-                _localGameUid,
-                ResolveGameTeamId(localMember),
-                ResolveLocalGamePlayerMaxHealth(localPlayerState?.Character));
-            _practiceRoomManager.ConfigureSamurai(_currentGameRoom.RoomId, _localGameUid, localPlayerState);
-            _practiceRoomManager.ConfigureProfessionSkills(_currentGameRoom.RoomId, _localGameUid, localPlayerState);
+            _practiceRoomManager.ConfigureBattlePlayer(_currentGameRoom.RoomId, _localGameUid,
+                ResolveGameTeamId(localMember), localPlayerState);
             UpdateLocalGameSpawnPosition(_currentGameRoom, overwriteExisting: true, "packet141");
         }
 
@@ -4213,12 +4202,8 @@ internal sealed partial class PracticeRoomChannelProtocol
         var localMember = GetLocalGameMember(_currentGameRoom);
         var localCharacterId = localMember?.CharacterId ?? _currentGameRoom.HostCharacterId;
         var localPlayerState = ResolvePlayerState(localCharacterId);
-        var maxHealth = ResolveLocalGamePlayerMaxHealth(localPlayerState?.Character);
-        _practiceRoomManager.UpdateGamePlayerState(
-            _currentGameRoom.RoomId,
-            _localGameUid,
-            ResolveGameTeamId(localMember),
-            maxHealth);
+        _practiceRoomManager.ConfigureBattlePlayer(_currentGameRoom.RoomId, _localGameUid,
+            ResolveGameTeamId(localMember), localPlayerState);
         _professionSkillCasts.ClearPending();
         UpdateLocalGameSpawnPosition(_currentGameRoom, overwriteExisting: true, "packet162");
 
@@ -4232,7 +4217,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             "Channel packet162 <- {Remote}: confirm-refresh-born-point uid={Uid} health={Health} trailingBytes={TrailingBytes} hex={PayloadHex}; packet111 local respawn sent, broadcastCount={BroadcastCount}",
             _remoteLabel,
             _localGameUid,
-            maxHealth,
+            ResolveLocalRuntimeMaxHealth(_currentGameRoom),
             payload.Length,
             Convert.ToHexString(payload),
             broadcastCount);
@@ -4979,10 +4964,17 @@ internal sealed partial class PracticeRoomChannelProtocol
             TryGetWeaponTipNumber(item, "output", out var output) &&
             output > 0f)
         {
-            return Math.Clamp((int)MathF.Round(output), 1, MaxGameHurtDamage);
+            return Math.Clamp(WeaponUpgrades.Damage(output, item.RefitLevel, ResolveWeaponAddition(item)), 1, MaxGameHurtDamage);
         }
 
         return DefaultGameHurtDamage;
+    }
+
+    private static WeaponUpgrades.Addition? ResolveWeaponAddition(PlayerStore.PlayerState.GameLoadoutItem item)
+    {
+        if (item.AdditionMap is not { Count: > 0 }) return null;
+        var tip = ResolveWeaponDefinition(item)?.Tip as IReadOnlyDictionary<string, object?>;
+        return WeaponUpgrades.ResolveAddition(item.AdditionMap, WeaponUpgrades.GetProperties(NormalizeGameEquipmentSubtype(item.Subtype), tip));
     }
 
     private byte ResolveClientShootTargetUid(byte? optionalTag, short? optionalValue)
@@ -5022,6 +5014,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         if (item is not null)
         {
             if (TryGetWeaponTipNumber(item, "criticalRate", out var rate)) criticalRate = rate;
+            criticalRate = Math.Clamp(criticalRate + (float)WeaponUpgrades.Value(ResolveWeaponAddition(item), WeaponUpgrades.CriticalRate), 0f, 1f);
             if (TryGetWeaponTipNumber(item, "criticalDamage", out var multiplier)) criticalMultiplier = multiplier;
         }
 
@@ -5033,7 +5026,8 @@ internal sealed partial class PracticeRoomChannelProtocol
             TryGetWeaponTipNumber(item, "distance", out var distance) &&
             distance > 0f)
         {
-            maxRange = Math.Clamp(NormalizeWeaponDistance(distance), 0.5f, DefaultShootMaxRange);
+            var rangeAddition = (float)WeaponUpgrades.Value(ResolveWeaponAddition(item), WeaponUpgrades.Range);
+            maxRange = Math.Clamp(NormalizeWeaponDistance(distance + rangeAddition), 0.5f, DefaultShootMaxRange);
         }
 
         if (item is not null && IsHeavyProjectileWeapon(item))
@@ -5099,7 +5093,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     private static float NormalizeWeaponDistance(float distance)
     {
-        return distance > 100f ? distance / 40f : distance;
+        return WeaponUpgrades.NormalizeDistance(distance);
     }
 
     private static bool TryGetWeaponTipNumber(PlayerStore.PlayerState.GameLoadoutItem loadoutItem, string propertyName, out float value)
@@ -6918,7 +6912,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         // Skills travel inside the character equipment block (packet103); the hotbar groups stay weapon-only.
         var loadoutGroups = BuildGameLoadoutGroups(
             loadoutItems.Where(IsSupportedGameEquipmentItem).ToArray());
-        var playerHealth = ResolveLocalGamePlayerMaxHealth(character);
+        var playerHealth = ResolveLocalRuntimeMaxHealth(room);
         var teamId = ResolveGameTeamId(member);
         var packet106HeaderByte = UseLegacyHotbarBootstrapSequence ? career : teamId;
         var gamePlayers = ResolveGamePlayersForPacket(room);
@@ -7349,15 +7343,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         return $"{InitialGamePlayerActive}/{InitialGamePlayerNotEntering}/{InitialGamePlayerTransformReady}";
     }
 
-    private static int ResolveGamePlayerHealth(CharacterInfo? character)
-    {
-        return Math.Max(character?.MaxHealth ?? 0, DefaultSpawnHealth);
-    }
-
-    private static int ResolveLocalGamePlayerMaxHealth(CharacterInfo? character)
-    {
-        return ResolveGamePlayerHealth(character);
-    }
+    private static int ResolveGamePlayerMaxHealth(PlayerStore.PlayerState? player) => player?.GetBattleMaxHealth() ?? DefaultSpawnHealth;
 
     private int ResolveLocalRuntimeHealth(PracticeRoomManager.PracticeRoomSession room)
     {
@@ -7370,7 +7356,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             return Math.Max(1, currentHealth);
         }
 
-        return _setCurrentHealthOverride ?? ResolveLocalGamePlayerMaxHealth(GetLocalPlayerState(room)?.Character);
+        return _setCurrentHealthOverride ?? ResolveGamePlayerMaxHealth(GetLocalPlayerState(room));
     }
 
     private int ResolveLocalRuntimeMaxHealth(PracticeRoomManager.PracticeRoomSession room)
@@ -7384,7 +7370,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             return Math.Max(1, maxHealth);
         }
 
-        return ResolveLocalGamePlayerMaxHealth(GetLocalPlayerState(room)?.Character);
+        return ResolveGamePlayerMaxHealth(GetLocalPlayerState(room));
     }
 
     private static byte ResolveGameTeamId(PracticeRoomManager.PracticeRoomMember? member)
@@ -7576,7 +7562,8 @@ internal sealed partial class PracticeRoomChannelProtocol
             level,
             rankType,
             rankLevel,
-            snapshot.Uid == _localGameUid ? ResolveLocalGamePlayerMaxHealth(character) : ResolveGamePlayerHealth(character),
+            _practiceRoomManager.GetInitializedGamePlayerMaxHealth(room.RoomId, snapshot.Uid, snapshot.CharacterId)
+                ?? ResolveGamePlayerMaxHealth(playerState),
             playerState,
             character,
             loadoutItems,
@@ -8181,6 +8168,11 @@ internal sealed partial class PracticeRoomChannelProtocol
 
         var normalizedSubtype = NormalizeGameEquipmentSubtype(item.Subtype);
         if (!hasConfiguredFireTime) fireTime = ResolveTunedWeaponFireTime(normalizedSubtype, fireTime);
+        var addition = ResolveWeaponAddition(item);
+        fireTime = Math.Max(0.01f, fireTime - (float)WeaponUpgrades.Value(addition, WeaponUpgrades.FireSpeed));
+        coolDown = Math.Max(0f, coolDown - (float)WeaponUpgrades.Value(addition, WeaponUpgrades.Cooldown));
+        shotSpread = Math.Max(0f, shotSpread - (float)WeaponUpgrades.Value(addition, WeaponUpgrades.Spread));
+        range += (float)(WeaponUpgrades.Value(addition, WeaponUpgrades.Range) + WeaponUpgrades.Value(addition, WeaponUpgrades.BlastRadius));
         if (normalizedSubtype == 3 && item.MachineGunSkillLevel > 0)
             (fireTime, shotSpread) = ProfessionCombatState.TuneMachineGun(fireTime, shotSpread, item.MachineGunSkillLevel);
 
@@ -8328,7 +8320,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         if (ResolveWeaponDefinition(item) is { } shopItem &&
             TryGetTipFirstNumber(shopItem.Tip, "ammoOneClip", out var configuredClip))
         {
-            return ClampPositivePropertyValue(configuredClip);
+            return ClampPositivePropertyValue(configuredClip) + (int)WeaponUpgrades.Value(ResolveWeaponAddition(item), WeaponUpgrades.Ammo);
         }
 
         return item.Subtype switch
@@ -8750,7 +8742,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             writer.WriteByte(1);
             writer.WriteLong(characterId);
             writer.WriteString(characterName);
-            writer.WriteInt(character?.MaxHealth ?? DefaultSpawnHealth);
+            writer.WriteInt(maxHealth);
             writer.WriteInt(0);
             writer.WriteByte(career);
             writer.WriteLong(characterId);
@@ -8788,7 +8780,7 @@ internal sealed partial class PracticeRoomChannelProtocol
                 player.Uid,
                 characterId,
                 career,
-                character?.MaxHealth ?? DefaultSpawnHealth,
+                maxHealth,
                 avatarParts.Count(part => !string.IsNullOrWhiteSpace(part) && part != "{}"),
                 CountIndependentTrinketResources(independentTrinketResources),
                 FormatIndependentTrinketResourceSummary(independentTrinketResources));

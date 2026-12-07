@@ -1040,6 +1040,7 @@ internal sealed partial class PracticeRoomManager
             if (!player.HealthInitialized || player.CurrentHealth <= 0 || player.CurrentHealth > player.MaxHealth)
             {
                 player.CurrentHealth = player.MaxHealth;
+                player.NextPassiveRecoveryAt = 0;
             }
             player.HealthInitialized = true;
         }
@@ -1092,6 +1093,15 @@ internal sealed partial class PracticeRoomManager
             player.CurrentHealth = Math.Clamp(requestedHealth, 1, player.MaxHealth);
             vitals = CaptureGameActorVitals(player, Environment.TickCount64);
             return true;
+        }
+    }
+
+    internal int? GetInitializedGamePlayerMaxHealth(int roomId, byte uid, long characterId)
+    {
+        lock (_lock)
+        {
+            return _gamePlayersByRoomId.GetValueOrDefault(roomId)?.GetValueOrDefault(uid) is { HealthInitialized: true } player &&
+                   player.CharacterId == characterId ? player.MaxHealth : null;
         }
     }
 
@@ -1916,6 +1926,7 @@ internal sealed partial class PracticeRoomManager
             }
 
             player.CurrentHealth = Math.Max(1, player.MaxHealth);
+            player.NextPassiveRecoveryAt = 0;
             player.Fall.GraceAfterServerMove(Environment.TickCount64);
             player.Samurai.Clear();
             player.Profession.ClearLifeEffects();
@@ -3394,6 +3405,12 @@ internal sealed partial class PracticeRoomManager
         public long CharacterId { get; set; }
         public string CharacterName { get; set; }
         public byte TeamId { get; set; }
+        public bool CombatAttributesInitialized { get; set; }
+        public float Armor { get; set; }
+        public float ArmorPenetration { get; set; }
+        public double CureQuantity { get; set; }
+        public int PassiveRecoveryAmount { get; set; }
+        public long NextPassiveRecoveryAt { get; set; }
         public bool HealthInitialized { get; set; }
         public int MaxHealth { get; set; } = DefaultGamePlayerHealth;
         public int CurrentHealth { get; set; } = DefaultGamePlayerHealth;

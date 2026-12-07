@@ -1,3 +1,5 @@
+using AvatarStar.Server.Game.Resources;
+
 namespace AvatarStar.Server.Game;
 
 internal partial class PlayerStore
@@ -126,10 +128,12 @@ internal partial class PlayerStore
                 var count = 0;
                 foreach (var item in slots.Values)
                 {
+                    var drill = SocketGemCatalog.IsDrill(item);
+                    var gem = SocketGemCatalog.Find(item);
+                    var itemSubtype = drill ? SocketGemCatalog.Drill : gem?.Subtype ?? (item.SubType > 0 ? item.SubType : item.Subtype);
                     var matches = sid > 0
-                        ? item.Sid == sid
-                        : (subtype <= 0 || (item.SubType > 0 ? item.SubType : item.Subtype) == subtype) &&
-                          (category <= 0 || item.Category == category);
+                        ? (gem?.Sid ?? item.Sid) == sid
+                        : (subtype <= 0 || itemSubtype == subtype) && (category <= 0 || (drill ? 1 : item.Category) == category);
                     if (matches) count += GetItemCountForConsume(item);
                 }
 

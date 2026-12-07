@@ -354,7 +354,8 @@ internal sealed partial class PlayerStore
             int RefitLevel = 0,
             int Sid = 0,
             int MachineGunSkillLevel = 0,
-            int Quantity = 0);
+            int Quantity = 0,
+            IReadOnlyDictionary<string, double>? AdditionMap = null);
 
         public sealed record GameIndependentTrinketItem(
             int Slot,
@@ -1916,7 +1917,7 @@ internal sealed partial class PlayerStore
                             itemid = entry.ItemId,
                             display = string.IsNullOrWhiteSpace(hotKeyItem?.Display) ? entry.Resource : hotKeyItem!.Display,
                             resource = entry.Resource,
-                            grade = hotKeyItem?.Grade ?? WeaponQuality.Resolve(entry.Type, entry.Subtype, entry.Grade),
+                            grade = hotKeyItem?.Grade ?? WeaponQuality.Resolve(entry.Type, entry.Subtype, entry.Grade, entry.Sid, entry.Resource),
                             quantity = entry.Quantity,
                             unitType = hotKeyItem?.UnitType ?? entry.UnitType,
                             unit = hotKeyItem?.Unit ?? entry.Unit,
@@ -2464,10 +2465,11 @@ internal sealed partial class PlayerStore
                 ItemType: (byte)Math.Clamp(item?.Type ?? slot.Type, 0, byte.MaxValue),
                 ItemId: TryParsePidAsLong(item?.Pid ?? slot.ItemId),
                 Resource: resource,
-                Grade: (byte)Math.Clamp(item?.Grade ?? WeaponQuality.Resolve(slot.Type, slot.Subtype, slot.Grade), 0, byte.MaxValue),
+                Grade: (byte)Math.Clamp(item?.Grade ?? WeaponQuality.Resolve(slot.Type, slot.Subtype, slot.Grade, slot.Sid, slot.Resource), 0, byte.MaxValue),
                 DisplayName: string.IsNullOrWhiteSpace(item?.Display) ? resource : item!.Display,
                 Subtype: (byte)Math.Clamp(item?.Subtype ?? slot.Subtype, 0, byte.MaxValue),
                 RefitLevel: Math.Max(0, item?.RefitLevel ?? slot.RefitLevel),
+                AdditionMap: item?.AdditionMap,
                 Sid: item?.Sid ?? 0,
                 MachineGunSkillLevel: (item?.Subtype ?? slot.Subtype) == 3 && Character.Occupation == 1 ? GetSkillLevel(10) : 0,
                 Quantity: item is { Type: (int)ShopItemDatabase.ItemType.Item } ? GetItemCountForConsume(item) : 0);
@@ -2523,6 +2525,7 @@ internal sealed partial class PlayerStore
                 DisplayName: string.IsNullOrWhiteSpace(item.Display) ? resource : item.Display,
                 Subtype: (byte)Math.Clamp(item.Subtype, 0, byte.MaxValue),
                 RefitLevel: Math.Max(0, item.RefitLevel),
+                AdditionMap: item.AdditionMap,
                 Sid: item.Sid,
                 MachineGunSkillLevel: item.Subtype == 3 && Character.Occupation == 1 ? GetSkillLevel(10) : 0);
         }
@@ -2783,34 +2786,57 @@ internal sealed partial class PlayerStore
             return result.ToArray();
         }
 
-        // The expedition lobby compares the sum of equipped ventureForce values to the map requirement.
-        public int GetVentureForce() => GetEquippedForce("ventureForce");
-
-        public int GetEquippedBattleForce() => GetEquippedForce("battleForce");
-
-        private int GetEquippedForce(string field)
+        public int GetVentureForce()
         {
-            // 与客户端的「已装备」判定保持一致：EquippedItemsByType + 快捷栏里的装备
-            // （初始武器装备挂在快捷栏上，不先补齐的话战力会算成 0）。
-            EnsureStarterInventory();
-            NormalizeHotKeySlots();
-            EnsureDefaultWeaponHotKeySlots();
+            var force = GetBattleForceTotals();
+            return force.BaseVenture + force.EquipmentVenture;
+        }
 
+        public int GetTotalBattleForce()
+        {
+            var force = GetBattleForceTotals();
+            return force.BaseBattle + force.EquipmentBattle;
+        }
+
+        public (int BaseBattle, int BaseVenture, int WeaponBattle, int EquipmentBattle,
+            int WeaponVenture, int EquipmentVenture, int PetBattle) GetBattleForceTotals()
+        {
             lock (_stateLock)
             {
-                var total = 0d;
+                EnsureStarterInventory();
+                NormalizeHotKeySlots();
+                EnsureDefaultWeaponHotKeySlots();
+
+                var weaponBattle = 0;
+                var equipmentBattle = 0;
+                var weaponVenture = 0;
+                var equipmentVenture = 0;
                 foreach (var pid in GetEquippedEquipmentPids())
                 {
-                    var item = FindItemByPid(pid, 2);
-                    if (item is null)
+                    if (FindItemByPid(pid, (int)ShopItemDatabase.ItemType.Equipment) is not { } item)
                     {
                         continue;
                     }
 
-                    total += ResolveItemForce(ShopItemDatabase.GetShopItem(item.Sid)?.Tip, field);
+                    var subtype = item.Subtype > 0 ? item.Subtype : item.SubType;
+                    var tip = ShopItemDatabase.MatchWeapon(item.Sid, item.Resource, subtype)?.Tip;
+                    var battle = (int)Math.Floor(ResolveItemForce(tip, "battleForce"));
+                    var venture = (int)Math.Floor(ResolveItemForce(tip, "ventureForce"));
+                    equipmentBattle += battle;
+                    equipmentVenture += venture;
+                    if (WeaponQuality.IsWeapon(item.Type, subtype))
+                    {
+                        weaponBattle += battle;
+                        weaponVenture += venture;
+                    }
                 }
 
-                return (int)Math.Floor(total);
+                equipmentBattle += GetCardGemBattleForce(FindItemByPid(EquippedAvatarPid, 5, 6));
+                var petBattle = GetEquippedPet() is { } pet ? PetForce(pet.Grade, pet.SkillLevel) : 0;
+                var level = Math.Max(1, Character.Level);
+                // Same level-based formula as the reference server.
+                return (level * 112 + 13, level * 8 + 20, weaponBattle, equipmentBattle + petBattle,
+                    weaponVenture, equipmentVenture, petBattle);
             }
         }
 
@@ -3368,11 +3394,14 @@ internal sealed partial class PlayerStore
             var resource = string.IsNullOrWhiteSpace(shopItem.Resource) && avatar is not null
                 ? (shopItem.Subtype == 2 ? "herocard" : "humancard")
                 : shopItem.Resource;
-            var instanceQuantity = Math.Max(1, quantity) * Math.Max(1, shopItem.Quantity);
             var instanceUnitType = price?.UnitType ?? 1;
-            var countedMedicine = instanceUnitType == 3 && shopItem.Type == ShopItemDatabase.ItemType.Item &&
-                                  BattleMedicine.Find(shopItem.Resource) is not null;
-            var instanceUnit = instanceUnitType == 1 || countedMedicine
+            // For counted items the selected price carries the units per pack (e.g. 1 or 10 food).
+            var countedPack = shopItem.Type == ShopItemDatabase.ItemType.Item && price is { UnitType: 3 };
+            var unitsPerPurchase = countedPack ? price!.Unit : shopItem.Quantity;
+            var totalUnits = (long)Math.Max(1, quantity) * Math.Max(1, unitsPerPurchase);
+            if (totalUnits > int.MaxValue) return false;
+            var instanceQuantity = (int)totalUnits;
+            var instanceUnit = instanceUnitType == 1 || countedPack
                 ? instanceQuantity
                 : Math.Max(1, price?.Unit ?? instanceQuantity);
             var instanceSubType = shopItem.Type is
@@ -3397,7 +3426,9 @@ internal sealed partial class PlayerStore
                     });
                 if (!existing.Equals(default(KeyValuePair<int, InventoryItem>)))
                 {
-                    var mergedCount = GetItemCountForConsume(existing.Value) + instanceUnit;
+                    var previousCount = GetItemCountForConsume(existing.Value);
+                    if (previousCount > int.MaxValue - instanceUnit) return false;
+                    var mergedCount = previousCount + instanceUnit;
                     slots[existing.Key] = existing.Value with
                     {
                         Quantity = mergedCount,

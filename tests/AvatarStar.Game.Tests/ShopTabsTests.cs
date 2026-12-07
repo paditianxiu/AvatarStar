@@ -50,6 +50,53 @@ internal static class ShopTabsTests
               player.FindInventoryItemByPid(bandages.Pid) is { Quantity: 9, Unit: 9 },
             "the purchased medicine pack equips with its full count and spends one unit");
 
+        var removed = ShopItemDatabase.GetAllShopItems().Values
+            .Where(item => item.Category is "Item_blueprint" or "Item_piece").ToArray();
+        check(removed.Count(item => item.Category == "Item_blueprint") == 19 &&
+              removed.Count(item => item.Category == "Item_piece") == 87 &&
+              removed.All(item => ShopItemProvider.GetShopItem(item.Sid) is null && !ShopItemProvider.CanPurchaseItem(item.Sid) &&
+                  item.Prices.All(price => !ShopItemProvider.TryGetPriceById(item.Sid, price.PriceId).found)),
+            "all blueprints and equipment fragments keep item definitions but lose their shop offers and prices");
+        check(!Sids(await List("3", "112,304", 1)).Any() &&
+              ShopItemProvider.GetShopItemsByCategory("Item_blueprint").Count == 0 &&
+              ShopItemProvider.GetShopItemsByCategory("Item_piece").Count == 0,
+            "the explicit shop selectors and category lists return no blueprints or equipment fragments");
+        var removedSids = removed.Select(item => item.Sid).ToHashSet();
+        var recommended = await lobby.Rpc("shop_item_list", ("t", "0"), ("pageSize", "100"));
+        check(Sids(recommended).Any() && !Sids(recommended).Any(removedSids.Contains),
+            "the mixed shop list contains offers without any delisted products");
+        var oldBalance = (player.Gp, player.Mb, player.Tb);
+        foreach (var item in removed.GroupBy(item => item.Category).Select(group => group.First()))
+        {
+            var entry = $"3,{item.Subtype},{item.Sid},{item.Prices[0].PriceId}";
+            var direct = await lobby.RpcInMemory("shop_buy", ("buy", entry));
+            var gift = await lobby.RpcInMemory("shop_give", ("receiverId", player.Character.Id.ToString()), ("give", entry));
+            check(direct.StartsWith("ok = 0") && gift.StartsWith("ok = 0") &&
+                  player.CountStorageItems(3, item.Sid, 0, 0) == 0 && (player.Gp, player.Mb, player.Tb) == oldBalance,
+                $"direct purchase and gift cannot grant delisted {item.Category}");
+        }
+
+        var food = ShopItemDatabase.GetShopItem(20592)!;
+        var bulk = food.Prices.Single(price => price.Unit == 10);
+        player.Gp = 10000;
+        var pack = await lobby.RpcInMemory("shop_buy", ("buy", $"3,300,{food.Sid},{bulk.PriceId}"));
+        check(pack.StartsWith("ok = 1") && player.Gp == 1000 &&
+              player.CountStorageItems(3, food.Sid, 300, 0) == 10,
+            "the reference 9000-gold pet-food price grants the advertised ten units");
+        var buffCard = await lobby.Rpc("tip_sys_item", ("sid", "624020"));
+        check(buffCard.Contains("gb20") && buffCard.Contains("金币收益:提高20%。持续时间:1小时。"),
+            "the newly listed 20-percent gold card shows its reference effect text");
+
+        var byDisplay = await lobby.Rpc("shop_item_list", ("t", "2"), ("q", " 翔龙之辉 "), ("occupation", "0"));
+        var byOtherProfession = await lobby.Rpc("shop_item_list", ("t", "2"), ("q", "翔龙之辉"), ("occupation", "1"));
+        check(Sids(byDisplay).Contains(20019) && byDisplay.Contains("q = \"翔龙之辉\"") && !Sids(byOtherProfession).Contains(20019),
+            "catalogue search matches localized weapon names and preserves the profession filter");
+        var exact = await lobby.Rpc("shop_item_list", ("q", "２０５９２"), ("p", "2"));
+        check(Sids(exact).SequenceEqual(new[] { 20592 }) && exact.Contains("page = 1") && exact.Contains("total = 1"),
+            "full-width SKU search is exact and paginates over matches rather than the current page");
+        var noDelisted = await lobby.Rpc("shop_item_list", ("q", removed.First().Sid.ToString()));
+        check(!Sids(noDelisted).Any() && noDelisted.Contains("total = 0"), "search does not restore delisted items");
+
         Task<string> List(string type, string tab, int page) => lobby.Rpc("shop_item_list",
             ("t", type), ("st", tab), ("currency", "1,2,4"), ("p", page.ToString()), ("pageSize", "8"));
         Task<string> Buy(int sid)

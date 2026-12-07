@@ -194,7 +194,8 @@ internal sealed partial class PracticeRoomManager
             var baseDamage = attacker.Samurai.WeaponDamage(damage, now);
             baseDamage = attacker.Profession.ApplyCritical(baseDamage, rule.CriticalRate, rule.CriticalMultiplier,
                 Random.Shared.NextDouble());
-            var (_, penetration) = source.ResolveExplosionDefense(attacker.CharacterId);
+            var penetration = attacker.CombatAttributesInitialized ? attacker.ArmorPenetration :
+                source.ResolveExplosionDefense(attacker.CharacterId).ArmorPenetration;
             foreach (var victim in players.Values.OrderBy(player => player.Uid))
             {
                 var self = ReferenceEquals(attacker, victim);
@@ -243,11 +244,10 @@ internal sealed partial class PracticeRoomManager
                 }
 
                 var falloff = explosion.Radius > 0f ? MathF.Max(.35f, 1f - distance / explosion.Radius) : 1f;
-                var (armor, _) = source.ResolveExplosionDefense(victim.CharacterId);
-                var effectiveArmor = Math.Max(0f, armor - penetration);
-                var armorFactor = 1f - .75f * (1f - 1f / (1f + effectiveArmor / 470f));
-                var splashDamage = MathF.Round(baseDamage * falloff * wallFactor);
-                var adjustedDamage = Math.Max(1, (int)MathF.Round(splashDamage * armorFactor));
+                var armor = victim.CombatAttributesInitialized ? victim.Armor :
+                    source.ResolveExplosionDefense(victim.CharacterId).Armor;
+                var splashDamage = Math.Max(1, (int)MathF.Round(baseDamage * falloff * wallFactor));
+                var adjustedDamage = PlayerStore.ApplyArmorToDamage(splashDamage, armor, penetration);
                 ApplyCombatDamageNoLock(room, attacker, victim, adjustedDamage, true, null, batch, now,
                     players, hitRule: rule, explosion: impact, weaponDamagePrepared: true);
                 if (!nativePush && hasPush && victim.CurrentHealth > 0)

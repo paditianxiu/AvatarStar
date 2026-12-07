@@ -79,13 +79,12 @@ internal partial class GameClient
             return;
         }
 
-        var equipmentForce = player.GetEquippedBattleForce();
-        var totalForce = int.TryParse(player.Character.BattleForce, NumberStyles.Integer, CultureInfo.InvariantCulture,
-            out var savedForce) && savedForce > 0 ? savedForce : equipmentForce;
-        var displayedEquipmentForce = Math.Min(equipmentForce, totalForce);
-        var ventureForce = player.GetVentureForce();
-        writer.WriteString($"pf = {totalForce - displayedEquipmentForce}\nwf = {displayedEquipmentForce}\n" +
-                           $"bwf = {displayedEquipmentForce}\nvf = {ventureForce}\nev = {ventureForce}\ncv = 0\npv = 0");
+        var force = player.GetBattleForceTotals();
+        var adventure = force.BaseVenture + force.EquipmentVenture;
+        writer.WriteString($"pf = {force.BaseBattle}\nwf = {force.EquipmentBattle}\nbwf = {force.WeaponBattle}\n" +
+                           $"cv = {force.BaseVenture}\nev = 0\npv = {force.EquipmentVenture}\nwv = {force.WeaponVenture}\n" +
+                           $"bf = {force.BaseBattle + force.EquipmentBattle}\nabf = {force.BaseBattle + force.EquipmentVenture}\n" +
+                           $"vf = {adventure}\nvbf = {adventure}\npetv = {force.PetBattle / 2}\npetforce = {force.PetBattle}");
         await SendAsync(writer);
     }
 }

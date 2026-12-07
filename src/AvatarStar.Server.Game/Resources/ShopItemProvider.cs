@@ -14,6 +14,8 @@ public static class ShopItemProvider
     private const int MaxPageSize = 100;
     private const string CustomAvatarCardTab = "9001";
     private const string MedicineTab = "9002";
+    // Existing shop.lua sends this subtype set for the All Weapons tab.
+    private static readonly HashSet<int> AllWeaponsTab = new() { 1, 2, 3, 4, 5, 6, 10, 11, 12, 13, 14, 15, 16 };
 
     public sealed record ShopListQuery(
         int? Type,
@@ -22,7 +24,8 @@ public static class ShopItemProvider
         int? Occupation,
         string? Currency,
         int Page,
-        int PageSize);
+        int PageSize,
+        string? Keyword = null);
 
     public static List<Dictionary<string, object>> GetShopItemList(int itemType, int page = 1, int pageSize = DefaultPageSize)
     {
@@ -49,6 +52,13 @@ public static class ShopItemProvider
         ShopListQuery query,
         Func<int, int, int>? getPlayerPurchasedCount = null)
     {
+        var (items, totalPages, currentPage, _) = GetShopPage(query, getPlayerPurchasedCount);
+        return (items, totalPages, currentPage);
+    }
+
+    internal static (List<Dictionary<string, object>> items, int totalPages, int currentPage, int total) GetShopPage(
+        ShopListQuery query, Func<int, int, int>? getPlayerPurchasedCount)
+    {
         var (ordered, pageSize, page, currencySet) = SelectShopItems(query);
 
         var totalCount = ordered.Count;
@@ -64,7 +74,7 @@ public static class ShopItemProvider
             .Cast<Dictionary<string, object>>()
             .ToList();
 
-        return (pageItems, totalPages, page);
+        return (pageItems, totalPages, page, totalCount);
     }
 
     /// <summary>
@@ -82,7 +92,7 @@ public static class ShopItemProvider
         var currencySet = ParseIntSet(query.Currency);
 
         IEnumerable<ShopItemDatabase.ShopItem> items = ShopItemDatabase.GetAllShopItems().Values
-            .Where(x => (x.Category == ShopItemDatabase.CustomAvatarCardCategory) == customAvatarCards);
+            .Where(x => (x.Category == ShopItemDatabase.CustomAvatarCardCategory) == customAvatarCards && IsOffered(x));
 
         if (query.Type is { } t && t > 0)
         {
@@ -99,14 +109,22 @@ public static class ShopItemProvider
         {
             items = items.Where(x => BattleMedicine.Find(x.Resource) is not null);
         }
+        else if (query.Type == (int)ShopItemDatabase.ItemType.Equipment &&
+                 (stSet is null || stSet.Count == 0 || AllWeaponsTab.IsSubsetOf(stSet)))
+        {
+            items = items.Where(x => WeaponQuality.IsWeapon((int)x.Type, x.Subtype));
+        }
         else if (stSet is { Count: > 0 })
         {
             items = items.Where(x => stSet.Contains(x.Subtype));
         }
 
-        if (query.Occupation is { } occ)
+        // The UI sends a zero-based profession index. Catalog occupation is a bit mask.
+        if (query.Type == (int)ShopItemDatabase.ItemType.Equipment && query.Occupation is >= 0 and <= 4)
         {
-            items = items.Where(x => x.Occupation < 0 || x.Occupation == occ);
+            var mask = 1 << query.Occupation.Value;
+            items = items.Where(x => WeaponQuality.IsWeapon((int)x.Type, x.Subtype) &&
+                                     x.Occupation > 0 && (x.Occupation & mask) != 0);
         }
 
         if (query.SellState is { } sellState && sellState > 0)
@@ -119,7 +137,21 @@ public static class ShopItemProvider
             items = items.Where(x => (x.Prices ?? Array.Empty<ShopItemDatabase.ShopPrice>()).Any(p => currencySet.Contains((int)p.Currency)));
         }
 
+        if (!string.IsNullOrWhiteSpace(query.Keyword))
+        {
+            var keyword = query.Keyword.Normalize(System.Text.NormalizationForm.FormKC);
+            if (int.TryParse(keyword, out var sid)) items = items.Where(item => item.Sid == sid);
+            else
+            {
+                var available = items.ToList();
+                var nameMatches = available.Where(item => Matches(GameTextDatabase.Translate(item.Display), keyword)).ToList();
+                items = nameMatches.Count > 0 ? nameMatches : available.Where(item => Matches(item.Resource, keyword));
+            }
+        }
         return (items.OrderBy(x => x.Sid).ToList(), pageSize, page, currencySet);
+
+        static bool Matches(string? text, string keyword) => text?.Normalize(System.Text.NormalizationForm.FormKC)
+            .Contains(keyword, StringComparison.OrdinalIgnoreCase) == true;
     }
 
     /// <summary>
@@ -132,7 +164,8 @@ public static class ShopItemProvider
         int pageSize,
         string? st,
         int? occupation,
-        string? currency)
+        string? currency,
+        string? keyword = null)
     {
         // The custom tab has its own selector, while its cards retain the normal subtype.
         var customAvatarCards = st == CustomAvatarCardTab;
@@ -143,7 +176,8 @@ public static class ShopItemProvider
             Occupation: occupation,
             Currency: currency,
             Page: page,
-            PageSize: pageSize);
+            PageSize: pageSize,
+            Keyword: keyword);
 
         var (ordered, size, currentPage, currencySet) = SelectShopItems(query, customAvatarCards);
 
@@ -247,7 +281,7 @@ public static class ShopItemProvider
     public static Dictionary<string, object>? GetShopItem(int sid, Func<int, int, int>? getPlayerPurchasedCount = null)
     {
         var item = ShopItemDatabase.GetShopItem(sid);
-        if (item is null) return null;
+        if (!IsOffered(item)) return null;
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         return ConvertToRpcFormat(item, nowMs, currencySet: null, getPlayerPurchasedCount);
     }
@@ -258,13 +292,23 @@ public static class ShopItemProvider
         // Client Lua doesn't use a dedicated "isLimited" flag to block purchasing;
         // availability is controlled by price window/limit fields (start/end/accomplishCount).
         // Treat IsLimited as a server-side tag only (GM/config), not a hard block.
-        return item != null && (item.Prices?.Length ?? 0) > 0;
+        return IsOffered(item);
+    }
+
+    private static bool IsOffered([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] ShopItemDatabase.ShopItem? item)
+    {
+        if (item?.Prices is not { Length: > 0 }) return false;
+        // They remain item definitions for drops, storage and crafting, but are not shop offers.
+        return item.Type != ShopItemDatabase.ItemType.Item ||
+               (item.Category is not ("Item_blueprint" or "Item_piece") && item.Subtype is not (112 or 304) &&
+                !item.Resource.StartsWith("blueprint", StringComparison.OrdinalIgnoreCase) &&
+                !item.Resource.StartsWith("piece_", StringComparison.OrdinalIgnoreCase));
     }
 
     public static (bool found, ShopItemDatabase.ShopPrice price) TryGetPriceById(int sid, int priceId)
     {
         var item = ShopItemDatabase.GetShopItem(sid);
-        if (item is null) return (false, null!);
+        if (!IsOffered(item)) return (false, null!);
         var price = (item.Prices ?? Array.Empty<ShopItemDatabase.ShopPrice>()).FirstOrDefault(p => p.PriceId == priceId);
         return price is null ? (false, null!) : (true, price);
     }
@@ -273,7 +317,7 @@ public static class ShopItemProvider
     public static (bool found, ShopItemDatabase.CurrencyType currency, int price) GetPurchasePrice(int sid, int priceIndex = 0)
     {
         var item = ShopItemDatabase.GetShopItem(sid);
-        if (item == null || priceIndex >= item.Prices.Length || priceIndex < 0)
+        if (!IsOffered(item) || priceIndex >= item.Prices.Length || priceIndex < 0)
         {
             return (false, 0, 0);
         }
@@ -304,7 +348,8 @@ public static class ShopItemProvider
         HashSet<int>? currencySet,
         Func<int, int, int>? getPlayerPurchasedCount)
     {
-        var src = item.Prices ?? Array.Empty<ShopItemDatabase.ShopPrice>();
+        if (!IsOffered(item)) return null;
+        var src = item.Prices;
         IEnumerable<ShopItemDatabase.ShopPrice> prices = src;
         if (currencySet is { Count: > 0 })
         {

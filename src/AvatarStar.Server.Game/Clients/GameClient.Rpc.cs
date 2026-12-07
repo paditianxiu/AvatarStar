@@ -1766,6 +1766,16 @@ internal partial class GameClient
             "passScore = 0";
     }
 
+    private static string GetShopKeyword(IReadOnlyDictionary<string, string> args)
+    {
+        foreach (var key in new[] { "q", "keyword", "search", "search_name", "name" })
+        {
+            var value = args.GetValueOrDefault(key)?.Trim();
+            if (!string.IsNullOrEmpty(value)) return value.Length <= 100 ? value : string.Empty;
+        }
+        return string.Empty;
+    }
+
     private async Task HandleRpcCall(PacketReader reader, uint packetId)
     {
         var rpcId = reader.ReadInt();
@@ -1789,7 +1799,8 @@ internal partial class GameClient
         // Refit sends its own update before replying. These RPCs use the same
         // update when they charge currency or grant rewards, including a batch
         // that spends money before a later entry is rejected.
-        var walletOwner = rpcName is "shop_buy" or "shop_give" or "skill_reset" or "player_checkin" or "player_checkin_reward" or "player_avatar_save"
+        var walletOwner = rpcName is "shop_buy" or "shop_give" or "skill_reset" or "player_checkin" or "player_checkin_reward" or "player_avatar_save" or
+            "item_synthesize" or "avatar_slot_create" or "medal_extirpate" or "weapon_add_property"
             ? GetActivePlayerStateOrDefault()
             : null;
         var previousWallet = walletOwner is null ? default : GetWallet(walletOwner);
@@ -1906,7 +1917,7 @@ internal partial class GameClient
                         name = c.Name,
                         level = c.Level,
                         occupation = c.Occupation,
-                        battleForce = c.BattleForce,
+                        battleForce = player.GetTotalBattleForce().ToString(CultureInfo.InvariantCulture),
                         // Fields required by `scripts/select_character.lua` UI logic.
                         freezeTime = -1,
                         isColseRole = false,
@@ -2458,6 +2469,8 @@ internal partial class GameClient
                 var equipAvatar = equippedAvatar?.Avatar ?? c.EquipAvatar;
                 var equipAvatarLua = LuaSerializer.Serialize(equipAvatar);
                 var equipsLua = LuaSerializer.Serialize(p.GetEquippedItems());
+                var attributes = p.GetEquippedAttributeTotals();
+                string Attribute(string key) => attributes.GetValueOrDefault(key).ToString(CultureInfo.InvariantCulture);
                 var avatarSkillLua = LuaSerializer.Serialize(new
                 {
                     skillId = 0,
@@ -2503,20 +2516,20 @@ internal partial class GameClient
                     "  inviteTeamMemberList = {},",
                     $"  buffs = {SerializeLobbyBuffs(c, DateTimeOffset.UtcNow.ToUnixTimeSeconds())},",
                     "  cureQuantity = 0,",
-                    "  cureQuantity_p = 0,",
-                    "  cureQuantity_v = 0,",
+                    $"  cureQuantity_p = {Attribute("cureQuantity")},",
+                    $"  cureQuantity_v = {Attribute("cureQuantity")},",
                     "  recoveryCapacity = 0,",
-                    "  recoveryCapacity_p = 0,",
-                    "  recoveryCapacity_v = 0,",
+                    $"  recoveryCapacity_p = {Attribute("recoveryCapacity")},",
+                    $"  recoveryCapacity_v = {Attribute("recoveryCapacity")},",
                     "  armor = 0,",
-                    "  armor_p = 0,",
-                    "  armor_v = 0,",
+                    $"  armor_p = {Attribute("armor")},",
+                    $"  armor_v = {Attribute("armor")},",
                     "  arp = 0,",
-                    "  arp_p = 0,",
-                    "  arp_v = 0,",
+                    $"  arp_p = {Attribute("arp")},",
+                    $"  arp_v = {Attribute("arp")},",
                     "  stamina = 0,",
-                    "  stamina_p = 0,",
-                    "  stamina_v = 0,",
+                    $"  stamina_p = {Attribute("stamina")},",
+                    $"  stamina_v = {Attribute("stamina")},",
                     $"  life = {c.MaxHealth},",
                     "  vipLevel = 0,",
                     "  isTrialedVip = false,",
@@ -2581,6 +2594,8 @@ internal partial class GameClient
                 var equipAvatar = equippedAvatar?.Avatar ?? c.EquipAvatar;
                 var equipAvatarLua = LuaSerializer.Serialize(equipAvatar);
                 var equipsLua = LuaSerializer.Serialize(p.GetEquippedItems());
+                var attributes = p.GetEquippedAttributeTotals();
+                string Attribute(string key) => attributes.GetValueOrDefault(key).ToString(CultureInfo.InvariantCulture);
                 var avatarSkillLua = LuaSerializer.Serialize(new
                 {
                     skillId = 0,
@@ -2623,20 +2638,20 @@ internal partial class GameClient
                     "  expCurrentLevelOffset = 0,",
                     "  expNextLevelOffset = 100,",
                     "  cureQuantity = 0,",
-                    "  cureQuantity_p = 0,",
-                    "  cureQuantity_v = 0,",
+                    $"  cureQuantity_p = {Attribute("cureQuantity")},",
+                    $"  cureQuantity_v = {Attribute("cureQuantity")},",
                     "  recoveryCapacity = 0,",
-                    "  recoveryCapacity_p = 0,",
-                    "  recoveryCapacity_v = 0,",
+                    $"  recoveryCapacity_p = {Attribute("recoveryCapacity")},",
+                    $"  recoveryCapacity_v = {Attribute("recoveryCapacity")},",
                     "  armor = 0,",
-                    "  armor_p = 0,",
-                    "  armor_v = 0,",
+                    $"  armor_p = {Attribute("armor")},",
+                    $"  armor_v = {Attribute("armor")},",
                     "  arp = 0,",
-                    "  arp_p = 0,",
-                    "  arp_v = 0,",
+                    $"  arp_p = {Attribute("arp")},",
+                    $"  arp_v = {Attribute("arp")},",
                     "  stamina = 0,",
-                    "  stamina_p = 0,",
-                    "  stamina_v = 0,",
+                    $"  stamina_p = {Attribute("stamina")},",
+                    $"  stamina_v = {Attribute("stamina")},",
                     $"  life = {c.MaxHealth},",
                     // PersonalInfo / Avatar-room treat `player.avatarId` as model avatarId (e.g. 100001).
                     // Keep card pid separately for tooltip compatibility.
@@ -3314,17 +3329,18 @@ internal partial class GameClient
                 var page = GetIntArg(rpcArgs, "p", 1);
                 var pageSize = GetIntArg(rpcArgs, "pageSize", 12);
 
-                // 从商城数据库获取商品列表
+                var keyword = GetShopKeyword(rpcArgs);
                 var query = new ShopItemProvider.ShopListQuery(
                     Type: t > 0 ? t : null,
                     St: t > 0 ? st : null,
-                    SellState: t > 0 ? null : (sellState > 0 ? sellState : null),
+                    SellState: t > 0 || keyword.Length > 0 ? null : (sellState > 0 ? sellState : null),
                     Occupation: occupation,
                     Currency: currency,
                     Page: page,
-                    PageSize: pageSize);
+                    PageSize: pageSize,
+                    Keyword: keyword);
 
-                var (items, totalPages, currentPage) = ShopItemProvider.GetShopItemListWithPaging(query, GetPurchasedCount);
+                var (items, totalPages, currentPage, total) = ShopItemProvider.GetShopPage(query, GetPurchasedCount);
 
                 var respT = t > 0 ? t : 0;
                 if (respT == 0 && pageSize == 1 && items.Count > 0 && items[0].TryGetValue("type", out var typeObj))
@@ -3341,6 +3357,7 @@ internal partial class GameClient
                     $"pages = {totalPages}\n" +
                     $"pageSize = {pageSize}\n" +
                     $"shopRev = {ShopItemDatabase.GetConfigRevision()}\n" +
+                    $"q = {LuaEscape(keyword)}\ntotal = {total}\n" +
                     (occupation is { } o ? $"occupation = {o}\n" : string.Empty) +
                     "items = " + LuaSerializer.Serialize(items));
                 await SendAsync(writer);
@@ -3388,12 +3405,14 @@ internal partial class GameClient
 
                 // 造型卡列表 (t=5)：走专属转换，字段与官方抓包 (log-2026-10-15.txt id=78) 对齐。
                 // 官方回包没有 ok/now/quantity/category/isLimited，price 里多一个 canDiscount。
+                var keyword = GetShopKeyword(rpcArgs);
                 var (items, totalPages, currentPage) = ShopItemProvider.GetAvatarCardListWithPaging(
                     page,
                     pageSize,
                     st,
                     occupation,
-                    currency);
+                    currency,
+                    keyword);
 
                 writer.WriteString(
                     $"page = {currentPage}\n" +
@@ -3401,6 +3420,8 @@ internal partial class GameClient
                     $"t = {(int)ShopItemDatabase.ItemType.AvatarCard}\n" +
                     $"st = {LuaEscape(st)}\n" +
                     "modulus = 0.0\n" +
+                    $"q = {LuaEscape(keyword)}\n" +
+                    (occupation is { } o ? $"occupation = {o}\n" : string.Empty) +
                     "items = " + LuaSerializer.Serialize(items));
                 await SendAsync(writer);
                 return;
@@ -3702,6 +3723,27 @@ internal partial class GameClient
                 return;
             }
 
+            case "weapon_addition_material":
+            case "weapon_add_property":
+            {
+                writer.WriteString(HandleWeaponAdditionRpc(rpcName, rpcArgs));
+                await SendAsync(writer);
+                return;
+            }
+
+            case "get_item_synthesis_info":
+            case "item_synthesize":
+            case "get_avatar_slot_list":
+            case "avatar_slot_create":
+            case "medal_enchase":
+            case "medal_extirpate_info":
+            case "medal_extirpate":
+            {
+                writer.WriteString(HandleAvatarGemRpc(rpcName, rpcArgs));
+                await SendAsync(writer);
+                return;
+            }
+
             case "player_item_count":
             {
                 var player = GetActivePlayerStateOrDefault();
@@ -3740,9 +3782,13 @@ internal partial class GameClient
                     }
                 }
 
+                var stone = invItem is not null ? SocketGemCatalog.Find(invItem) : null;
+                if (invItem is not null && stone is not null)
+                    invItem = invItem with { Sid = stone.Sid, Subtype = stone.Subtype, SubType = stone.Subtype,
+                        Grade = stone.Grade, Display = stone.Display, Description = stone.Description };
                 var sid = invItem?.Sid ?? GetIntArg(rpcArgs, "sid", GetIntArg(rpcArgs, "prizeId", 0));
                 var weapon = invItem is { Type: (int)ShopItemDatabase.ItemType.Equipment }
-                    ? ShopItemDatabase.MatchWeapon(invItem.Sid, invItem.Resource, invItem.Subtype)
+                    ? ShopItemDatabase.MatchWeapon(invItem.Sid, invItem.Resource, invItem.Subtype > 0 ? invItem.Subtype : invItem.SubType)
                     : null;
                 var item = weapon ?? ShopItemDatabase.GetShopItem(sid);
                 if (item is null && BossSkillCatalog.Maps.FirstOrDefault(skill => skill.BookSid == sid) is { } masteryBook)
@@ -3794,7 +3840,7 @@ internal partial class GameClient
                     var avatarPayload = invItem?.Avatar ?? item?.Avatar;
                     var avatarLine = avatarPayload is null ? string.Empty : "avatar = " + LuaSerializer.Serialize(avatarPayload) + "\n";
                     var effectiveType = invItem?.Type ?? (int)(item?.Type ?? ShopItemDatabase.ItemType.Item);
-                    var effectiveSubtype = invItem?.Subtype ?? item?.Subtype ?? 0;
+                    var effectiveSubtype = invItem is { Subtype: > 0 } ? invItem.Subtype : invItem?.SubType ?? item?.Subtype ?? 0;
                     var effectiveGrade = weapon is { Subtype: 102 } && invItem is { Grade: <= 1 }
                         ? weapon.Grade
                         : invItem?.Grade ?? item?.Grade ?? 1;
@@ -3934,7 +3980,10 @@ internal partial class GameClient
                         {
                             foreach (var (k, v) in tipOverrides)
                             {
-                                tipMap[k] = v;
+                                if (k is not ("grade" or "battleForce" or "ventureForce" or "ratio" or "refitRatio"))
+                                {
+                                    tipMap[k] = v;
+                                }
                             }
 
                             if (TryGetTipNumber(tipOverrides, "battleForce", out var bf)) battleForce = (int)Math.Floor(bf);
@@ -3943,9 +3992,22 @@ internal partial class GameClient
                             if (TryGetTipNumber(tipOverrides, "refitRatio", out var rr)) refitRatio = rr;
                         }
 
+                        WeaponUpgrades.ApplyTooltip(tipMap, invItem, effectiveSubtype);
                         foreach (var (k, v) in tipMap)
                         {
                             extraTipPayload += $"{k} = {LuaSerializer.Serialize(v ?? string.Empty)}\n";
+                        }
+                    }
+
+                    if (effectiveType == (int)ShopItemDatabase.ItemType.Item && tipOverrides is not null)
+                    {
+                        if (tipOverrides.GetValueOrDefault("effect") is string effect)
+                            extraTipPayload = "effect = " + LuaEscape(effect) + "\n";
+                        if (effectiveSubtype is SocketGemCatalog.Gem or SocketGemCatalog.Jewelry)
+                        {
+                            if (TryGetTipNumber(tipOverrides, "battleForce", out var gemForce)) battleForce = (int)gemForce;
+                            extraTipPayload += "plusMap = " + LuaSerializer.Serialize(tipOverrides.GetValueOrDefault("plusMap") ?? Array.Empty<object>()) + "\n" +
+                                "canEquip = \"N\"\n";
                         }
                     }
 
@@ -3954,6 +4016,7 @@ internal partial class GameClient
                         // 造型卡 (t=5/t=6) 的提示界面走 tip.lua 的 tip_t[5]（tip_t[6] 直接转调），
                         // 字段与官方抓包 (log-2026-10-15.txt 的 tip_sys_avatar / tip_player_avatar) 对齐。
                         writer.WriteString(BuildAvatarCardTipPayload(
+                            player,
                             invItem,
                             item,
                             invItem?.Pid ?? sid.ToString(CultureInfo.InvariantCulture),

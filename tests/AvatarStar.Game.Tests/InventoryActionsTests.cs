@@ -41,6 +41,67 @@ internal static class InventoryActionsTests
 
         await CheckGesturesAsync();
 
+        var originalLevel = player.Character.Level;
+        player.Character = player.Character with { Level = 30 };
+        var socketCard = player.GetEquippedAvatarItem()!;
+        var startingForce = player.GetTotalBattleForce();
+        var startingArmor = player.GetCombatAttributes().Armor;
+        var startingGold = player.Gp;
+        var gem = ShopItemDatabase.GetShopItem(58)!;
+        var jewel = ShopItemDatabase.GetShopItem(70312)!;
+        var gemAndJewelList = await sending.Rpc("shop_item_list", ("t", "3"), ("st", "302,303"), ("pageSize", "100"));
+        check(gemAndJewelList.Contains("gem_yellow02") && gemAndJewelList.Contains("gem2_11"), "shop lists gems and jewelry");
+        var boughtStones = await sending.Rpc("shop_buy", ("buy", $"3,302,{gem.Sid},{gem.Prices!.Single().PriceId},2;3,303,{jewel.Sid},{jewel.Prices!.Single().PriceId},1"));
+        check(boughtStones.StartsWith("ok = 1"), "published gem and jewelry SKUs are purchasable");
+        var gemStack = player.Storages[3].Values.Single(x => x.Sid == 58);
+        var jewelStack = player.Storages[3].Values.Single(x => x.Sid == 70312);
+        var storeTip = await sending.Rpc("tip_sys_item", ("sid", "70312"));
+        var ownedTip = await sending.Rpc("tip_player_item", ("pid", jewelStack.Pid));
+        check(new[] { storeTip, ownedTip }.All(x => x.Contains("+65护甲") && x.Contains("battleForce = 42") && x.Contains("plusMap = {")),
+            "store and owned jewelry tooltips show the same tier");
+        var stonesPanel = await sending.Rpc("storage_item_filter", ("t", "3"), ("subType", "301,1;302,;303,;"), ("s", "100"));
+        check(stonesPanel.Contains("gem_yellow02") && stonesPanel.Contains("gem2_11"), "client's exact socket bag filter sees both purchases");
+        var notOwned = await sending.Rpc("medal_enchase", ("aid", "9000999"), ("pos", $"0,{gemStack.Pid};"));
+        var locked = await sending.Rpc("medal_enchase", ("aid", socketCard.Pid), ("pos", $"0,{gemStack.Pid};1,{jewelStack.Pid};"));
+        check(notOwned != "error=nil" && locked != "error=nil" && player.FindInventoryItemByPid(gemStack.Pid)?.Quantity == 2,
+            "foreign cards and batched requests with a locked socket do not consume items");
+        var enchased = await sending.Rpc("medal_enchase", ("aid", socketCard.Pid), ("pos", $"0,{gemStack.Pid};2,{jewelStack.Pid};"));
+        check(enchased == "error=nil" && player.FindInventoryItemByPid(gemStack.Pid)?.Quantity == 1 &&
+            player.FindInventoryItemByPid(jewelStack.Pid) is null && player.GetCombatAttributes().Armor == startingArmor + 85 &&
+            player.GetTotalBattleForce() == startingForce + 54, "equipped socket bonuses consume one item each and give armor and battle force");
+        var slotsPayload = await sending.Rpc("get_avatar_slot_list", ("aid", socketCard.Pid));
+        var slottedTip = await sending.Rpc("tip_player_avatar", ("pid", socketCard.Pid));
+        var equippedDetail = await sending.Rpc("player_detail");
+        check(slotsPayload.Contains("gem2_11") && slotsPayload.Contains("gem_yellow02") &&
+              slottedTip.Contains("armorGem = 85") && slottedTip.Contains("recoveryGem = 14") &&
+              equippedDetail.Contains($"armor_p = {startingArmor + 85}"), "slot payload, card tooltip and character panel agree");
+        var serialized = System.Text.Json.JsonSerializer.Serialize(player.ToSnapshot());
+        var socketRestored = PlayerStore.PlayerState.FromSnapshot(System.Text.Json.JsonSerializer.Deserialize<PlayerStateSnapshot>(serialized)!);
+        check(socketRestored.GetCombatAttributes().Armor == startingArmor + 85 && socketRestored.GetTotalBattleForce() == startingForce + 54,
+            "socketed stones survive JSON save and reload");
+        var differentCard = socketRestored.Storages[6].Values.First(x => x.Pid != socketCard.Pid);
+        check(socketRestored.EquipAvatarCard(differentCard.Pid) && socketRestored.GetCombatAttributes().Armor == startingArmor,
+            "switching cards removes the previous card's gem bonuses");
+        var removalQuote = await sending.Rpc("medal_extirpate_info", ("aid", socketCard.Pid), ("pos", "2"));
+        var priceBeforeRemoval = player.Gp;
+        var removed = await sending.Rpc("medal_extirpate", ("aid", socketCard.Pid), ("pos", "2"), ("currency", "1"));
+        var removedAgain = await sending.Rpc("medal_extirpate", ("aid", socketCard.Pid), ("pos", "2"), ("currency", "1"));
+        check(removalQuote.Contains("extirpate_need_gp=1000") && removalQuote.Contains("extirpate_own_num=0") && removed == "error=nil" &&
+            removedAgain != "error=nil" && player.Gp == priceBeforeRemoval - 1000 &&
+            player.Storages[3].Values.Count(x => x.Sid == 70312) == 1 && player.GetCombatAttributes().Armor == startingArmor + 20,
+            "extracting a jewel charges once, restores the item and removes its stats");
+        var drillDefinition = ShopItemDatabase.GetShopItem(20629)!;
+        check(player.TryPurchaseToInventory(drillDefinition, 1, drillDefinition.Prices![0]) &&
+              player.CountStorageItems(3, 0, 301, 1) == 1, "the drill is discoverable by the client's category query");
+        var drillGold = player.Gp;
+        var drillReply = await sending.Rpc("avatar_slot_create", ("aid", socketCard.Pid), ("slotNum", "1"));
+        check(drillReply == "isSuccess=\"Y\"" && player.Gp == drillGold - 5000 &&
+              player.CountStorageItems(3, 0, 301, 1) == 0 && player.FindGemSocketCard(socketCard.Pid)?.OpenGemSlotMask == 2,
+            "opening a locked socket consumes the drill and enables the chosen position");
+        _ = player.RemoveSocketGem(socketCard.Pid, 0, 1);
+        player.Gp = startingGold;
+        player.Character = player.Character with { Level = originalLevel };
+
         var wing = Grant(2, 102, "wing23_indie", 20060, display: "翅膀 23", grade: 1);
         var wingTip = await sending.Rpc("tip_player_item", ("pid", wing.Pid));
         var shopWingTip = await sending.Rpc("tip_sys_item", ("sid", "20060"));
@@ -49,6 +110,29 @@ internal static class InventoryActionsTests
               tip.Contains("ventureForce = 110") && tip.Contains("level = 10") &&
               tip.Contains("grade = 5") && tip.Contains("'wing23_indie','wing23','wing23'")),
             "legacy equipped wing and shop use the reference device identity and equipment stats");
+
+        var ring = Grant(2, 103, "ring54_indie", 1607, display: "恶魔南瓜头戒指II", grade: 4);
+        foreach (var ringTip in new[]
+        {
+            await sending.Rpc("tip_sys_item", ("sid", "1607")),
+            await sending.Rpc("tip_player_item", ("pid", ring.Pid))
+        })
+        {
+            check(ringTip.Contains("battleForce = 40\n") && ringTip.Contains("ventureForce = 20\n") &&
+                  ringTip.Contains("plusMap = {") && ringTip.Contains("armor"),
+                "shop and owned ring tips send the reference variant's attributes and battle force");
+        }
+        var originalForce = player.GetBattleForceTotals();
+        check(player.EquipInventoryItem(ring.Pid, 2), "ring equips for lobby RPCs");
+        var characterDetails = await sending.Rpc("player_detail");
+        var force = await sending.Rpc("player_battle_force_get");
+        check(characterDetails.Contains("armor_p = 35,") && characterDetails.Contains("arp_p = 16,") &&
+              characterDetails.Contains("recoveryCapacity_v = 17,") &&
+              force.Contains($"wf = {originalForce.EquipmentBattle + 40}\n") &&
+              force.Contains($"bwf = {originalForce.WeaponBattle}\n") &&
+              force.Contains($"pv = {originalForce.EquipmentVenture + 20}\n"),
+            "equipped ring affects character details and equipment battle force immediately");
+        player.UnequipInventoryItem(2);
 
         var flight = typeof(PracticeRoomChannelProtocol).GetMethod("ResolveCharacterFlyMotionProfile",
             BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null,
@@ -61,7 +145,8 @@ internal static class InventoryActionsTests
 
         var starter = player.Storages[2].Values.First(player.IsStarterWeapon);
         check(player.IsStarterWeapon(starter with { IsStarterWeapon = false }), "legacy original weapon protected");
-        var spare = Grant(2, starter.Subtype, starter.Resource, starter.Sid);
+        // Use a catalog grade-5 purchase to exercise both material grants and rollback.
+        var spare = Grant(2, 1, "smg_21", 20019);
         var equipped = Grant(2, starter.Subtype, starter.Resource, starter.Sid);
         player.EquipInventoryItem(equipped.Pid, 2);
         var oddsAndEnds = Grant(3, 100, "loudspeaker_disabled", 20599);
@@ -82,7 +167,7 @@ internal static class InventoryActionsTests
               Material("wim_steel") == steel + 5 && Material("wim_composite") == composite + 3,
             "duplicate PIDs yield a single reward and equipped or unrelated items are preserved");
 
-        var weapon = Grant(2, starter.Subtype, starter.Resource, starter.Sid);
+        var weapon = Grant(2, 1, "smg_21", 20019);
         var material = player.Storages[3].Values.Single(item => item.Resource == "wim_composite");
         player.Storages[3][material.Slot] = material with { Quantity = int.MaxValue, Unit = int.MaxValue };
         reply = await sending.Rpc("weapon_decomposition", ("itemId", weapon.Pid), ("itemType", "2"));
@@ -150,10 +235,10 @@ internal static class InventoryActionsTests
 
         player.Gp = previousGold;
 
-        var refitTarget = Grant(2, 1, "smg_02", 20002, display: "id_datalist_Savage_Terminator");
-        var refitMaterial = Grant(2, 1, "smg_01", 20001);
+        var refitTarget = Grant(2, 1, "smg_21", 20019, display: "id_weapon_name_weapon_01");
+        var refitMaterial = Grant(2, 2, "sniperrifle_21", 20329);
         reply = await sending.Rpc("refit_finish", ("playerItemId", refitTarget.Pid), ("materialItemId", refitMaterial.Pid));
-        await CheckRefitAnnouncement(reply, "恭喜 测试角色 将「野蛮终结者」强化至 +12！");
+        await CheckRefitAnnouncement(reply, "恭喜 测试角色 将「翔龙之辉」强化至 +12！");
         check(player.FindInventoryItemByPid(refitTarget.Pid)?.RefitLevel == 12 &&
               player.FindInventoryItemByPid(secondStack.Pid)?.Quantity == 1,
             "refit announcement reflects committed weapon level and doesn't consume a loudspeaker");
@@ -163,9 +248,9 @@ internal static class InventoryActionsTests
             "rejected refit doesn't announce a success");
 
         player.TryApplyRefitProgress(refitTarget.Pid, 95000, 18);
-        refitMaterial = Grant(2, 1, "smg_01", 20001);
+        refitMaterial = Grant(2, 2, "sniperrifle_21", 20329);
         reply = await sending.Rpc("refit_finish", ("playerItemId", refitTarget.Pid), ("materialItemId", refitMaterial.Pid));
-        await CheckRefitAnnouncement(reply, "测试角色 成功强化了「野蛮终结者」，获得 12000 点强化经验（当前 +18）。");
+        await CheckRefitAnnouncement(reply, "测试角色 成功强化了「翔龙之辉」，获得 12000 点强化经验（当前 +18）。");
         check(player.FindInventoryItemByPid(refitTarget.Pid)?.RefitTotalExp == 107000,
             "successful refit without a level change announces its actual experience gain");
 

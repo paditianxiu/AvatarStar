@@ -264,9 +264,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             if (travelled < Vector3.Distance(pending.Origin, center))
                 center = pending.Origin + pending.Direction * travelled;
         }
-        var radius = TryGetWeaponTipNumber(item, "distance", out var rawRadius) && rawRadius >= 0f
-            ? Math.Clamp(NormalizeWeaponDistance(rawRadius), 0f, 30f)
-            : pending.Kind switch { BlastKind.Crossbow => 0f, BlastKind.Bow => 4f, BlastKind.Launcher => 4.5f, _ => 5f };
+        var radius = ResolveExplosionRadius(item, pending.Kind);
         var explosion = new WeaponExplosion(pending.Kind, pending.Slot, center, radius, pending.Direction,
             displacement, pending.AttachedUid, (displacement is null || pending.Kind.IsArrow()) && pending.ExcludeShooter);
         var (enemyHits, selfPush) = await _practiceRoomManager.ApplyWeaponExplosionAsync(pending.Owner, this,
@@ -378,4 +376,13 @@ internal sealed partial class PracticeRoomChannelProtocol
             Log.Information("Blast 121 -> {Remote}: attacker={Attacker} victim={Victim} slot={Slot} mode={Mode} health={Health} shield={Shield} v1={First} v2={Push}",
                 _remoteLabel, attackerUid, victimUid, impact.Slot, reason, health, shield, first, push);
     }
+
+    internal static float ResolveExplosionRadius(PlayerStore.PlayerState.GameLoadoutItem item, BlastKind kind)
+    {
+        if (!TryGetWeaponTipNumber(item, "distance", out var radius) || radius < 0f)
+            return kind switch { BlastKind.Crossbow => 0f, BlastKind.Bow => 4f, BlastKind.Launcher => 4.5f, _ => 5f };
+        var addition = (float)WeaponUpgrades.Value(ResolveWeaponAddition(item), WeaponUpgrades.BlastRadius);
+        return Math.Clamp(NormalizeWeaponDistance(radius + addition), 0f, 30f);
+    }
+
 }

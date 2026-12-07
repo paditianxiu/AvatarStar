@@ -32,7 +32,7 @@ internal partial class GameClient
     private const int RefitTranslationFallbackSid = 20631;
 
     private const int RefitStorageType = 3;
-    private const int RefitMaxLevel = 20;
+    private const int RefitMaxLevel = WeaponUpgrades.MaxRefitLevel;
     private const int RefitGpCost = 3000;
     private const int RefitNeedSteel = 3;
     private const int RefitNeedComposite = 3;
@@ -326,8 +326,9 @@ internal partial class GameClient
 
         var target = player.FindInventoryItemByPid(targetPid);
         var material = player.FindInventoryItemByPid(materialPid);
-        if (target is not { Type: 2 } || (target.Subtype > 0 ? target.Subtype : target.SubType) is < 1 or > 16 ||
-            material is null || string.IsNullOrWhiteSpace(targetPid) || string.IsNullOrWhiteSpace(materialPid) ||
+        if (target is null || !WeaponQuality.IsWeapon(target.Type, target.Subtype) || material is null ||
+            !WeaponQuality.IsWeapon(material.Type, material.Subtype) ||
+            string.IsNullOrWhiteSpace(targetPid) || string.IsNullOrWhiteSpace(materialPid) ||
             string.Equals(targetPid, materialPid, StringComparison.Ordinal))
         {
             Log.Warning(

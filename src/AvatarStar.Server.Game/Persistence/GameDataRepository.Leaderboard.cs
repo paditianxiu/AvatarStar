@@ -68,7 +68,7 @@ internal sealed partial class GameDataRepository
                 {
                     characters[index] = character with
                     {
-                        BattleForce = character.BattleForce > 0 ? character.BattleForce : state.GetEquippedBattleForce(),
+                        BattleForce = state.GetTotalBattleForce(),
                         VentureForce = state.GetVentureForce()
                     };
                 }

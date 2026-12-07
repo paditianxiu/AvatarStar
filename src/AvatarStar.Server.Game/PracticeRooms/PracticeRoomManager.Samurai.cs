@@ -127,6 +127,7 @@ internal sealed partial class PracticeRoomManager
             damage = attacker.Samurai.WeaponDamage(damage, now);
             if (hitRule is { } rule)
                 damage = attacker.Profession.ApplyCritical(damage, rule.CriticalRate, rule.CriticalMultiplier, Random.Shared.NextDouble());
+            damage = PlayerStore.ApplyArmorToDamage(damage, victim.Armor, attacker.ArmorPenetration);
         }
         if (weapon && attacker != victim && attacker.Boss.SkillId == BossSkillCatalog.HellFire && IsBossLowHealth(attacker))
             damage = Math.Max(1, (int)MathF.Round(damage * 1.20f));

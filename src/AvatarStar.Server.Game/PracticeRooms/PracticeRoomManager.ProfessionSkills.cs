@@ -4,8 +4,20 @@ namespace AvatarStar.Server.Game;
 
 internal sealed partial class PracticeRoomManager
 {
+    internal void ConfigureBattlePlayer(int roomId, byte uid, byte team, PlayerStore.PlayerState? state)
+    {
+        var maxHealth = state?.GetBattleMaxHealth() ?? DefaultGamePlayerHealth;
+        lock (_lock)
+        {
+            UpdateGamePlayerState(roomId, uid, team, maxHealth);
+            ConfigureSamurai(roomId, uid, state);
+            ConfigureProfessionSkills(roomId, uid, state);
+        }
+    }
+
     internal void ConfigureProfessionSkills(int roomId, byte uid, PlayerStore.PlayerState? state)
     {
+        var attributes = state?.GetEquippedAttributeTotals();
         lock (_lock)
         {
             if (!_gamePlayersByRoomId.TryGetValue(roomId, out var players) || !players.TryGetValue(uid, out var actor))
@@ -13,7 +25,15 @@ internal sealed partial class PracticeRoomManager
 
             var character = state?.Character;
             var occupation = character?.Id == actor.CharacterId ? character.Occupation : -1;
-            actor.Boss.SkillId = character?.Id == actor.CharacterId ? state!.ActiveBossSkillId : 0;
+            var matchesActor = character?.Id == actor.CharacterId;
+            actor.CombatAttributesInitialized = matchesActor;
+            actor.Boss.SkillId = matchesActor ? state!.ActiveBossSkillId : 0;
+            actor.Armor = matchesActor ? (float)(attributes?.GetValueOrDefault("armor") ?? 0d) : 0f;
+            actor.ArmorPenetration = matchesActor ? (float)(attributes?.GetValueOrDefault("arp") ?? 0d) : 0f;
+            actor.CureQuantity = matchesActor ? attributes?.GetValueOrDefault("cureQuantity") ?? 0d : 0d;
+            actor.PassiveRecoveryAmount = matchesActor
+                ? PlayerStore.PassiveRecoveryAmount(attributes?.GetValueOrDefault("recoveryCapacity") ?? 0d)
+                : 0;
             actor.Profession.PerseveranceLevel = occupation == 1 ? state!.GetSkillLevel(7) : 0;
             actor.Profession.DamageConverterLevel = occupation == 1 ? state!.GetSkillLevel(12) : 0;
             actor.Profession.FatalShotLevel = occupation == 2 ? state!.GetSkillLevel(5) : 0;
@@ -87,13 +107,16 @@ internal sealed partial class PracticeRoomManager
     }
 
     private static void ApplyProfessionHealingNoLock(GamePlayerRuntime healer, GamePlayerRuntime target, int amount,
-        SamuraiCombatBatch batch, long now)
+        SamuraiCombatBatch batch, long now, bool passiveRecovery = false)
     {
         if (amount <= 0 || target.CurrentHealth <= 0 || target.CurrentHealth >= target.MaxHealth) return;
 
         var previous = target.CurrentHealth;
-        var effectiveHeal = target.Profession.ModifyHealing(ApplyBossHealingBonus(healer, amount, now), now);
-        target.CurrentHealth = Math.Min(target.MaxHealth, previous + effectiveHeal);
+        var outgoingHeal = passiveRecovery ? amount : ApplyBossHealingBonus(healer,
+            PlayerStore.ScaleOutgoingHealing(amount, healer.CureQuantity), now);
+        var effectiveHeal = target.Profession.ModifyHealing(outgoingHeal, now);
+        target.CurrentHealth = previous + Math.Clamp(effectiveHeal, 0, target.MaxHealth - previous);
+        if (target.CurrentHealth == target.MaxHealth) target.NextPassiveRecoveryAt = 0;
         UpdateBossHealthNoLock(target, batch, now);
         batch.Healing.Add(new(target.Uid, target.CurrentHealth - previous, CaptureGameActorVitals(target, now)));
     }
@@ -117,7 +140,8 @@ internal sealed partial class PracticeRoomManager
     private static bool HasPendingProfessionEffects(GamePlayerRuntime player) =>
         player.CurrentHealth > 0 && (player.Profession.NextRecoveryAt > 0 || player.Profession.Poison is not null ||
             player.Profession.CanReleaseStoredDamage(player.MaxHealth) || HasPendingPetHealing(player) || HasPendingBossEffects(player) ||
-            player.Profession.MedicineHeals.Count > 0);
+            player.Profession.MedicineHeals.Count > 0 ||
+            (player.PassiveRecoveryAmount > 0 && player.CurrentHealth < player.MaxHealth));
 
     private static bool HasPendingPetHealing(GamePlayerRuntime player) => player.Profession.PetSkillLevel > 0 &&
         (player.Profession.PetHealTicksLeft > 0 || player.CurrentHealth <= player.MaxHealth / 2);
@@ -200,6 +224,7 @@ internal sealed partial class PracticeRoomManager
                     TryReleaseStoredDamageNoLock(room, players, player, batch, now);
                     if (room.Scores.Result is not null) break;
 
+                    TickPassiveRecoveryNoLock(player, batch, now);
                     TickBattleMedicineNoLock(player, batch, now);
                     UpdatePetHealingNoLock(player, batch, now);
                     if (player.Profession.NextRecoveryAt == 0 || player.Profession.NextRecoveryAt > now) continue;
@@ -213,6 +238,20 @@ internal sealed partial class PracticeRoomManager
             if (batch.Healing.Count > 0 || batch.Damage.Count > 0 || batch.BossBuffs.Count > 0)
                 await BroadcastSamuraiCombatAsync(key.RoomId, batch);
         }
+    }
+
+    private static void TickPassiveRecoveryNoLock(GamePlayerRuntime player, SamuraiCombatBatch batch, long now)
+    {
+        if (player.PassiveRecoveryAmount <= 0 || player.CurrentHealth <= 0 || player.CurrentHealth >= player.MaxHealth)
+        {
+            player.NextPassiveRecoveryAt = 0;
+            return;
+        }
+        if (player.NextPassiveRecoveryAt == 0) player.NextPassiveRecoveryAt = now + 5000;
+        if (now < player.NextPassiveRecoveryAt) return;
+
+        player.NextPassiveRecoveryAt = now + 5000;
+        ApplyProfessionHealingNoLock(player, player, player.PassiveRecoveryAmount, batch, now, passiveRecovery: true);
     }
 
     private static readonly int[] TrapDamage = [450, 500, 560, 630, 700];

@@ -152,8 +152,9 @@ internal sealed partial class PracticeRoomManager
             var member = room.Members.Single(m => m.CharacterId == bot.Player.Character.Id);
             var team = (byte)((member.SlotIndex - 1) / 8);
             var runtime = new GamePlayerRuntime(bot.Uid, member.CharacterId, member.CharacterName)
-            { TeamId = team, MaxHealth = bot.Player.Character.MaxHealth, CurrentHealth = bot.Player.Character.MaxHealth };
+            { TeamId = team };
             players.Add(bot.Uid, runtime);
+            ConfigureBattlePlayer(room.RoomId, bot.Uid, team, bot.Player);
             bot.SpawnOrdinal = (member.SlotIndex - 1) % 8;
             ResetBotNoLock(bot, runtime, nav, bot.SpawnOrdinal, reservedSpawns);
             reservedSpawns.Add(BotWorld(runtime.LastPosition!.Value));
