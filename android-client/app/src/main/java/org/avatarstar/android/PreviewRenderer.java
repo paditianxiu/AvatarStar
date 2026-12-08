@@ -166,7 +166,7 @@ final class PreviewRenderer implements Closeable {
     void drawBattleOnGpu(BattleScene.RenderFrame frame) throws IOException {
         if (program == 0) initializeProgram();
         drawGeometry(frame.world(), frame.camera(), true, false, frame.sky(), frame.actor(),
-                frame.actorCamera(), frame.actorOpacity(), frame.peers(), true);
+                frame.actorCamera(), frame.actorOpacity(), frame.peers(), frame.shotEffects(), true);
     }
 
     void releaseCurrentContextResources() {
@@ -180,7 +180,7 @@ final class PreviewRenderer implements Closeable {
 
     Bitmap drawBattle(BattleScene.RenderFrame frame) throws IOException {
         return draw(frame.world(), frame.camera(), true, false, frame.sky(), frame.actor(), frame.actorCamera(),
-                frame.actorOpacity(), frame.peers());
+                frame.actorOpacity(), frame.peers(), frame.shotEffects());
     }
 
     Bitmap draw(List<Draw> parts, float rotation, boolean workshopCharacter) throws IOException {
@@ -206,22 +206,22 @@ final class PreviewRenderer implements Closeable {
     }
 
     private Bitmap draw(List<Draw> parts, float[] camera, boolean room, boolean workshopCharacter) throws IOException {
-        return draw(parts, camera, room, workshopCharacter, null, List.of(), camera, 1f, List.of());
+        return draw(parts, camera, room, workshopCharacter, null, List.of(), camera, 1f, List.of(), List.of());
     }
 
     private Bitmap draw(List<Draw> parts, float[] camera, boolean room, boolean workshopCharacter,
                         float[] clear, List<Draw> actor, float[] actorCamera, float actorOpacity,
-                        List<BattleScene.ActorPass> peers) throws IOException {
+                        List<BattleScene.ActorPass> peers, List<Draw> shotEffects) throws IOException {
         if (parts.isEmpty()) return null;
         if (program == 0) initialize();
         if (!eglMakeCurrent(display, surface, surface, context)) throw new IOException("Cannot activate PDE preview context");
-        drawGeometry(parts, camera, room, workshopCharacter, clear, actor, actorCamera, actorOpacity, peers, false);
+        drawGeometry(parts, camera, room, workshopCharacter, clear, actor, actorCamera, actorOpacity, peers, shotEffects, false);
         return readPixels(clear);
     }
 
     private void drawGeometry(List<Draw> parts, float[] camera, boolean room, boolean workshopCharacter,
                               float[] clear, List<Draw> actor, float[] actorCamera, float actorOpacity,
-                              List<BattleScene.ActorPass> peers, boolean staticWorld) {
+                              List<BattleScene.ActorPass> peers, List<Draw> shotEffects, boolean staticWorld) {
         if (staticWorld) prepareWorld(parts, camera);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
@@ -244,11 +244,21 @@ final class PreviewRenderer implements Closeable {
         drawParts(parts, camera, room, staticWorld, 1);
         for (var peer : peers) drawParts(peer.draws(), peer.camera(), room, false, 1);
         drawParts(actor, actorCamera, room, false, actorOpacity);
+        if (!shotEffects.isEmpty()) {
+            glBlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE);
+            drawParts(shotEffects, camera, true, false, 1, true);
+            glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        }
         glDepthFunc(GL_LESS);
         glDepthMask(true);
     }
 
     private void drawParts(List<Draw> parts, float[] camera, boolean room, boolean staticWorld, float opacity) {
+        drawParts(parts, camera, room, staticWorld, opacity, false);
+    }
+
+    private void drawParts(List<Draw> parts, float[] camera, boolean room, boolean staticWorld, float opacity,
+                           boolean effect) {
         if (parts.isEmpty()) return;
         Locations loc = locations;
         glUniformMatrix4fv(loc.camera, 1, false, camera, 0);
@@ -274,7 +284,7 @@ final class PreviewRenderer implements Closeable {
                 attribute(loc.restPosition, 3, part.primitive().vertices(), 0);
             } else {
                 glDepthFunc(GL_LESS);
-                glDepthMask(true);
+                glDepthMask(!effect);
                 glDisableVertexAttribArray(loc.restPosition);
             }
             if (decal || opacity < 1f) glEnable(GL_BLEND);
@@ -282,7 +292,7 @@ final class PreviewRenderer implements Closeable {
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, texture(part.texture()));
             // The room's repeating atlases are power-of-two DDS textures.
-            boolean repeat = room && part.texture() != null && powerOfTwo(part.texture().getWidth())
+            boolean repeat = room && !effect && part.texture() != null && powerOfTwo(part.texture().getWidth())
                     && powerOfTwo(part.texture().getHeight());
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);

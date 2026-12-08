@@ -154,10 +154,12 @@ final class ScriptUi implements Closeable {
                     var weapon = args.get(8).isEmpty() ? null
                             : new AvatarPreview.Weapon(args.get(8), args.get(9), args.get(10), args.get(11), 0);
                     battle.spawn(args.get(0), spawn, weapon, Boolean.parseBoolean(args.get(12)),
-                            Integer.parseInt(args.get(13)), args.get(16), Integer.parseInt(args.get(14)), BattleScene.number(args.get(15)));
+                            Integer.parseInt(args.get(13)), args.get(16), Integer.parseInt(args.get(14)), BattleScene.number(args.get(15)),
+                            BattleScene.number(args.get(17)), Integer.parseInt(args.get(18)), args.get(19), args.get(20));
                     var status = new LinkedHashMap<Object, Object>();
                     battle.weaponStatus(status);
                     status.put("backDevice", battle.hasBackDevice());
+                    status.put("weaponSound", battle.weaponSound());
                     yield status;
                 }
                 case "battle_remote_weapon" -> {
@@ -205,7 +207,7 @@ final class ScriptUi implements Closeable {
                 }
                 case "battle_view" -> { battle.look(BattleScene.number(args.get(0)), BattleScene.number(args.get(1))); yield true; }
                 case "battle_input" -> {
-                    battle.input(Integer.parseInt(args.get(0)), args.size() > 1 ? Long.parseLong(args.get(1)) : -1);
+                    battle.input(Integer.parseInt(args.get(0)));
                     yield true;
                 }
                 case "battle_reload" -> {
@@ -231,7 +233,8 @@ final class ScriptUi implements Closeable {
                     var shot = battle.pendingShot();
                     if (shot != null) {
                         shotSender.send(shot);
-                        battle.fired();
+                        battle.fired(shot);
+                        update.put("weaponSound", battle.weaponSound());
                     }
                     battle.weaponStatus(update);
                     update.put("flying", battle.flying());

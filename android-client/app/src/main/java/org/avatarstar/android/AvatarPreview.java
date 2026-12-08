@@ -195,6 +195,30 @@ final class AvatarPreview implements Closeable {
         return battleActionDuration("stdchange2");
     }
 
+    String battleAttackAction() {
+        if (battleClip("stdshoot") != null) return "stdshoot";
+        for (String action : List.of("stdshoot1", "stdshoot2", "stdshoot3")) {
+            if (battleClip(action) != null) return action;
+        }
+        return null;
+    }
+
+    float[] weaponMuzzle(String path) {
+        if (!path.matches("/?skeleton/[A-Za-z0-9_-]{1,80}\\.skel")) return null;
+        try {
+            byte[] bytes = archives.read(path);
+            if (bytes != null) return new PdePose(bytes, null).jointPoint("Gun_Fire", 0, 0, 0);
+        } catch (IOException error) {
+            Log.w(ScriptUi.TAG, "Cannot read PDE muzzle joint " + path, error);
+        }
+        return null;
+    }
+
+    float[] battleMuzzle(float[] point) {
+        if (point == null || battleWeapon == null || lastBattlePose == null) return null;
+        return lastBattlePose.jointPoint(battleWeapon.socket(), point[0], point[1], point[2]);
+    }
+
     long battleActionDuration(String action) {
         PdePose clip = battleClip(action);
         return clip == null ? 0 : clip.durationMillis();

@@ -151,22 +151,21 @@ internal static class BattleEffectsTests
             "the first rocket starts and finishes reloading without a slotless client request");
         // Switching slot three to a launcher exercises the manual detonation path. The
         // launcher sends the impact as a separate 114, sometimes with an unspecified slot.
-        SetPosition(enemyUid, 2);
+        SetPosition(enemyUid, 110);
         Equip(3, 14, 20352, "grenadelauncher_01");
         var beforeDetonation = sent.Count(p => Opcode(p) == 114);
         var beforeLauncherHealth = Health(enemyUid);
         var beforeLauncherPackets = sent.Count;
-        await FireSlotThree();
+        await FireSlotThree(x: 100, directionX: 1f);
         await Task.Delay(850);
-        await SyncMovement(source, 4);
+        SetPosition(uid, 108);
         check(Health(enemyUid) == beforeLauncherHealth && !sent.Skip(beforeLauncherPackets).Any(p => Opcode(p) == 121),
             "launcher shell stays queued beyond flight time and awaits the player or the client fuse");
         await Invoke(source, "HandleGrenadeLauncherDetonationAsync", [0x40, 0, 0, 0]);
         check(sent.Count(p => Opcode(p) == 114) == beforeDetonation + 1 && Health(enemyUid) == beforeLauncherHealth &&
             !sent.Skip(beforeLauncherPackets).Any(p => Opcode(p) == 121),
             "launcher right-click echoes while a shell is queued and waits for its impact report");
-        await ReportImpact(source, uid, 0, -2);
-        await SyncMovement(source, 5);
+        await ReportImpact(source, uid, 0, -12);
         check(Health(enemyUid) < beforeLauncherHealth && ExplosiveHits(3) == 2 &&
             sent.Skip(beforeLauncherPackets).Single(p => IsBlastFor(p, uid, 3)) is { } launcherLaunch &&
             BitConverter.ToInt16(launcherLaunch, 32) > 0,
@@ -174,6 +173,8 @@ internal static class BattleEffectsTests
         await Invoke(source, "HandleGrenadeLauncherDetonationAsync", [0x40, 0, 0, 0]);
         check(sent.Count(p => Opcode(p) == 114) == beforeDetonation + 1,
             "launcher right-click with no pending shell does not re-echo the detonation");
+        SetPosition(uid, 0);
+        SetPosition(enemyUid, 2);
         var beforeZeroReport = sent.Count;
         var beforeZeroHits = ExplosiveHits(3);
         await FireSlotThree();
@@ -205,6 +206,24 @@ internal static class BattleEffectsTests
         check(ExplosiveHits(3) == queuedShellHits + 2,
             "a second click detonates the next shell and accepts its slotless impact report");
 
+        // A short report can describe the push axis of a shell that rolled well away from the muzzle.
+        manager.TrySetGamePlayerHealth(room.RoomId, enemyUid, 2300, out _);
+        SetPosition(enemyUid, 110, 0, .9f);
+        SetPosition(allyUid, 120);
+        var beforeRolledShell = sent.Count;
+        await FireSlotThree(x: 100, y: 1f, directionX: 1f);
+        await Task.Delay(330);
+        SetPosition(uid, 108);
+        await Invoke(source, "HandleGrenadeLauncherDetonationAsync", [0x40, 0, 0, 0]);
+        await ReportImpact(source, uid, 3, -.75f);
+        await WaitForAsync(() => sent.Skip(beforeRolledShell).Any(p => IsBlastFor(p, enemyUid, 3)) &&
+                                 sent.Skip(beforeRolledShell).Any(p => IsBlastFor(p, uid, 3)));
+        var rolledPackets = sent.Skip(beforeRolledShell).ToArray();
+        check(rolledPackets.Count(p => IsBlastFor(p, enemyUid, 3)) == 1 && Health(enemyUid) < 2300 &&
+              rolledPackets.Single(p => IsBlastFor(p, uid, 3)) is { } rolledPush &&
+              BitConverter.ToInt16(rolledPush, 24) == -192 && BitConverter.ToInt16(rolledPush, 32) > 0 && Health(uid) == 1777,
+            "a travelled launcher shell uses its own center for damage and self-push and preserves the raw 114 axis");
+
         Equip(3, 11, 20237, "rpg_21");
         var beforeFallback = ExplosiveHits(3);
         manager.TrySetGamePlayerHealth(room.RoomId, enemyUid, 2300, out _);
@@ -232,8 +251,10 @@ internal static class BattleEffectsTests
             "bow releases on the received firing frame and keeps the explosion fuse separate");
         SetPosition(enemyUid, 116);
         await WaitForAsync(() => ExplosiveHits(3) > beforeBow);
-        check(ExplosiveHits(3) == beforeBow + 1 && Health(enemyUid) < 2300,
-            "bow attaches to its ray target and still hits after the target moves out of the launch radius");
+        var stuckArrow = enemyPackets.Last(p => IsBlastFor(p, enemyUid, 3));
+        check(ExplosiveHits(3) == beforeBow + 1 && Health(enemyUid) < 2300 &&
+              BitConverter.ToInt16(stuckArrow, 32) > 0 && BitConverter.ToInt16(stuckArrow, 30) != 0,
+            "a stuck bow arrow damages the moved target once and supplies a usable launch axis");
 
         manager.TrySetGamePlayerHealth(room.RoomId, enemyUid, 2300, out _);
         SetPosition(enemyUid, 106);
@@ -246,7 +267,32 @@ internal static class BattleEffectsTests
         check(ExplosiveHits(3) == beforeCrossbow + 1 && Health(enemyUid) < 2300 &&
             allyPackets.Count(p => IsBlastFor(p, allyUid, 3)) == allyPushes, "zero-radius crossbow damages only its attached target");
 
+        // The shot ray reaches the floor outside the splash radius. Near the fuse, the
+        // real client can report a near-vertical bearing with a much shorter magnitude.
+        Equip(3, 12, 20152, "bow_01");
+        manager.TrySetGamePlayerHealth(room.RoomId, enemyUid, 2300, out _);
+        SetPosition(enemyUid, -1.5f, .152f);
+        SetPosition(allyUid, 120);
+        var beforeShortArrow = sent.Count;
+        var beforeArrowHealth = Health(uid);
+        await FireSlotThree(x: 0, y: 2.8f, directionX: 1f, directionY: -.6f);
+        SetPosition(uid, 0, .152f);
+        await ReportImpact(source, uid, 3, -.4f); // Stale report from an earlier arrow.
+        await Task.Delay(2300);
+        await ReportImpact(source, uid, 3, 0f, .32f);
+        check(Health(enemyUid) == 2300 && !sent.Skip(beforeShortArrow).Any(p => Opcode(p) == 110 || IsBlastFor(p, enemyUid, 3)),
+            "a short bow report cannot resolve the blast before the arrow fuse");
+        await WaitForAsync(() => manager.TryGetBlastMotionPosition(room, uid, out _));
+        await SyncMovement(source, 8);
+        var arrowFrames = sent.Skip(beforeShortArrow).ToArray();
+        check(arrowFrames.Count(p => IsBlastFor(p, enemyUid, 3)) == 1 &&
+              arrowFrames.Any(p => Opcode(p) == 110 && p[2] == uid && p[3] == 8 && BitConverter.ToInt16(p, 7) > 38) &&
+              Health(enemyUid) < 2300 && Health(uid) == beforeArrowHealth,
+            "a short bow bearing that hits nearby geometry launches its shooter through 110 and damages the enemy once");
+
         Equip(3, 11, 20237, "rpg_21");
+        SetPosition(uid, 100);
+        SetPosition(enemyUid, 106);
         manager.ApplyProfessionShield(room.RoomId, uid, 1, 0f);
         manager.TryGetGameActorVitals(room.RoomId, uid, out var shieldBefore);
         var beforeShieldBlast = sent.Count;
@@ -361,7 +407,8 @@ internal static class BattleEffectsTests
         }
 
 
-        async Task FireSlotThree(float x = 0f, float y = 0f, float directionX = 0f, byte slot = 3)
+        async Task FireSlotThree(float x = 0f, float y = 0f, float directionX = 0f, byte slot = 3,
+            float directionY = 0f)
         {
             using var shot = new PacketWriter();
             shot.WriteByte(0);
@@ -370,7 +417,7 @@ internal static class BattleEffectsTests
             for (var i = 0; i < 3; i++) shot.WriteShort(0);
             shot.WriteByte(slot);
             shot.WriteFloat(directionX);
-            shot.WriteFloat(0);
+            shot.WriteFloat(directionY);
             shot.WriteFloat(0);
             await Invoke(source, "HandlePacket106GameActionPoseAsync", shot.ToBuffer());
         }
@@ -474,13 +521,14 @@ internal static class BattleEffectsTests
 
     private static short Opcode(byte[] packet) => BitConverter.ToInt16(packet);
 
-    private static async Task ReportImpact(PracticeRoomChannelProtocol channel, byte uid, byte slot, float displacementX)
+    private static async Task ReportImpact(PracticeRoomChannelProtocol channel, byte uid, byte slot, float displacementX,
+        float displacementY = 0f)
     {
         using var writer = new PacketWriter();
         writer.WriteInt(uid);
         writer.WriteByte(slot);
         writer.WriteFloat(displacementX);
-        writer.WriteFloat(0);
+        writer.WriteFloat(displacementY);
         writer.WriteFloat(0);
         writer.WriteByte(0);
         await Invoke(channel, "HandlePacket114GameProjectileNotifyAsync", writer.ToBuffer());

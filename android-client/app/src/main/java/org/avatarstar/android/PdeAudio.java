@@ -38,9 +38,10 @@ final class PdeAudio {
     private final Handler queue;
     private final Map<String, Effect> effects = new HashMap<>();
     private final Map<Integer, String> loading = new HashMap<>();
+    private final java.util.Set<String> pendingPlayback = new java.util.HashSet<>();
     private final Map<String, Integer> activeStreams = new HashMap<>();
     private SoundPool pool;
-    private FsbAudio musicBank, uiBank;
+    private FsbAudio musicBank, uiBank, weaponBank;
     private MediaPlayer music;
     private String track, lastMusicRequest;
     private boolean prepared, foreground, closed;
@@ -63,6 +64,7 @@ final class PdeAudio {
                 pool = null;
                 effects.clear();
                 loading.clear();
+                pendingPlayback.clear();
                 activeStreams.clear();
             }
         });
@@ -129,17 +131,35 @@ final class PdeAudio {
     }
 
     void effect(String event) {
-        String name = EVENTS.getOrDefault(event, event);
+        loadEffect(EVENTS.getOrDefault(event, event), false, true);
+    }
+
+    void weapon(String sample, boolean play) {
+        loadEffect("weapon/" + sample, true, play);
+    }
+
+    private void loadEffect(String name, boolean weapon, boolean play) {
         queue.post(() -> {
             if (!foreground || gain("sound effect") == 0) return;
             Effect existing = effects.get(name);
             if (existing != null) {
-                if (existing.ready) playEffect(name, existing.sample);
+                if (play && existing.ready) playEffect(name, existing.sample);
+                else if (play && existing.sample != 0) pendingPlayback.add(name);
                 return;
             }
             try {
-                if (uiBank == null) uiBank = bank("ui");
-                try (FileInputStream input = sample(uiBank, name)) {
+                FsbAudio bank;
+                String sampleName;
+                if (weapon) {
+                    if (weaponBank == null) weaponBank = bank("weapon");
+                    bank = weaponBank;
+                    sampleName = name.substring("weapon/".length());
+                } else {
+                    if (uiBank == null) uiBank = bank("ui");
+                    bank = uiBank;
+                    sampleName = name;
+                }
+                try (FileInputStream input = sample(bank, sampleName)) {
                     if (input == null) {
                         effects.put(name, new Effect(0, false));
                         return;
@@ -149,6 +169,7 @@ final class PdeAudio {
                     if (id != 0) {
                         loading.put(id, name);
                         effects.put(name, new Effect(id, false));
+                        if (play) pendingPlayback.add(name);
                     }
                 }
             } catch (IOException | RuntimeException error) {
@@ -163,9 +184,10 @@ final class PdeAudio {
             if (pool != source) return;
             String name = loading.remove(id);
             if (name == null) return;
+            boolean play = pendingPlayback.remove(name);
             if (status == 0) {
                 effects.put(name, new Effect(id, true));
-                playEffect(name, id);
+                if (play) playEffect(name, id);
             } else {
                 effects.remove(name);
                 pool.unload(id);
@@ -183,6 +205,7 @@ final class PdeAudio {
             Effect sample = effects.get(name);
             if (sample != null && !sample.ready && sample.sample != 0) {
                 loading.remove(sample.sample);
+                pendingPlayback.remove(name);
                 effects.remove(name);
                 pool.unload(sample.sample);
             }
@@ -255,7 +278,7 @@ final class PdeAudio {
             releaseMusic();
             if (pool != null) pool.release();
             pool = null;
-            musicBank = uiBank = null;
+            musicBank = uiBank = weaponBank = null;
             thread.quitSafely();
         });
     }

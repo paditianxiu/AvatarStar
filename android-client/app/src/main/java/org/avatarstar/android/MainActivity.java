@@ -406,6 +406,7 @@ public final class MainActivity extends Activity {
                 yield true;
             }
             case "audio_music" -> { audio.music(args.get(0)); yield true; }
+            case "audio_weapon" -> { audio.weapon(args.get(0), Boolean.parseBoolean(args.get(1))); yield true; }
             case "audio_effect" -> { audio.effect(args.get(0)); yield true; }
             case "audio_stop_effect" -> { audio.stopEffect(args.get(0)); yield true; }
             case "audio_get_volume" -> audio.volume(args.get(0));

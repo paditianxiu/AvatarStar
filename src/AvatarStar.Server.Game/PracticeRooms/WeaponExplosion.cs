@@ -112,7 +112,13 @@ internal readonly record struct WeaponExplosion(BlastKind Kind, byte Slot, Vecto
             lift = Math.Clamp(lift, 0f, SelfLaunchSpeedCap * MathF.Sqrt(falloff));
             if (nearWall) horizontal = MathF.Min(horizontal, WallHorizontalSpeedCap);
         }
-        return ToPush(direction, horizontal, lift);
+        var push = ToPush(direction, horizontal, lift);
+        // The captured 121 launch has a horizontal axis even on an almost vertical hit.
+        // A bow attached to its victim otherwise produces an exactly zero horizontal vector.
+        if (!nearWall && lift > 0f && (Kind is BlastKind.Bow or BlastKind.Launcher) &&
+            MathF.Abs(push.X) + MathF.Abs(push.Z) < .01f)
+            push.X = .05f;
+        return push;
     }
 
     private static Vector3 ToPush(Vector2 direction, float horizontal, float lift) =>

@@ -374,7 +374,17 @@ final class PracticeRoomChannel implements Closeable {
     }
 
     private void initPeer(int uid, int health, RemotePose pose, Map<Integer, Object> equipment, boolean active) {
-        if (uid == localUid) return;
+        if (uid == localUid) {
+            // SC106 repeats the equipped weapons when SC103 is absent or uses an older layout.
+            if (!equipment.isEmpty()) {
+                var merged = new LinkedHashMap<Integer, Object>(equipment);
+                if (battle.get("equipment") instanceof Map<?, ?> current) {
+                    current.forEach((slot, item) -> merged.put((Integer) slot, item));
+                }
+                setBattle("equipment", merged);
+            }
+            return;
+        }
         Peer peer = peers.computeIfAbsent(uid, unused -> new Peer());
         if (peer.pose == null) {
             peer.pose = pose;
@@ -509,13 +519,14 @@ final class PracticeRoomChannel implements Closeable {
             float cooldown = readFinite(packet);
             float range = readFinite(packet);
             int ammo = -1;
+            float fireTime = .18f;
             boolean usable = true;
             if (type == 1) {
                 usable = packet.get() != 0;
             } else if (type == 3) {
                 ammo = Short.toUnsignedInt(packet.getShort());
             } else if (type == 2) {
-                packet.getFloat(); // Fire time.
+                fireTime = readFinite(packet);
                 int clip = packet.getInt();
                 if (subtype != 6 && subtype != 13) {
                     ammo = Math.max(0, clip);
@@ -542,7 +553,7 @@ final class PracticeRoomChannel implements Closeable {
             }
             if (slot >= 1 && slot <= 36 && resource.matches("[A-Za-z0-9_-]{1,63}")) {
                 equipment.put(slot, Map.of("resource", resource, "name", display, "type", type, "ammo", ammo,
-                        "cooldown", cooldown, "subtype", subtype, "range", range, "usable", usable));
+                        "cooldown", cooldown, "fireTime", fireTime, "subtype", subtype, "range", range, "usable", usable));
             }
         }
         return equipment;

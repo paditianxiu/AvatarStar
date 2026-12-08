@@ -83,6 +83,7 @@ public class PdeSmoke extends ResumeSmoke {
             int[] activeRole = {0};
             var movement = new ArrayList<BattleMotion.Sample>();
             var shots = new ArrayList<BattleScene.Shot>();
+            var weaponAudio = new ArrayList<String>();
             var peerChannel = newPeerFixture();
             var loadouts = java.util.List.of(battleEquipment(1, 30), battleEquipment(6, 30),
                     battleEquipment(13, 30), battleEquipment(1, 0));
@@ -135,6 +136,12 @@ public class PdeSmoke extends ResumeSmoke {
             try (var ui = new ScriptUi((command, args) -> switch (command) {
                 case "audio_music" -> { audio.music(args.get(0)); yield true; }
                 case "audio_effect" -> { audio.effect(args.get(0)); yield true; }
+                case "audio_weapon" -> {
+                    boolean play = Boolean.parseBoolean(args.get(1));
+                    if (play) weaponAudio.add(args.get(0));
+                    audio.weapon(args.get(0), play);
+                    yield true;
+                }
                 case "audio_stop_effect" -> { audio.stopEffect(args.get(0)); yield true; }
                 case "audio_get_volume" -> audio.volume(args.get(0));
                 case "audio_get_mute" -> audio.muted(args.get(0));
@@ -544,10 +551,10 @@ public class PdeSmoke extends ResumeSmoke {
                 frame = ui.step("timer", 0, Long.toString(matchTime += 400));
                 if (!rpcCalls.contains("game_spawned")) frame = ui.step("timer", 0, Long.toString(matchTime += 400));
                 check(frame.phase().equals("state_game_main") && rpcCalls.contains("game_spawned"), "match spawns: " + dialogMessage[0]);
+                var battleField = ScriptUi.class.getDeclaredField("battle");
+                battleField.setAccessible(true);
+                var battle = (BattleScene) battleField.get(ui);
                 if (CocosSurface.available()) {
-                    var battleField = ScriptUi.class.getDeclaredField("battle");
-                    battleField.setAccessible(true);
-                    var battle = (BattleScene) battleField.get(ui);
                     if (benchmarkCocos) {
                         result.putString("stream", "\n" + CocosSmoke.benchmark(this, frame, battle, matchTime));
                         finish(Activity.RESULT_OK, result);
@@ -615,27 +622,43 @@ public class PdeSmoke extends ResumeSmoke {
                 int atRest = movement.size();
                 frame = ui.step("timer", 0, Long.toString(matchTime += 85));
                 check(movement.size() == atRest, "no idle movement after release and landing");
+                var restingActor = battle.renderOnGpu(frame.width() / frame.height()).actor();
                 var fireMasks = fireGesture(frame);
                 check(fireMasks.equals(java.util.List.of(BattleMotion.FIRE, 0)), "fire button sends press and release: " + fireMasks);
                 for (int buttons : fireMasks) frame = ui.step("battle_input", buttons, null);
                 frame = ui.step("timer", 0, Long.toString(matchTime += 45));
                 check(shots.size() == 1 && widget(frame, "battle_ammo").text().equals("29"), "one quick tap fires one round");
+                check(weaponAudio.equals(java.util.List.of("smg_fire_mono_4")), "shot plays the original weapon bank sample");
                 var shot = shots.get(0);
                 var shotWire = java.nio.ByteBuffer.wrap(PracticeRoomChannel.shotPacket(shot)).order(java.nio.ByteOrder.LITTLE_ENDIAN);
                 check(shotWire.getShort() == 106 && shotWire.get() == 1 && shotWire.getShort() == Math.round(shot.x() * 256),
                         "shot is encoded as the room's action-pose packet");
                 shotWire.position(13);
                 check(shotWire.get() == 1 && shotWire.getFloat() > .8f, "shot carries equipped slot and forward direction");
-                frame = ui.step("timer", 0, Long.toString(matchTime += 85));
-                check(shots.size() == 1, "above the cooldown tick the released fire button stays idle");
+                var firingFrame = battle.renderOnGpu(frame.width() / frame.height());
+                check(firingFrame.shotEffects().size() == 2, "the original gunshot and tracer textures are drawn");
+                check(actorPoseChanged(restingActor, firingFrame.actor()), "local firearm recoil changes the character mesh on the shot frame");
                 capture(frame, "pde-match-fire-smoke.png", 1920, 864);
-                frame = ui.step("battle_input", BattleMotion.FIRE, null);
+                if (CocosSurface.available()) CocosSmoke.verify(this, loginFrame, frame, firingFrame);
+                frame = ui.step("timer", 0, Long.toString(matchTime += 50));
+                check(shots.size() == 1, "the released fire button stays idle");
+                var heldFire = new BattleButtonTouch(frame, "battle_fire");
+                for (int mask : heldFire.send(MotionEvent.ACTION_DOWN, frame, matchTime)) ui.updateBattleInput(mask, null);
                 frame = ui.step("timer", 0, Long.toString(matchTime += 35));
                 check(shots.size() == 1, "fire respects weapon cooldown");
+                frame = ui.step("timer", 0, Long.toString(matchTime += 25));
+                check(shots.size() == 2, "the fire interval is 100 ms, independent of the 180 ms reload cooldown");
+                check(heldFire.send(MotionEvent.ACTION_MOVE, frame, matchTime + 60).isEmpty(),
+                        "HUD refresh and a held pointer preserve the original press");
                 frame = ui.step("timer", 0, Long.toString(matchTime += 100));
-                frame = ui.step("timer", 0, Long.toString(matchTime += 200));
-                frame = ui.step("battle_input", 0, null);
+                var releaseMasks = heldFire.send(MotionEvent.ACTION_UP, frame, matchTime);
+                check(releaseMasks.equals(java.util.List.of(0)), "lifting the held finger stops fire after HUD refresh");
+                for (int mask : releaseMasks) ui.updateBattleInput(mask, null);
+                check(weaponAudio.size() == 3, "each emitted round requests one gunshot sound");
                 check(shots.size() == 3 && widget(frame, "battle_ammo").text().equals("27"), "holding fire repeats at the weapon interval");
+                frame = ui.step("timer", 0, Long.toString(matchTime += 160));
+                check(shots.size() == 3 && battle.renderOnGpu(frame.width() / frame.height()).shotEffects().isEmpty(),
+                        "releasing stops further shots and the last effect expires");
                 result.putString("stream", result.getString("stream") + measureOrbit(ui, frame));
                 var beforeOrbit = frame.backdrop();
                 var cameraTouch = widget(frame, "battle_camera_touch");
@@ -654,7 +677,7 @@ public class PdeSmoke extends ResumeSmoke {
                     ui.updateBattleInput(buttons, Long.toString(matchTime));
                 }
                 frame = ui.step("timer", 0, Long.toString(matchTime += 42));
-                checkNear(movement.get(movement.size() - 1).pitch(), -.495f, "vertical drag uses the same original sensitivity setting");
+                checkNear(movement.get(movement.size() - 1).pitch(), .495f, "downward drag lowers the view at the configured sensitivity");
                 for (int tick = 0; tick < 10; tick++) frame = ui.step("timer", 0, Long.toString(matchTime += 85));
                 frame = tap(ui, frame, "battle_menu");
                 var quitWide = widget(frame, "quit_combat");
@@ -680,12 +703,18 @@ public class PdeSmoke extends ResumeSmoke {
                     check(frame.widgets().stream().noneMatch(w -> w.name().equals("battle_ammo_panel")),
                             "compact weapon hides magazine HUD without hiding the attack control");
                     check(widget(frame, "battle_fire").enabled(), "compact weapon can attack");
-                    if (compact == 1) capture(frame, "pde-match-melee-smoke.png", 1280, 575);
+                    frame = ui.step("timer", 0, Long.toString(matchTime += 900));
+                    var idle = battle.renderOnGpu(frame.width() / frame.height()).actor();
                     int priorShots = shots.size();
                     for (int buttons : fireGesture(frame)) ui.step("battle_input", buttons, null);
                     frame = ui.step("timer", 0, Long.toString(matchTime += 900));
                     check(shots.size() == priorShots + 1 && shots.get(priorShots).slot() == 1,
                             "compact weapon sends its equipped slot without consuming rounds");
+                    frame = ui.step("timer", 0, Long.toString(matchTime += 105));
+                    var attacking = battle.renderOnGpu(frame.width() / frame.height()).actor();
+                    check(actorPoseChanged(idle, attacking), "compact weapon " + compact + " changes the local pose ["
+                            + idle.size() + ", " + attacking.size() + "]");
+                    if (compact == 1) capture(frame, "pde-match-melee-smoke.png", 1280, 575);
                 }
                 loadout[0] = 3;
                 frame = ui.step("timer", 0, Long.toString(matchTime += 400));
@@ -815,11 +844,16 @@ public class PdeSmoke extends ResumeSmoke {
                 check(!firstJump.backDevice() && (firstJump.buttons() & BattleMotion.JUMP) != 0,
                         "first short tap is a regular jump: " + firstJump);
                 for (var input : jumpTaps.subList(2, 4)) ui.updateBattleInput(input.widget(), input.value());
+                for (int tick = 0; tick < 10; tick++) frame = ui.step("timer", 0, Long.toString(matchTime += 80));
+                var afterDoubleTap = movement.get(movement.size() - 1);
+                check(!afterDoubleTap.backDevice() && (afterDoubleTap.buttons() & BattleMotion.ON_GROUND) != 0
+                        && widget(frame, "battle_flight").text().equals("飞行"), "double tapping jump returns to the floor");
+                frame = tap(ui, frame, "battle_flight");
                 for (int tick = 0; tick < 20; tick++) frame = ui.step("timer", 0, Long.toString(matchTime += 80));
                 var airborne = movement.get(movement.size() - 1);
                 check(airborne.backDevice() && airborne.y() > firstJump.y() + 1f && airborne.x() > -11f
                         && PracticeRoomChannel.movementPacket(airborne)[3] == 0x17,
-                        "second tap flies with the equipped wing despite missing SC103 motion data: " + airborne);
+                        "the flight button uses the equipped wing despite missing SC103 motion data: " + airborne);
                 check(widget(frame, "battle_flight").text().equals("降落") && !groundFrame.sameAs(frame.backdrop()),
                         "PDE avatar and device animate in flight");
                 capture(frame, "pde-match-flight-smoke.png", 1280, 575);
@@ -1249,24 +1283,51 @@ public class PdeSmoke extends ResumeSmoke {
     }
 
     private java.util.List<Integer> battleButtonGesture(ScriptUi.Scene frame, String name) {
-        var masks = new ArrayList<Integer>();
-        runOnMainSync(() -> {
-            var view = new SceneView(getTargetContext(), (operation, value, text) -> {
-                if (operation.equals("battle_input")) masks.add(value);
-            });
-            int width = 1920, height = 864, exactly = View.MeasureSpec.EXACTLY;
-            view.present(frame);
-            view.measure(View.MeasureSpec.makeMeasureSpec(width, exactly), View.MeasureSpec.makeMeasureSpec(height, exactly));
-            view.layout(0, 0, width, height);
-            var button = widget(frame, name);
-            float scale = height / frame.height();
-            float x = width / 2f + centerX(button) * scale;
-            float y = height / 2f + (button.y() + button.h() / 2f) * scale;
-            long now = SystemClock.uptimeMillis();
-            sendTouch(view, MotionEvent.ACTION_DOWN, now, x, y);
-            sendTouch(view, MotionEvent.ACTION_UP, now, x, y);
-        });
+        var touch = new BattleButtonTouch(frame, name);
+        long now = SystemClock.uptimeMillis();
+        var masks = touch.send(MotionEvent.ACTION_DOWN, frame, now);
+        masks.addAll(touch.send(MotionEvent.ACTION_UP, frame, now));
         return masks;
+    }
+
+    private final class BattleButtonTouch {
+        private final ArrayList<Integer> input = new ArrayList<>();
+        private final String name;
+        private SceneView view;
+        BattleButtonTouch(ScriptUi.Scene frame, String name) {
+            this.name = name;
+            runOnMainSync(() -> {
+                view = new SceneView(getTargetContext(), (operation, value, text) -> {
+                    if (operation.equals("battle_input")) input.add(value);
+                });
+                view.present(frame);
+                int exactly = View.MeasureSpec.EXACTLY;
+                view.measure(View.MeasureSpec.makeMeasureSpec(1920, exactly), View.MeasureSpec.makeMeasureSpec(864, exactly));
+                view.layout(0, 0, 1920, 864);
+            });
+        }
+
+        ArrayList<Integer> send(int action, ScriptUi.Scene frame, long now) {
+            runOnMainSync(() -> {
+                input.clear();
+                view.present(frame);
+                var button = widget(frame, name);
+                float scale = 864 / frame.height();
+                float x = 960f + centerX(button) * scale;
+                float y = 432f + (button.y() + button.h() / 2f) * scale;
+                sendTouch(view, action, now, x, y);
+            });
+            return new ArrayList<>(input);
+        }
+    }
+
+    private static boolean actorPoseChanged(java.util.List<PreviewRenderer.Draw> before,
+                                            java.util.List<PreviewRenderer.Draw> after) {
+        if (before.isEmpty() || before.size() != after.size()) return false;
+        for (int i = 0; i < before.size(); i++) {
+            if (!before.get(i).vertices().equals(after.get(i).vertices())) return true;
+        }
+        return false;
     }
 
     private java.util.List<PointerAction> doubleTapJumpWhileTouchingCamera(ScriptUi.Scene frame, long now) {
@@ -1574,48 +1635,17 @@ public class PdeSmoke extends ResumeSmoke {
     private static void checkJumpFlightInput() {
         var spawn = new BattleScene.View(0, 0, 0, 0, 0, 0);
         BattleMotion.Trace floor = (x, y, z, dx, dy, dz) -> dy < 0 && y >= 0 && y < -dy ? y / -dy : 1;
-        var unarmed = new BattleMotion(spawn, floor);
-        for (int buttons : new int[]{BattleMotion.JUMP, 0, BattleMotion.JUMP, 0}) unarmed.input(buttons, 1000);
-        var jump = unarmed.advance(1000, false, 0);
-        check(jump != null && jump.y() > 0 && !jump.backDevice(), "double tapping with no wing only jumps");
-
-        var rapid = new BattleMotion(spawn, floor);
-        var profile = BackDevice.parse("wing23_indie").fallbackFlight();
-        rapid.configureFlight(profile);
-        for (int buttons : new int[]{BattleMotion.JUMP, 0, BattleMotion.JUMP, 0}) rapid.input(buttons, 1000);
-        var takeoff = rapid.advance(1000, false, 0);
-        check(takeoff != null && takeoff.backDevice() && takeoff.y() > 0, "fast double tap survives one movement tick");
-        rapid.toggleFlight();
-        rapid.input(BattleMotion.JUMP, 1042);
-        check(!rapid.advance(1042, false, 0).backDevice(), "a third tap cannot restart a spent flight in midair");
-
-        var held = new BattleMotion(spawn, floor);
-        held.configureFlight(profile);
-        held.input(BattleMotion.JUMP, 1000);
-        check(!held.advance(1000, false, 0).backDevice(), "holding begins with a normal jump");
-        for (long now = 1042; now <= 1210; now += 42) held.advance(now, false, 0);
-        check(held.flying(), "holding jump takes off");
-
-        // An overhang shortens the first jump. The second tap can arrive after touchdown.
-        BattleMotion.Trace overhang = (x, y, z, dx, dy, dz) -> {
-            if (dy > 0 && x < .18f && y < 1.42f && y + dy > 1.42f) return (1.42f - y) / dy;
-            return floor.fraction(x, y, z, dx, dy, dz);
-        };
-        var delayed = new BattleMotion(spawn, overhang);
-        delayed.configureFlight(profile);
-        delayed.input(BattleMotion.JUMP, 1000);
-        delayed.input(0, 1030);
-        delayed.advance(1042, false, 0);
-        for (long now = 1092; now <= 1392; now += 50) delayed.advance(now, false, 0);
-        check(delayed.grounded(), "shortened jump returns to the floor before the second tap");
-        delayed.input(BattleMotion.JUMP, 1400);
-        delayed.input(0, 1430);
-        var underRoof = delayed.advance(1442, false, 0);
-        check(underRoof != null && underRoof.backDevice() && underRoof.y() <= .17f,
-                "quick second tap after touchdown starts the device under the overhang without clipping");
-        delayed.look((float) (Math.PI / 2), 0);
-        for (long now = 1492; now <= 1942; now += 50) delayed.advance(now, false, 0);
-        check(delayed.flying() && delayed.view().y() > .5f, "device gains altitude after clearing the overhang");
+        var motion = new BattleMotion(spawn, floor);
+        motion.configureFlight(BackDevice.parse("wing23_indie").fallbackFlight());
+        for (int buttons : new int[]{BattleMotion.JUMP, 0, BattleMotion.JUMP}) motion.input(buttons);
+        var jump = motion.advance(1000, false, 0);
+        check(jump != null && jump.y() > 0 && !jump.backDevice(), "double tapping with a wing only jumps");
+        for (long now = 1042; now <= 1840; now += 42) {
+            motion.advance(now, false, 0);
+            check(!motion.flying(), "holding jump never deploys the wing");
+        }
+        check(motion.grounded(), "holding the jump button does not jump again after landing");
+        check(motion.toggleFlight() && motion.advance(1882, false, 0).backDevice(), "the flight action alone starts the wing");
     }
 
     private static UtilityFixture battleUtilities(String resource, float... motion) throws IOException {

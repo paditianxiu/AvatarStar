@@ -58,13 +58,27 @@ final class CocosSmoke {
                 if (!world.peers().isEmpty()) {
                     var noPeers = new BattleScene.RenderFrame(world.mapRevision(), world.width(), world.height(),
                             world.world(), world.actor(), world.camera(), world.actorCamera(), world.sky(), world.actorOpacity(),
-                            java.util.List.of());
+                            java.util.List.of(), world.shotEffects());
                     var pixels = ByteBuffer.allocateDirect(world.width() * world.height() * 4);
                     glReadPixels(0, 0, world.width(), world.height(), GL_RGBA, GL_UNSIGNED_BYTE, pixels);
                     int withPeers = pixels.hashCode();
                     renderer.drawBattleOnGpu(noPeers);
                     glReadPixels(0, 0, world.width(), world.height(), GL_RGBA, GL_UNSIGNED_BYTE, pixels);
                     require(withPeers != pixels.hashCode(), "Cocos draws visible pixels for the remote player");
+                    renderer.drawBattleOnGpu(world);
+                }
+                if (!world.shotEffects().isEmpty()) {
+                    var noShots = withEffects(world, java.util.List.of());
+                    var pixels = ByteBuffer.allocateDirect(world.width() * world.height() * 4);
+                    renderer.drawBattleOnGpu(noShots);
+                    glReadPixels(0, 0, world.width(), world.height(), GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+                    int clean = pixels.hashCode();
+                    for (int i = 0; i < world.shotEffects().size(); i++) {
+                        var effect = world.shotEffects().get(i);
+                        renderer.drawBattleOnGpu(withEffects(world, java.util.List.of(effect)));
+                        glReadPixels(0, 0, world.width(), world.height(), GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+                        require(clean != pixels.hashCode(), "Cocos draws visible pixels for gunshot effect index " + i);
+                    }
                     renderer.drawBattleOnGpu(world);
                 }
                 require(glGetError() == GL_NO_ERROR, "draw PDE meshes in the Cocos context");
@@ -80,6 +94,11 @@ final class CocosSmoke {
             if (context != EGL_NO_CONTEXT) eglDestroyContext(display, context);
             eglTerminate(display);
         }
+    }
+
+    private static BattleScene.RenderFrame withEffects(BattleScene.RenderFrame world, java.util.List<PreviewRenderer.Draw> effects) {
+        return new BattleScene.RenderFrame(world.mapRevision(), world.width(), world.height(), world.world(), world.actor(),
+                world.camera(), world.actorCamera(), world.sky(), world.actorOpacity(), world.peers(), effects);
     }
 
     static String benchmark(Instrumentation instrumentation, ScriptUi.Scene hud, BattleScene battle, long clock) throws Exception {

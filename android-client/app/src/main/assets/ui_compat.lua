@@ -805,7 +805,9 @@ local function weaponDefinition(resource)
         chunk()
         if type(weapon.animation_set) == "string" then
             definition = { animation = weapon.animation_set, receiver = meshes.rv or meshes.body,
-                muzzle = meshes.mz, hand = weapon.hand_bind_type == "kHandLeft" and "handweapon_l" or "handweapon_r" }
+                muzzle = meshes.mz, skeleton = type(weapon.skeleton) == "string" and weapon.skeleton or "",
+                sound = type(weapon.sound_name) == "string" and weapon.sound_name or "",
+                hand = weapon.hand_bind_type == "kHandLeft" and "handweapon_l" or "handweapon_r" }
         end
     end)
     weaponDefinitions[resource] = ok and definition or false
@@ -1382,7 +1384,7 @@ local function matchHud(match)
         if point.x == match.drag.x and point.y == match.drag.y then return end
         local sensitivity = config.Sensitivity or 1
         match.orbit = match.orbit + (point.x - match.drag.x) * .007 * sensitivity
-        match.pitch = math.max(-1.15, math.min(1.15, match.pitch - (point.y - match.drag.y) * .009 * sensitivity))
+        match.pitch = math.max(-1.15, math.min(1.15, match.pitch + (point.y - match.drag.y) * .009 * sensitivity))
         match.drag = point
         request("battle_view", match.orbit, match.pitch)
         match.updateMinimap(match.data)
@@ -1492,6 +1494,9 @@ local function matchHud(match)
             local position, err = request("battle_tick", now)
             if err then match.motionError = err
             elseif position then
+                if position.weaponSound and position.weaponSound ~= "" then
+                    request("audio_weapon", position.weaponSound, "true")
+                end
                 match.flying = position.flying
                 if position[1] then
                     match.position = position
@@ -1645,11 +1650,13 @@ function Match.spawn(match, data, onQuit, reposition, slot)
     local status, err = request("battle_spawn", table.concat(parts, "\0"), data.x, data.y, data.z, data.yaw,
         match.orbit, match.pitch, matchViewport.x / matchViewport.y, weapon.animation or "", weapon.receiver or "",
         weapon.muzzle or "", weapon.hand or "", tostring(reposition), slot or 0,
-        item and item.ammo or -1, item and item.cooldown or .18, item and item.resource or "")
+        item and item.ammo or -1, item and item.cooldown or .18, item and item.resource or "",
+        item and (item.fireTime or .18) or .18, item and item.subtype or 0, weapon.sound or "", weapon.skeleton or "")
     if not status then error(err, 0) end
     match.weaponSlot, match.weaponResource, match.weaponCapacity = slot, item and item.resource, item and item.ammo
     match.ammunition, match.reloading = status.ammo, status.reloading
     match.backDevice = status.backDevice
+    if status.weaponSound and status.weaponSound ~= "" then request("audio_weapon", status.weaponSound, "false") end
     if reposition then match.flying = false end
     if reposition then match.position = nil end
     if not match.updateHud then

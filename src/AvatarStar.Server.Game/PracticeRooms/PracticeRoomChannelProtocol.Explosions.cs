@@ -15,6 +15,10 @@ internal sealed partial class PracticeRoomChannelProtocol
     private const int RocketEarlyImpactWindowMs = 60;
     private const float RocketEarlyImpactTolerance = .6f;
     private const float BowFlightSpeed = 360f;
+    private const int BowFuseReportLeadMs = 250;
+    private const float LauncherShellGravity = 18f;
+    private const float LauncherRollDrag = 1.6f;
+    private const float LauncherShellRadius = .15f;
     private const int LauncherDetonateReportMs = 40;
     private const int LauncherFuseReportLeadMs = 250;
     private const int LauncherDetonateCommand = 0x40;
@@ -32,6 +36,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         public long LaunchedAt { get; } = Environment.TickCount64;
         public long? DetonateRequestedAt { get; set; }
         public Vector3? ReportedDisplacement { get; set; }
+        public long? ImpactReportedAt { get; set; }
     }
 
     private void ClearPendingExplosions()
@@ -262,7 +267,8 @@ internal sealed partial class PracticeRoomChannelProtocol
         {
             var candidates = _pendingExplosions.Where(p => p.Owner == owner &&
                 (slot == 0 ? p.Kind == BlastKind.Launcher : p.Slot == slot));
-            pending = candidates.FirstOrDefault();
+            // A 114 acknowledges an explicitly requested detonation first.
+            pending = candidates.FirstOrDefault(p => p.DetonateRequestedAt.HasValue) ?? candidates.FirstOrDefault();
             if (pending is { Kind: BlastKind.Launcher, DetonateRequestedAt: null } &&
                 Environment.TickCount64 - pending.LaunchedAt < pending.DelayMs - ImpactReportGraceMs - LauncherFuseReportLeadMs)
             {
@@ -270,7 +276,14 @@ internal sealed partial class PracticeRoomChannelProtocol
                 return false;
             }
             if (pending is null || pending.ReportedDisplacement is not null) return false;
-            var ageMs = Environment.TickCount64 - pending.LaunchedAt;
+            var now = Environment.TickCount64;
+            var ageMs = now - pending.LaunchedAt;
+            if (pending.Kind == BlastKind.Bow && ageMs + BowFuseReportLeadMs < pending.EarliestDetonationMs)
+            {
+                // Repeated 114s from the previous arrow can overlap the next shot after switching slots.
+                // Only reports near this arrow's own fuse can override its ray impact.
+                return true;
+            }
             if (pending.Kind == BlastKind.Rocket)
             {
                 var distance = displacement.Length();
@@ -280,6 +293,7 @@ internal sealed partial class PracticeRoomChannelProtocol
                     distance > RocketFlightSpeed * ageMs / 1000f + RocketEarlyImpactTolerance)) return false;
             }
             pending.ReportedDisplacement = displacement;
+            pending.ImpactReportedAt = now;
             if (pending.Kind.IsArrow() && ageMs < pending.EarliestDetonationMs)
                 return true;
             _pendingExplosions.Remove(pending);
@@ -296,31 +310,99 @@ internal sealed partial class PracticeRoomChannelProtocol
         var item = pending.Item;
         var displacement = pending.ReportedDisplacement;
         var center = pending.EstimatedCenter;
-        // A short bow notify may carry only a direction. Keep the estimated ray point
-        // in that case so a distant shot cannot become a point-blank self-launch.
-        if (displacement is { } delta && pending.AttachedUid == 0 &&
-            (!pending.Kind.IsArrow() || delta.LengthSquared() >= .25f))
+        var map = AiNavigation.ForLevel(pending.Owner.Room.LevelId);
+        var useImpact = false;
+        if (pending.Kind == BlastKind.Launcher)
         {
-            center = pending.Origin - delta;
-            if (pending.Kind == BlastKind.Grenade)
-                center = ClipGrenadePath(AiNavigation.ForLevel(pending.Owner.Room.LevelId), pending.Origin,
-                    pending.ThrowVelocity, center, pending.ThrowTime, out _);
+            var detonatedAt = pending.DetonateRequestedAt ?? pending.ImpactReportedAt ??
+                (pending.LaunchedAt + pending.DelayMs - ImpactReportGraceMs);
+            var elapsed = Math.Clamp((detonatedAt - pending.LaunchedAt) / 1000f, 0f, 30f);
+            useImpact = displacement is { } report && IsLauncherTravelReport(report, elapsed);
+            center = useImpact ? pending.Origin - displacement!.Value : ResolveLauncherShellCenter(pending, map, elapsed);
         }
-        else if (displacement is null && pending.DetonateRequestedAt is { } requestedAt)
+        else if (displacement is { } delta && pending.AttachedUid == 0)
         {
-            // Without a report, clamp the fallback point to the distance travelled when clicked.
-            var travelled = LauncherFlightSpeed * Math.Max(0, requestedAt - pending.LaunchedAt) / 1000f;
-            if (travelled < Vector3.Distance(pending.Origin, center))
-                center = pending.Origin + pending.Direction * travelled;
+            useImpact = !pending.Kind.IsArrow() || delta.LengthSquared() >= .25f;
+            if (useImpact)
+            {
+                center = pending.Origin - delta;
+                if (pending.Kind == BlastKind.Grenade)
+                    center = ClipGrenadePath(map, pending.Origin, pending.ThrowVelocity, center, pending.ThrowTime, out _);
+            }
+            else if (pending.Kind == BlastKind.Bow && map is not null &&
+                TryResolveShortBowImpact(map, pending.Origin, pending.Direction, delta, out var nearbyImpact))
+            {
+                // Bow 114 can carry only the impact axis. Require a nearby world intersection
+                // consistent with the shot so a direction alone cannot move the explosion to the shooter.
+                center = nearbyImpact;
+                useImpact = true;
+            }
         }
         var radius = ResolveExplosionRadius(item, pending.Kind);
         var explosion = new WeaponExplosion(pending.Kind, pending.Slot, center, radius, pending.Direction,
-            displacement, pending.AttachedUid, pending.ExcludeShooter &&
-            (displacement is null || (pending.Kind.IsArrow() && displacement.Value.LengthSquared() < .25f)));
+            displacement, pending.AttachedUid, pending.ExcludeShooter && !useImpact);
         var (enemyHits, selfPush) = await _practiceRoomManager.ApplyWeaponExplosionAsync(pending.Owner, this,
             explosion, ResolveGameWeaponDamage(item), ResolveGameWeaponHitRule(item));
-        Log.Information("Weapon explosion {Resource} uid={Uid} slot={Slot} center={Center} radius={Radius} reported={Reported} enemyHits={EnemyHits} selfPush={SelfPush}",
-            item.Resource, pending.Owner.Uid, pending.Slot, center, radius, displacement.HasValue, enemyHits, selfPush);
+        Log.Information("Weapon explosion {Resource} uid={Uid} slot={Slot} center={Center} radius={Radius} report={Report} centerFromReport={CenterFromReport} enemyHits={EnemyHits} selfPush={SelfPush}",
+            item.Resource, pending.Owner.Uid, pending.Slot, center, radius, displacement, useImpact, enemyHits, selfPush);
+    }
+
+    internal static bool IsLauncherTravelReport(Vector3 report, float elapsed)
+    {
+        var distance = report.Length();
+        var nominalTravel = LauncherFlightSpeed * elapsed;
+        // The capture distinguishes shell travel from a short push axis once it has flown 3 m.
+        return distance >= .5f && (nominalTravel <= 3f || distance >= nominalTravel * .4f);
+    }
+
+    private static bool TryResolveShortBowImpact(AiNavigation map, Vector3 origin, Vector3 shotDirection,
+        Vector3 report, out Vector3 center)
+    {
+        center = default;
+        if (report.LengthSquared() < .09f) return false;
+        var direction = -Vector3.Normalize(report);
+        if (Vector3.Dot(shotDirection, direction) < .5f) return false;
+        return map.TryIntersectSegment(origin, origin + direction * 3f, out center, out _);
+    }
+
+    private static Vector3 ResolveLauncherShellCenter(PendingExplosion pending, AiNavigation? map, float elapsed)
+    {
+        var progress = LauncherFlightSpeed * elapsed;
+        if (map is null)
+            return progress < Vector3.Distance(pending.Origin, pending.EstimatedCenter)
+                ? pending.Origin + pending.Direction * progress : pending.EstimatedCenter;
+
+        const float simulationStep = 1f / 60f;
+        var point = pending.Origin;
+        var velocity = pending.Direction * LauncherFlightSpeed;
+        while (elapsed > 0f)
+        {
+            var step = MathF.Min(simulationStep, elapsed);
+            elapsed -= step;
+            velocity.Y -= LauncherShellGravity * step;
+            var next = point + velocity * step;
+            if (map.TryIntersectSegment(point, next, out var hit, out var normal))
+            {
+                // The shell keeps its tangential velocity when it hits a surface.
+                if (Vector3.Dot(velocity, normal) > 0f) normal = -normal;
+                point = hit + normal * LauncherShellRadius;
+                velocity -= normal * Vector3.Dot(velocity, normal);
+            }
+            else
+            {
+                point = next;
+            }
+
+            if (velocity.Y <= .05f && map.TryIntersectSegment(point + Vector3.UnitY * .25f,
+                    point - Vector3.UnitY * .35f, out var floor, out var floorNormal) && MathF.Abs(floorNormal.Y) > .55f)
+            {
+                point.Y = floor.Y + LauncherShellRadius;
+                velocity.Y = MathF.Max(0f, velocity.Y);
+                velocity *= MathF.Exp(-LauncherRollDrag * step);
+                if (velocity.LengthSquared() < 1f) break;
+            }
+        }
+        return point;
     }
 
     internal static PracticeRoomManager.GamePosition BuildBlastPosition(Vector3 point) =>

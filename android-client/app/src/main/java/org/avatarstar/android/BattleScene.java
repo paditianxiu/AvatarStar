@@ -33,14 +33,22 @@ final class BattleScene implements Closeable {
     record ActorPass(int uid, List<PreviewRenderer.Draw> draws, float[] camera) {}
     record RenderFrame(long mapRevision, int width, int height, List<PreviewRenderer.Draw> world,
                        List<PreviewRenderer.Draw> actor, float[] camera, float[] actorCamera, float[] sky,
-                       float actorOpacity, List<ActorPass> peers) {}
+                       float actorOpacity, List<ActorPass> peers, List<PreviewRenderer.Draw> shotEffects) {}
     private List<PreviewRenderer.Draw> map = List.of();
     private List<PreviewRenderer.Draw> actor = List.of();
     private List<CameraSurface> cameraSurfaces = List.of();
     private List<PdeCollision> collision = List.of();
     private String animation = "stdidle";
-    private long clock, equippedAt = -1, animationAt, nextShotAt, firedAt = -1;
+    private static final float AIM_DISTANCE = 16f;
+    private static final float CAMERA_SHOULDER = .9f;
+    private long clock, equippedAt = -1, animationAt, nextShotAt, attackAt = -1;
+    private String attackAction;
+    private long attackDuration, recoilLead;
+    private float[] muzzlePoint;
     private int weaponSlot, shotInterval, reloadCooldown;
+    private WeaponFire.Style fireStyle;
+    private Bitmap tracerTexture, flashTexture;
+    private final List<WeaponFire.Visual> shotEffects = new ArrayList<>();
     private final Map<Integer, Magazine> magazines = new HashMap<>();
     private final Map<Integer, ActiveEffect> effects = new HashMap<>();
     private final Map<Integer, PlacedSkill> placedSkills = new HashMap<>();
@@ -173,18 +181,20 @@ final class BattleScene implements Closeable {
     }
 
     void spawn(String appearance, View spawn, AvatarPreview.Weapon weapon, boolean reposition,
-               int slot, String resource, int ammo, float cooldown) throws IOException {
+               int slot, String resource, int ammo, float cooldown, float fireTime,
+               int subtype, String soundGroup, String weaponSkeleton) throws IOException {
         actor = avatar.battleMesh(appearance, weapon, wingModel, wingAnimation);
         wingLoaded = avatar.hasBackDevice();
         if (reposition || motion == null) {
             motion = new BattleMotion(spawn, this::traceMovement);
             magazines.clear();
             effects.clear();
+            shotEffects.clear();
             fireHeld = false;
         }
         motion.configureFlight(wingLoaded ? flight : null);
         equippedAt = reposition ? -1 : clock;
-        firedAt = -1;
+        attackAt = -1;
         nextShotAt = 0;
         animation = "stdidle";
         animationAt = 0;
@@ -195,10 +205,21 @@ final class BattleScene implements Closeable {
                 magazines.put(slot, new Magazine(resource, ammo));
             }
         }
-        shotInterval = Math.round(1000 * Math.max(.06f, Math.min(5f, cooldown)));
+        shotInterval = Math.round(1000 * Math.max(.04f, Math.min(5f, fireTime > 0 ? fireTime : .18f)));
+        fireStyle = slot == 0 ? null : WeaponFire.style(subtype, soundGroup);
+        tracerTexture = fireStyle == null ? null : WeaponFire.texture(textures, fireStyle.tracer());
+        flashTexture = fireStyle == null ? null : WeaponFire.texture(textures, fireStyle.flash());
         reloadCooldown = (int) Math.ceil(1000 * Math.max(.1f, Math.min(10f, cooldown)));
+        attackAction = slot == 0 ? null : avatar.battleAttackAction();
+        attackDuration = attackAction == null ? 0 : avatar.battleActionDuration(attackAction);
+        // A low frame rate can submit a fresh shot every frame. Sample the visible recoil
+        // immediately so automatic fire never keeps resetting to the clip's idle frame.
+        recoilLead = ammo < 0 ? 0 : Math.min(42, attackDuration / 4);
+        muzzlePoint = tracerTexture != null || flashTexture != null ? avatar.weaponMuzzle(weaponSkeleton) : null;
         fireQueued = false;
         view = null;
+        lastGpuFrame = null;
+        snapshotSource = actorSnapshot = null;
     }
 
     void configureDevice(String model, String animation, BattleMotion.FlightProfile profile) {
@@ -237,13 +258,13 @@ final class BattleScene implements Closeable {
         if (motion != null) motion.look(orbit, pitch);
     }
 
-    void input(int buttons, long eventTime) {
+    void input(int buttons) {
         if (motion == null) return;
         if (buttons < 0) {
             motion.release();
             fireHeld = fireQueued = false;
         } else {
-            motion.input(buttons, eventTime);
+            motion.input(buttons);
             boolean pressed = (buttons & BattleMotion.FIRE) != 0;
             if (pressed && !fireHeld) fireQueued = true;
             fireHeld = pressed;
@@ -256,6 +277,10 @@ final class BattleScene implements Closeable {
         if (equippedAt < 0) equippedAt = now;
         for (Magazine magazine : magazines.values()) magazine.advance(now);
         effects.values().removeIf(effect -> effect.expiresAt() <= now);
+        if (!shotEffects.isEmpty() && shotEffects.removeIf(effect -> effect.expired(now))) {
+            view = null;
+            lastGpuFrame = null;
+        }
         if (placedSkills.values().removeIf(device -> device.expiresAt() <= now)) refreshWorld();
         var haste = effects.get(9);
         return motion.advance(now, effects.containsKey(6), haste == null ? 0 : haste.speed());
@@ -306,14 +331,42 @@ final class BattleScene implements Closeable {
                 position.yaw() + position.orbit(), pitch);
     }
 
-    void fired() {
+    String weaponSound() { return fireStyle == null ? "" : fireStyle.sound(); }
+
+    void fired(Shot shot) {
         fireQueued = false;
-        firedAt = clock;
+        // Let the PDE clip progress even if two shots land in consecutive rendered frames.
+        if (attackAt < 0 || clock - attackAt >= attackDuration - recoilLead) attackAt = clock;
         nextShotAt = clock + shotInterval;
         motion.faceView();
         Magazine magazine = magazines.get(weaponSlot);
         // SC103 compact weapons (melee and shields) attack without a magazine.
         if (magazine.rounds > 0) magazine.rounds--;
+        if (flashTexture != null || tracerTexture != null) {
+            if (animate()) snapshotSource = actorSnapshot = null;
+            float[] muzzle = avatar.battleMuzzle(muzzlePoint);
+            float sin = (float) Math.sin(shot.yaw()), cos = (float) Math.cos(shot.yaw());
+            float x = shot.x() + .26f * cos + .69f * sin;
+            float y = shot.y() + .12f;
+            float z = shot.z() + .26f * sin - .69f * cos;
+            if (muzzle != null) {
+                // Same local-to-world transform as the character's render pass.
+                x = shot.x() - muzzle[0] * cos + muzzle[2] * sin;
+                y = motion.view().y() + muzzle[1];
+                z = shot.z() - muzzle[0] * sin - muzzle[2] * cos;
+            }
+            float range = Math.min(far, 55);
+            float horizontal = (float) Math.cos(shot.pitch());
+            float dx = sin * horizontal, dy = (float) Math.sin(shot.pitch()), dz = -cos * horizontal;
+            // Keep a muzzle socket poking through nearby cover from spawning an effect past it.
+            float cover = trace(shot.x(), shot.y(), shot.z(), x - shot.x(), y - shot.y(), z - shot.z());
+            if (cover >= .98f) {
+                float distance = range * trace(x, y, z, dx * range, dy * range, dz * range);
+                shotEffects.add(new WeaponFire.Visual(clock, x, y, z, dx, dy, dz, distance, tracerTexture, flashTexture));
+            }
+        }
+        view = null;
+        lastGpuFrame = null;
     }
 
     boolean canReload() {
@@ -331,7 +384,7 @@ final class BattleScene implements Closeable {
         magazine.replyDeadline = Math.max(magazine.animationEnd, clock + reloadCooldown) + 5000;
         magazine.serverCooldown = reloadCooldown;
         fireQueued = false;
-        firedAt = -1;
+        attackAt = -1;
     }
 
     void confirmReload(int slot, int rounds, boolean waitForCooldown) {
@@ -458,11 +511,11 @@ final class BattleScene implements Closeable {
             return avatar.battlePose(fly, clock - animationAt, fly.startsWith("fly")) || wingChanged;
         }
         if (equipLength > 0 && elapsed < equipLength) return avatar.battlePose("stdchange2", elapsed, false) || wingChanged;
-        long shotElapsed = firedAt >= 0 && clock - firedAt < Math.min(375, shotInterval) ? clock - firedAt : -1;
+        long shotElapsed = attackAt >= 0 && clock - attackAt < attackDuration - recoilLead ? clock - attackAt + recoilLead : -1;
         Magazine magazine = magazines.get(weaponSlot);
         long reloadElapsed = magazine != null && magazine.reloading() && clock < magazine.animationEnd
                 ? clock - magazine.reloadAt : -1;
-        String overlay = reloadElapsed >= 0 ? "stdreload" : shotElapsed >= 0 ? "stdshoot" : null;
+        String overlay = reloadElapsed >= 0 ? "stdreload" : shotElapsed >= 0 ? attackAction : null;
         long overlayElapsed = reloadElapsed >= 0 ? reloadElapsed : shotElapsed;
         if (overlay != null && move == 0 && motion.grounded()) return avatar.battlePose(overlay, overlayElapsed, false) || wingChanged;
         if (!motion.grounded()) next = motion.rising() ? "stdjumpup" : "stdjumpdown";
@@ -523,7 +576,7 @@ final class BattleScene implements Closeable {
         if (timings != null) timings[0] = System.nanoTime() - start;
         boolean stealth = effects.containsKey(15);
         boolean cached = snapshotActor ? lastGpuFrame != null : image != null;
-        if (remoteActors.isEmpty() && !poseChanged && previousStealth == stealth && cached && next.equals(view) && facing == renderedFacing
+        if (remoteActors.isEmpty() && shotEffects.isEmpty() && !poseChanged && previousStealth == stealth && cached && next.equals(view) && facing == renderedFacing
                 && Math.abs(aspect - ratio) < .001f) return null;
         int width = Math.max(1, Math.round(RENDER_LONG_EDGE * Math.min(1, ratio)));
         int height = Math.max(1, Math.round(RENDER_LONG_EDGE * Math.min(1, 1 / ratio)));
@@ -536,13 +589,21 @@ final class BattleScene implements Closeable {
         // Cocos and the compatibility Bitmap both sample the first row as the top row.
         projection[5] = -projection[5];
         float shoulderY = next.y() + 1.45f;
-        float dx = -forwardX * 3.5f, dy = .5f + pitch, dz = -forwardZ * 3.5f;
+        float rightX = -forwardZ, rightZ = forwardX;
+        float shoulder = weaponSlot == 0 ? 0 : CAMERA_SHOULDER;
+        float dx = -forwardX * 3.5f + rightX * shoulder;
+        float dy = .5f + pitch;
+        float dz = -forwardZ * 3.5f + rightZ * shoulder;
         if (timings != null) start = System.nanoTime();
         float clearance = trace(next.x(), shoulderY, next.z(), dx, dy, dz);
         if (timings != null) timings[1] = System.nanoTime() - start;
         if (clearance < 1) clearance = Math.max(.03f, clearance - .08f);
-        Matrix.setLookAtM(camera, 0, next.x() + dx * clearance, shoulderY + dy * clearance, next.z() + dz * clearance,
-                next.x() + forwardX * 3.8f, next.y() + 1.42f - pitch, next.z() + forwardZ * 3.8f, 0, 1, 0);
+        // Aim back toward the existing center line at combat distance. The shoulder offset
+        // keeps the avatar's head from masking the muzzle and the near part of the tracer.
+        float aimHeight = next.y() + 1.42f - pitch + (AIM_DISTANCE - 3.8f) * (-.53f - 2 * pitch) / 7.3f;
+        float eyeX = next.x() + dx * clearance, eyeY = shoulderY + dy * clearance, eyeZ = next.z() + dz * clearance;
+        Matrix.setLookAtM(camera, 0, eyeX, eyeY, eyeZ,
+                next.x() + forwardX * AIM_DISTANCE, aimHeight, next.z() + forwardZ * AIM_DISTANCE, 0, 1, 0);
         Matrix.multiplyMM(combined, 0, projection, 0, camera, 0);
         // A wall can force the camera inside the avatar. Keep the map visible at that distance.
         List<PreviewRenderer.Draw> visibleActor = clearance * 3.5f >= .85f ? actor : List.of();
@@ -567,8 +628,12 @@ final class BattleScene implements Closeable {
             ActorPass pass = remote.pass(combined, snapshotActor);
             if (pass != null) peerPasses.add(pass);
         }
+        var effectsToDraw = new ArrayList<PreviewRenderer.Draw>(shotEffects.size() * 4);
+        for (var shot : shotEffects) {
+            shot.append(effectsToDraw, clock, eyeX, eyeY, eyeZ);
+        }
         return new RenderFrame(mapRevision, width, height, world, frameActor,
-                combined, actorCamera, sky, stealth ? .28f : 1f, List.copyOf(peerPasses));
+                combined, actorCamera, sky, stealth ? .28f : 1f, List.copyOf(peerPasses), List.copyOf(effectsToDraw));
     }
 
     private static List<PreviewRenderer.Draw> snapshotAnimatedVertices(List<PreviewRenderer.Draw> actor) {
@@ -770,6 +835,9 @@ final class BattleScene implements Closeable {
         map = world = actor = List.of();
         effects.clear();
         placedSkills.clear();
+        shotEffects.clear();
+        fireStyle = null;
+        tracerTexture = flashTexture = null;
         previousStealth = false;
         motion = null;
         magazines.clear();

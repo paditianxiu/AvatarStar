@@ -8,7 +8,6 @@ final class BattleMotion {
     private static final int DIRECTION = FORWARD | BACK | LEFT | RIGHT;
     private static final float SPEED = 5f, GRAVITY = 20f, JUMP_SPEED = 6.6f;
     private static final float STEP_UP = .28f, RADIUS = .23f;
-    private static final int HOLD_TO_FLY_MS = 220, DOUBLE_JUMP_MS = 750;
 
     interface Trace {
         float fraction(float x, float y, float z, float dx, float dy, float dz);
@@ -42,9 +41,8 @@ final class BattleMotion {
     private int runButtons;
     private float x, y, z, orbit, pitch, facing, fallSpeed;
     private int buttons, lastSentButtons = ON_GROUND;
-    private long lastTick = -1, lastSent = -1, lastJumpPress = -1;
-    private int jumpPresses, jumpHeldMillis;
-    private boolean doubleJumpPending, grounded = true;
+    private long lastTick = -1, lastSent = -1;
+    private boolean jumpQueued, grounded = true;
     private FlightProfile flight;
     private boolean flying, lastSentFlying, flightSpent;
     private float flightTime;
@@ -68,10 +66,8 @@ final class BattleMotion {
         if (flight == null || flightSpent) return false;
         flying = flightSpent = true;
         grounded = false;
-        jumpPresses = 0;
+        jumpQueued = false;
         flightTime = 0;
-        lastJumpPress = -1;
-        doubleJumpPending = false;
         return true;
     }
 
@@ -143,28 +139,15 @@ final class BattleMotion {
         spawnGround = y;
     }
 
-    void input(int next, long eventTime) {
+    void input(int next) {
         next &= DIRECTION | JUMP;
-        if ((next & JUMP) != 0 && (buttons & JUMP) == 0) {
-            // Keep both press edges when a double tap arrives between movement ticks.
-            jumpPresses = Math.min(2, jumpPresses + 1);
-            jumpHeldMillis = 0;
-            // A short jump can already have landed by the time the second tap is processed.
-            if (!flightSpent) {
-                if (lastJumpPress >= 0 && eventTime >= lastJumpPress && eventTime - lastJumpPress <= DOUBLE_JUMP_MS) {
-                    doubleJumpPending = true;
-                }
-                lastJumpPress = eventTime;
-            }
-        }
+        if ((next & JUMP) != 0 && (buttons & JUMP) == 0) jumpQueued = true;
         buttons = next;
     }
 
     void release() {
         buttons = 0;
-        jumpPresses = jumpHeldMillis = 0;
-        lastJumpPress = -1;
-        doubleJumpPending = false;
+        jumpQueued = false;
         if (flying) stopFlight();
     }
 
@@ -184,21 +167,12 @@ final class BattleMotion {
         long elapsed = lastTick < 0 ? 42 : Math.max(0, Math.min(100, now - lastTick));
         lastTick = now;
         if (elapsed == 0) return null;
-        int presses = jumpPresses;
-        jumpPresses = 0;
-        boolean heldToFly = false;
-        if ((buttons & JUMP) != 0 && jumpHeldMillis < HOLD_TO_FLY_MS) {
-            jumpHeldMillis += (int) elapsed;
-            heldToFly = jumpHeldMillis >= HOLD_TO_FLY_MS;
-        }
-        boolean jumping = presses > 0 && grounded;
+        boolean jumping = jumpQueued && grounded;
+        jumpQueued = false;
         if (jumping) {
             grounded = false;
             fallSpeed = JUMP_SPEED;
-            presses--;
         }
-        if (!grounded && (presses > 0 || heldToFly || doubleJumpPending)) startFlight();
-        doubleJumpPending = false;
 
         int forward = bit(FORWARD) - bit(BACK), side = bit(RIGHT) - bit(LEFT);
         if (sprint && !flying) {

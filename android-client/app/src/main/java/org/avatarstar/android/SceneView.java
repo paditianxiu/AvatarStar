@@ -100,6 +100,9 @@ final class SceneView extends ViewGroup {
         for (var iterator = controls.entrySet().iterator(); iterator.hasNext();) {
             var control = iterator.next();
             if (!interactive.containsKey(control.getKey())) {
+                if (control.getValue() instanceof BattleControl battleControl) {
+                    battleControl.endTouch(android.os.SystemClock.uptimeMillis());
+                }
                 removeView(control.getValue());
                 iterator.remove();
                 layoutChanged = true;
@@ -117,7 +120,11 @@ final class SceneView extends ViewGroup {
                 controls.put(widget.id(), view);
                 addView(view);
             }
-            view.setEnabled(widget.enabled() && !blocked);
+            boolean enabled = widget.enabled() && !blocked;
+            if (!enabled && view instanceof BattleControl battleControl) {
+                battleControl.endTouch(android.os.SystemClock.uptimeMillis());
+            }
+            view.setEnabled(enabled);
             if (view instanceof EditText edit) {
                 if (!edit.getText().toString().equals(widget.text())) edit.setText(widget.text());
                 edit.setTextColor(widget.textColor());
@@ -291,12 +298,14 @@ final class SceneView extends ViewGroup {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN -> {
                     if (!isEnabled()) return true;
+                    getParent().requestDisallowInterceptTouchEvent(true);
                     pointer = event.getPointerId(index);
                     updateTouch(event, index);
                 }
                 case MotionEvent.ACTION_MOVE -> {
                     index = event.findPointerIndex(pointer);
                     if (index >= 0) updateTouch(event, index);
+                    else endTouch(event.getEventTime());
                 }
                 case MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
                     if (event.getPointerId(index) == pointer) {

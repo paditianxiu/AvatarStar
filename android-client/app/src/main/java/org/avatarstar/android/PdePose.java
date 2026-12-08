@@ -112,6 +112,15 @@ final class PdePose {
         }
     }
 
+    float[] jointPoint(String name, float x, float y, float z) {
+        Integer index = jointIds.get(name);
+        if (index == null) return null;
+        float[] matrix = world[index];
+        return new float[]{matrix[0] * x + matrix[4] * y + matrix[8] * z + matrix[12],
+                matrix[1] * x + matrix[5] * y + matrix[9] * z + matrix[13],
+                matrix[2] * x + matrix[6] * y + matrix[10] * z + matrix[14]};
+    }
+
     /** Weapon meshes have a fixed bind mesh. Wings can animate locally before mounting. */
     static final class RigidTransform {
         private final FloatBuffer animatedInput, output;

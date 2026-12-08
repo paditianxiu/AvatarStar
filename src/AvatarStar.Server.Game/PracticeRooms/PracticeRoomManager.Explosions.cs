@@ -219,7 +219,9 @@ internal sealed partial class PracticeRoomManager
                 var enemy = !self && IsEnemyTeam(team, victimTeam);
                 var wallFactor = distance >= 3f && map is not null && !map.BlastPathClear(center, feet) ? .35f : 1f;
                 var push = explosion.ResolvePush(map, center, feet, distance, wallFactor, self, enemy, out var suppression);
-                var impact = new GameExplosionImpact(explosion.Slot, explosion.ReportedDisplacement ?? Vector3.Zero, push);
+                var firstVelocity = explosion.ReportedDisplacement ??
+                    (explosion.Kind == BlastKind.Launcher ? feet - center : Vector3.Zero);
+                var impact = new GameExplosionImpact(explosion.Slot, firstVelocity, push);
                 var hasPush = push.LengthSquared() > .000001f;
                 var nativePush = channels.ContainsValue(victim.Uid) && !(self && explosion.Kind == BlastKind.Bow);
                 if (hasPush)
