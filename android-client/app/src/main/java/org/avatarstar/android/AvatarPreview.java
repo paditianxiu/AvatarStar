@@ -45,18 +45,16 @@ final class AvatarPreview implements Closeable {
         }
     };
     record Weapon(String animationSet, String receiver, String muzzle, String socket, int revision) {}
-    private record Attached(FloatBuffer rest, FloatBuffer output) {}
-    private record Skinned(PdeMesh.Primitive primitive, int[] joints, FloatBuffer output) {}
     private String lastAppearance, lastAnimation, loadedAnimation;
     private Weapon lastWeapon;
     private BackDevice lastDevice;
     private boolean lastWorkshop;
     private PdePose equipPose;
     private byte[] skeleton;
-    private List<Attached> attached = List.of();
+    private List<PdePose.RigidTransform> attached = List.of();
     private Bitmap lastPreview;
     private List<PreviewRenderer.Draw> draws = List.of();
-    private List<Skinned> skinned = List.of();
+    private List<PdePose.Skinning> skinned = List.of();
     private PdePose pose;
     private long loopStart, renderedAt;
     private float lastRotation;
@@ -74,12 +72,17 @@ final class AvatarPreview implements Closeable {
         this.renderer = renderer;
     }
 
+    static AvatarPreview forBattle(ScriptUi.Archives archives, Function<String, Bitmap> textures,
+                                   Function<String, Bitmap> weaponTextures) {
+        return new AvatarPreview(archives, textures, weaponTextures, null);
+    }
+
     private final Map<String, PdePose> battleClips = new HashMap<>();
     private Weapon battleWeapon;
     private PdePose lastBattlePose, lastBattleOverlay;
     private int lastBattleFrame = -1, lastOverlayFrame;
 
-    private record WingPart(PdeMesh.Primitive mesh, int[] joints, FloatBuffer local, FloatBuffer mounted) {}
+    private record WingPart(PdePose.Skinning skinning, PdePose.RigidTransform mount) {}
     private List<WingPart> wingParts = List.of();
     private final Map<String, PdePose> wingClips = new HashMap<>();
     private byte[] wingSkeleton;
@@ -133,7 +136,8 @@ final class AvatarPreview implements Closeable {
                 FloatBuffer local = skinned ? ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder()).asFloatBuffer() : part.vertices();
                 FloatBuffer mounted = ByteBuffer.allocateDirect(size).order(ByteOrder.nativeOrder()).asFloatBuffer();
                 Bitmap texture = part.colorMap() == null ? null : textures.apply(part.colorMap());
-                newParts.add(new WingPart(part, skinned ? idle.resolve(part.skin()) : null, local, mounted));
+                var skinning = skinned ? new PdePose.Skinning(part, idle.resolve(part.skin()), local) : null;
+                newParts.add(new WingPart(skinning, new PdePose.RigidTransform(local, mounted, skinned)));
                 newDraws.add(new PreviewRenderer.Draw(part, mounted, texture, false, null));
             }
             wingParts = newParts;
@@ -178,8 +182,8 @@ final class AvatarPreview implements Closeable {
         if (clip == lastWingPose && frame == lastWingFrame) return false;
         clip.evaluateFrame(frame);
         for (var wing : wingParts) {
-            if (wing.joints() != null) clip.deform(wing.mesh(), wing.joints(), wing.local());
-            if (lastBattlePose != null) lastBattlePose.mountBack(wing.local(), wing.mounted());
+            if (wing.skinning() != null) wing.skinning().deform(clip);
+            if (lastBattlePose != null) wing.mount().mountBack(lastBattlePose);
         }
         lastWingPose = clip;
         lastWingFrame = frame;
@@ -210,10 +214,10 @@ final class AvatarPreview implements Closeable {
         if (current == lastBattlePose && frame == lastBattleFrame
                 && overlay == lastBattleOverlay && overlayFrame == lastOverlayFrame) return false;
         current.evaluateFrame(frame, overlay, overlayFrame);
-        for (Skinned part : skinned) current.deform(part.primitive(), part.joints(), part.output());
-        for (var wing : wingParts) current.mountBack(wing.local(), wing.mounted());
+        for (var part : skinned) part.deform(current);
+        for (var wing : wingParts) wing.mount().mountBack(current);
         if (battleWeapon != null) {
-            for (Attached part : attached) current.attach(part.rest(), part.output(), battleWeapon.socket());
+            for (var part : attached) part.attach(current, battleWeapon.socket());
         }
         lastBattlePose = current;
         lastBattleFrame = frame;
@@ -289,10 +293,10 @@ final class AvatarPreview implements Closeable {
                 long intro = equipPose == null ? 0 : equipPose.durationMillis();
                 PdePose current = elapsed < intro ? equipPose : pose;
                 current.evaluate(elapsed < intro ? elapsed : elapsed - intro);
-                for (Skinned part : skinned) current.deform(part.primitive(), part.joints(), part.output());
-                for (Attached part : attached) current.attach(part.rest(), part.output(), weapon.socket());
+                for (var part : skinned) part.deform(current);
+                for (var part : attached) part.attach(current, weapon.socket());
                 animateBackDevice(false, true, false, now);
-                for (var wing : wingParts) current.mountBack(wing.local(), wing.mounted());
+                for (var wing : wingParts) wing.mount().mountBack(current);
             }
             lastPreview = renderer.draw(draws, rotation, workshop);
             lastRotation = rotation;
@@ -320,7 +324,7 @@ final class AvatarPreview implements Closeable {
             if (draws.isEmpty()) return null;
             if (pose != null) {
                 pose.evaluateFrame(0);
-                for (Skinned part : skinned) pose.deform(part.primitive(), part.joints(), part.output());
+                for (var part : skinned) part.deform(pose);
             }
             Bitmap frame = renderer.draw(draws, 0, false);
             int width = frame.getWidth(), height = frame.getHeight();
@@ -405,7 +409,7 @@ final class AvatarPreview implements Closeable {
             return;
         }
         List<PreviewRenderer.Draw> posed = new ArrayList<>(draws.size());
-        List<Skinned> deform = new ArrayList<>();
+        List<PdePose.Skinning> deform = new ArrayList<>();
         var deformedBuffers = new java.util.IdentityHashMap<PdeMesh.Primitive, FloatBuffer>();
         for (PreviewRenderer.Draw draw : draws) {
             PdeMesh.Primitive part = draw.primitive();
@@ -417,12 +421,12 @@ final class AvatarPreview implements Closeable {
             if (output == null) {
                 output = ByteBuffer.allocateDirect(part.vertices().limit() * Float.BYTES).order(ByteOrder.nativeOrder()).asFloatBuffer();
                 deformedBuffers.put(part, output);
-                deform.add(new Skinned(part, pose.resolve(part.skin()), output));
+                deform.add(new PdePose.Skinning(part, pose.resolve(part.skin()), output));
             }
             posed.add(new PreviewRenderer.Draw(part, output, draw.texture(), draw.opaque(), draw.uv(), draw.lightMap(), draw.stamp()));
         }
         if (weapon != null && (battle || equipPose != null)) {
-            List<Attached> held = new ArrayList<>();
+            List<PdePose.RigidTransform> held = new ArrayList<>();
             addWeaponMesh(posed, held, weapon.receiver());
             if (!weapon.muzzle().equals(weapon.receiver())) addWeaponMesh(posed, held, weapon.muzzle());
             attached = held;
@@ -442,7 +446,7 @@ final class AvatarPreview implements Closeable {
         return true;
     }
 
-    private void addWeaponMesh(List<PreviewRenderer.Draw> draws, List<Attached> held, String path) {
+    private void addWeaponMesh(List<PreviewRenderer.Draw> draws, List<PdePose.RigidTransform> held, String path) {
         if (!path.matches("[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\\.mesh")) return;
         try {
             for (var part : mesh("/mesh/weapon/" + path)) {
@@ -450,7 +454,7 @@ final class AvatarPreview implements Closeable {
                 FloatBuffer output = ByteBuffer.allocateDirect(rest.capacity() * Float.BYTES)
                         .order(ByteOrder.nativeOrder()).asFloatBuffer();
                 Bitmap texture = part.colorMap() == null ? null : weaponTextures.apply(part.colorMap());
-                held.add(new Attached(rest, output));
+                held.add(new PdePose.RigidTransform(rest, output, false));
                 draws.add(new PreviewRenderer.Draw(part, output, texture, true, null));
             }
         } catch (IOException error) {
@@ -734,7 +738,7 @@ final class AvatarPreview implements Closeable {
     }
 
     @Override public void close() {
-        renderer.close();
+        if (renderer != null) renderer.close();
         meshCache.evictAll();
         lastPreview = null;
     }

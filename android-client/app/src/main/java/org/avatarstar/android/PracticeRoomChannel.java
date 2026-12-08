@@ -7,7 +7,10 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 
 /** TCP channel used by the PDE's practice-room state after the lobby resolves its endpoint. */
@@ -24,6 +27,39 @@ final class PracticeRoomChannel implements Closeable {
     private Map<String, Object> replies = new LinkedHashMap<>();
     private final Map<String, Object> battle = new LinkedHashMap<>();
     private int localUid;
+    private final Map<Integer, Peer> peers = new LinkedHashMap<>();
+    private List<RemotePlayer> peerSnapshot;
+    private int peerSpawnRevision;
+    private final LinkedHashSet<String> peerWeapons = new LinkedHashSet<>();
+    private final LinkedHashSet<String> advertisedWeapons = new LinkedHashSet<>();
+
+    record RemotePose(float x, float y, float z, float yaw) {}
+    record RemotePlayer(int uid, String appearance, String weapon, BackDevice device, RemotePose pose,
+                        int spawnRevision, int buttons, boolean flying) {}
+
+    private static final class Peer {
+        String appearance = EMPTY_APPEARANCE;
+        BackDevice device;
+        Map<Integer, Object> equipment = Map.of();
+        RemotePose pose;
+        int health = 1, spawnRevision, buttons = BattleMotion.ON_GROUND, selectedSlot;
+        boolean active, flying;
+
+        String weapon() {
+            if (equipment.get(selectedSlot) instanceof Map<?, ?> item && Integer.valueOf(2).equals(item.get("type"))) {
+                return (String) item.get("resource");
+            }
+            if (selectedSlot > 0) return "";
+            for (int slot = 1; slot <= 12; slot++) {
+                if (equipment.get(slot) instanceof Map<?, ?> item && Integer.valueOf(2).equals(item.get("type"))) {
+                    return (String) item.get("resource");
+                }
+            }
+            return "";
+        }
+    }
+
+    private static final String EMPTY_APPEARANCE = String.join("\0", java.util.Collections.nCopies(18, "{}"));
     private Map<Long, Integer> loadoutSlots = Map.of();
     private final Map<Integer, Boolean> reloadRequests = new LinkedHashMap<>();
     private final Map<Integer, Object> reloadedClips = new LinkedHashMap<>();
@@ -125,6 +161,7 @@ final class PracticeRoomChannel implements Closeable {
                 String level = LobbyPackets.string(packet, 64).toLowerCase(java.util.Locale.ROOT);
                 if (!level.matches("level[0-9]{1,8}")) throw malformed();
                 battle.clear();
+                clearPeers();
                 loadoutSlots = Map.of();
                 slotActivations.clear();
                 effects.clear();
@@ -138,38 +175,80 @@ final class PracticeRoomChannel implements Closeable {
                 battleChanged = true;
             }
             case 103 -> {
-                if (!battle.containsKey("level") || !packet.hasRemaining()
-                        || Byte.toUnsignedInt(packet.get()) != localUid) break;
-                // Character-create contains an equipment block specific to the active group.
-                // Keep the match usable if a different server sends an unsupported gear layout.
+                if (!battle.containsKey("level") || !packet.hasRemaining()) break;
+                int uid = Byte.toUnsignedInt(packet.get());
+                if (uid == 0) break;
                 try {
-                    setBattle("equipment", readBattleEquipment(packet));
-                    if (packet.hasRemaining()) {
-                        var device = readBackDevice(packet);
-                        setBattle("backDevice", device);
+                    var equipment = readBattleEquipment(packet);
+                    if (uid == localUid) {
+                        setBattle("equipment", equipment);
+                        if (packet.hasRemaining()) setBattle("backDevice", readBackDevice(packet));
+                    } else {
+                        Peer peer = peers.computeIfAbsent(uid, unused -> new Peer());
+                        peer.equipment = equipment;
+                        try {
+                            if (packet.hasRemaining()) {
+                                peer.appearance = readAppearance(packet);
+                                peer.device = readDeviceResource(packet);
+                            }
+                        } finally {
+                            updatePeer(peer);
+                        }
                     }
-                } catch (IOException | BufferUnderflowException | IllegalArgumentException ignored) { }
+                } catch (IOException | BufferUnderflowException | IllegalArgumentException ignored) {
+                    // The remaining players and local match can still use a partial character packet.
+                }
             }
             case 105 -> setBattle("loadReady", true);
             case 106 -> {
                 if (!battle.containsKey("level") || !packet.hasRemaining()
                         || Byte.toUnsignedInt(packet.get()) != localUid) break;
                 try {
-                    loadoutSlots = readLoadoutSlots(packet);
+                    readPlayers(packet, this::initPeer);
+                    loadoutSlots = readWeaponGroups(packet);
                 } catch (IOException | BufferUnderflowException | IllegalArgumentException ignored) {
                     // Some game modes send only a minimal player initialization block.
                 }
+            }
+            case 107 -> {
+                if (!battle.containsKey("level") || packet.remaining() < 2) break;
+                int uid = Byte.toUnsignedInt(packet.get()), team = Byte.toUnsignedInt(packet.get());
+                if (uid == localUid || uid == 0) break;
+                Peer peer = peers.computeIfAbsent(uid, unused -> new Peer());
+                peer.active = team != 2;
+                updatePeer(peer);
+            }
+            case 108 -> {
+                if (packet.hasRemaining() && peers.remove(Byte.toUnsignedInt(packet.get())) != null) peerSnapshot = null;
             }
             case 109 -> {
                 if (pingSent != 0) setBattle("ping", (System.nanoTime() - pingSent) / 1_000_000L);
                 pingSent = 0;
             }
+            case 110 -> {
+                if (packet.remaining() < 3) break;
+                Peer peer = peers.get(Byte.toUnsignedInt(packet.get()));
+                if (peer != null && applyMovement(peer, packet)) peerSnapshot = null;
+            }
             case 111 -> {
-                if (Byte.toUnsignedInt(packet.get()) != localUid || !battle.containsKey("level")) break;
+                if (!battle.containsKey("level") || packet.remaining() < 27) break;
+                int uid = Byte.toUnsignedInt(packet.get());
+                if (uid == 0) break;
                 int health = packet.getInt();
                 packet.getShort(); // Actor state.
                 packet.getFloat(); // Spawn parameter.
                 float x = readFinite(packet), y = readFinite(packet), z = readFinite(packet), yaw = readFinite(packet);
+                if (uid != localUid) {
+                    Peer peer = peers.computeIfAbsent(uid, unused -> new Peer());
+                    peer.pose = new RemotePose(x, y, z, yaw);
+                    peer.spawnRevision = ++peerSpawnRevision;
+                    peer.health = health;
+                    peer.buttons = BattleMotion.ON_GROUND;
+                    peer.flying = false;
+                    peer.active = true;
+                    updatePeer(peer);
+                    break;
+                }
                 battle.put("x", x);
                 battle.put("y", y);
                 battle.put("z", z);
@@ -181,6 +260,15 @@ final class PracticeRoomChannel implements Closeable {
                 battle.remove("effects");
                 battle.remove("shield");
                 setBattle("spawned", true);
+            }
+            case 128 -> {
+                if (packet.remaining() < 2) break;
+                Peer peer = peers.get(Byte.toUnsignedInt(packet.get()));
+                int slot = Byte.toUnsignedInt(packet.get()) + 1;
+                if (peer != null && slot <= 12 && peer.selectedSlot != slot) {
+                    peer.selectedSlot = slot;
+                    updatePeer(peer);
+                }
             }
             case 143 -> {
                 try {
@@ -202,10 +290,20 @@ final class PracticeRoomChannel implements Closeable {
                         && capacity > 0) recordReload(slot, capacity, true);
             }
             case 158 -> {
-                if (!battle.containsKey("level") || packet.remaining() < 10 || Byte.toUnsignedInt(packet.get()) != localUid) break;
+                if (!battle.containsKey("level") || packet.remaining() < 10) break;
+                int uid = Byte.toUnsignedInt(packet.get());
                 if (packet.get() != 0) break;
                 int maxHealth = Math.max(1, packet.getInt());
-                setBattle("health", Math.max(0, Math.min(maxHealth, packet.getInt())));
+                int health = Math.max(0, Math.min(maxHealth, packet.getInt()));
+                if (uid != localUid) {
+                    Peer peer = peers.get(uid);
+                    if (peer != null && peer.health != health) {
+                        peer.health = health;
+                        peerSnapshot = null;
+                    }
+                    break;
+                }
+                setBattle("health", health);
                 if (packet.remaining() >= 4) {
                     packet.getShort(); // Shield capacity.
                     setBattle("shield", Short.toUnsignedInt(packet.getShort()));
@@ -251,6 +349,7 @@ final class PracticeRoomChannel implements Closeable {
             case 131 -> setBattle("ended", true);
             case 12 -> {
                 battle.clear();
+                clearPeers();
                 resetReloads();
                 pingSent = 0;
                 battleChanged = false;
@@ -259,6 +358,76 @@ final class PracticeRoomChannel implements Closeable {
             default -> { }
         }
     }
+
+    private void clearPeers() {
+        peers.clear();
+        peerSnapshot = null;
+        peerSpawnRevision = 0;
+        peerWeapons.clear();
+        advertisedWeapons.clear();
+    }
+
+    private void updatePeer(Peer peer) {
+        peerSnapshot = null;
+        String resource = peer.weapon();
+        if (!resource.isEmpty() && advertisedWeapons.add(resource)) peerWeapons.add(resource);
+    }
+
+    private void initPeer(int uid, int health, RemotePose pose, Map<Integer, Object> equipment, boolean active) {
+        if (uid == localUid) return;
+        Peer peer = peers.computeIfAbsent(uid, unused -> new Peer());
+        if (peer.pose == null) {
+            peer.pose = pose;
+            peer.spawnRevision = ++peerSpawnRevision;
+            peer.health = health;
+            peer.active = active;
+        }
+        if (peer.equipment.isEmpty()) peer.equipment = equipment;
+        updatePeer(peer);
+    }
+
+    synchronized List<RemotePlayer> remotePlayers() {
+        if (peerSnapshot == null) {
+            var players = new ArrayList<RemotePlayer>(peers.size());
+            for (var entry : peers.entrySet()) {
+                Peer peer = entry.getValue();
+                if (peer.active && peer.pose != null && peer.health > 0) {
+                    players.add(new RemotePlayer(entry.getKey(), peer.appearance, peer.weapon(), peer.device, peer.pose,
+                            peer.spawnRevision, peer.buttons, peer.flying));
+                }
+            }
+            peerSnapshot = List.copyOf(players);
+        }
+        return peerSnapshot;
+    }
+
+    private static boolean applyMovement(Peer peer, ByteBuffer packet) {
+        packet.get(); // Server delta duration.
+        int flags = Byte.toUnsignedInt(packet.get());
+        int bytes = (flags & 1) + ((flags & 8) == 0 ? 0 : 2) + ((flags & 4) == 0 ? 0 : 6) + ((flags & 2) == 0 ? 0 : 4);
+        if (packet.remaining() < bytes) return false;
+        RemotePose previous = peer.pose;
+        int buttons = (flags & 1) != 0 ? Byte.toUnsignedInt(packet.get()) : peer.buttons;
+        float yaw = previous == null ? 0 : previous.yaw();
+        if ((flags & 8) != 0) packet.getShort(); // Ping, before the position and facing fields.
+        RemotePose next = previous;
+        if ((flags & 4) != 0) {
+            next = new RemotePose(packet.getShort() / 256f, packet.getShort() / 256f, packet.getShort() / 256f, yaw);
+        }
+        if ((flags & 2) != 0) {
+            yaw = readYaw(packet);
+            packet.getShort(); // Aim pitch.
+        }
+        if (next != null && yaw != next.yaw()) next = new RemotePose(next.x(), next.y(), next.z(), yaw);
+        boolean flying = (flags & 0x10) != 0;
+        if (java.util.Objects.equals(previous, next) && buttons == peer.buttons && flying == peer.flying) return false;
+        peer.pose = next;
+        peer.buttons = buttons;
+        peer.flying = flying;
+        return true;
+    }
+
+    private static float readYaw(ByteBuffer packet) { return Short.toUnsignedInt(packet.getShort()) / 8192f; }
 
     record BattleEffect(int id, float seconds, float speed) {}
 
@@ -380,12 +549,8 @@ final class PracticeRoomChannel implements Closeable {
     }
 
     static Map<String, Object> readBackDevice(ByteBuffer packet) throws IOException {
-        for (int part = 0; part < 18; part++) skipAvatarPart(packet);
-        BackDevice device = null;
-        for (int i = 0; i < 5; i++) {
-            BackDevice candidate = BackDevice.parse(LobbyPackets.string(packet, 255));
-            if (device == null) device = candidate;
-        }
+        readAppearance(packet);
+        BackDevice device = readDeviceResource(packet);
         var result = new LinkedHashMap<String, Object>();
         if (device != null) {
             result.put("model", device.model());
@@ -411,6 +576,34 @@ final class PracticeRoomChannel implements Closeable {
             // Keep the decoded model if the optional motion block is incomplete.
         }
         return result;
+    }
+
+    private static BackDevice readDeviceResource(ByteBuffer packet) throws IOException {
+        BackDevice device = null;
+        for (int i = 0; i < 5; i++) {
+            BackDevice candidate = BackDevice.parse(LobbyPackets.string(packet, 255));
+            if (device == null) device = candidate;
+        }
+        return device;
+    }
+
+    private static String readAppearance(ByteBuffer packet) throws IOException {
+        var parts = new String[18];
+        for (int i = 0; i < parts.length; i++) {
+            int start = packet.position();
+            // The server writes UTF-8 blobs with int32 lengths. Older captures inline Lua tables.
+            if (packet.remaining() >= 4 && packet.get(start + 2) == 0 && packet.get(start + 3) == 0) {
+                parts[i] = LobbyPackets.string(packet, 65535);
+            } else {
+                skipAvatarPart(packet);
+                byte[] data = new byte[packet.position() - start];
+                packet.position(start);
+                packet.get(data);
+                parts[i] = new String(data, java.nio.charset.StandardCharsets.UTF_8);
+            }
+            parts[i] = parts[i].replace("\0", "");
+        }
+        return String.join("\0", parts);
     }
 
     private static void skipAvatarPart(ByteBuffer packet) throws IOException {
@@ -448,16 +641,42 @@ final class PracticeRoomChannel implements Closeable {
         setBattle("equipment", updated);
     }
 
+    @FunctionalInterface
+    private interface PlayerReceiver {
+        void accept(int uid, int health, RemotePose pose, Map<Integer, Object> equipment, boolean active);
+    }
+
     static Map<Long, Integer> readLoadoutSlots(ByteBuffer packet) throws IOException {
+        readPlayers(packet, null);
+        return readWeaponGroups(packet);
+    }
+
+    private static void readPlayers(ByteBuffer packet, PlayerReceiver receiver) throws IOException {
         packet.position(packet.position() + 3); // Header after local UID.
         int entries = 0;
-        while (packet.get() != 0) {
+        for (int uid; (uid = Byte.toUnsignedInt(packet.get())) != 0; ) {
             if (++entries > 64) throw malformed();
             LobbyPackets.string(packet, 63);
-            packet.position(packet.position() + 43); // Player state, scores and transform.
-            readEquipmentBlock(packet);
-            packet.position(packet.position() + 3); // Active, entering and transform-ready flags.
+            packet.get();
+            int team = Byte.toUnsignedInt(packet.get());
+            packet.get();
+            packet.getShort();
+            int health = packet.getInt();
+            packet.getShort(); // Actor state.
+            packet.getInt(); // Kills and deaths.
+            float x = readFinite(packet), y = readFinite(packet), z = readFinite(packet);
+            float qx = readFinite(packet), qy = readFinite(packet), qz = readFinite(packet), qw = readFinite(packet);
+            float yaw = (float) -Math.atan2(2f * (qw * qy + qx * qz), 1f - 2f * (qy * qy + qx * qx));
+            var equipment = readEquipmentBlock(packet);
+            boolean active = packet.get() != 0;
+            packet.get(); // Entering flag.
+            boolean transformReady = packet.get() != 0;
+            if (receiver != null) receiver.accept(uid, health, new RemotePose(x, y, z, yaw), equipment,
+                    active && transformReady && team != 2);
         }
+    }
+
+    private static Map<Long, Integer> readWeaponGroups(ByteBuffer packet) throws IOException {
         packet.position(packet.position() + 12); // Initialization fields before the weapon groups.
         var result = new LinkedHashMap<Long, Integer>();
         for (int group = 0; group < 3; group++) {
@@ -616,7 +835,7 @@ final class PracticeRoomChannel implements Closeable {
 
     synchronized Map<String, Object> poll() throws IOException {
         checkConnection();
-        if (!changed && !battleChanged && replies.isEmpty()) return Map.of();
+        if (!changed && !battleChanged && replies.isEmpty() && peerWeapons.isEmpty()) return Map.of();
         var snapshot = new LinkedHashMap<String, Object>();
         if (changed) {
             snapshot.put("room", room);
@@ -626,6 +845,12 @@ final class PracticeRoomChannel implements Closeable {
         if (battleChanged) {
             snapshot.put("battle", new LinkedHashMap<>(battle));
             battleChanged = false;
+        }
+        if (!peerWeapons.isEmpty()) {
+            var weapons = new LinkedHashMap<Integer, String>();
+            for (String resource : peerWeapons) weapons.put(weapons.size() + 1, resource);
+            snapshot.put("peerWeapons", weapons);
+            peerWeapons.clear();
         }
         if (!replies.isEmpty()) {
             snapshot.put("replies", replies);

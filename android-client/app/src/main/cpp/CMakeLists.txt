@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(avatarstar_lua C)
+project(avatarstar C CXX)
 
 # This upstream development snapshot implements the game's opcode order and
 # prototype layout and 0x51 header tag. Read lengths as 32-bit on every ABI.
@@ -42,3 +42,28 @@ add_library(avatarstar_lua SHARED lua_bridge.c ${lua_sources} "${CMAKE_CURRENT_B
 target_include_directories(avatarstar_lua PRIVATE "${lua}")
 target_compile_options(avatarstar_lua PRIVATE -fvisibility=hidden)
 target_link_libraries(avatarstar_lua PRIVATE m)
+
+# Cocos owns the on-screen scene and texture compositor. The custom PDE VM is
+# built separately because the stock Cocos Lua/LuaJIT cannot load the PDE chunks.
+# v4's official Android prebuilt dependencies cover ARM, but not x86_64.
+# Keep the Canvas path available on x86_64 emulators.
+if(ANDROID_ABI STREQUAL "x86_64")
+    return()
+endif()
+set(COCOS2DX_ROOT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/cocos2d-x")
+if(NOT EXISTS "${COCOS2DX_ROOT_PATH}/external/CMakeLists.txt")
+    message(FATAL_ERROR "Run android-client/setup-cocos.ps1 to install the pinned Cocos2d-x sources and dependencies")
+endif()
+list(APPEND CMAKE_MODULE_PATH "${COCOS2DX_ROOT_PATH}/cmake/Modules")
+set(BUILD_LUA_LIBS OFF CACHE BOOL "" FORCE)
+set(BUILD_EDITOR_COCOSTUDIO OFF CACHE BOOL "" FORCE)
+set(BUILD_EXTENSIONS OFF CACHE BOOL "" FORCE)
+include(CocosBuildSet)
+add_subdirectory("${COCOS2DX_ROOT_PATH}/cocos" "${ENGINE_BINARY_PATH}/cocos")
+add_library(avatarstar_cocos SHARED cocos_compositor.cpp)
+target_compile_features(avatarstar_cocos PRIVATE cxx_std_17)
+target_compile_options(avatarstar_cocos PRIVATE -fvisibility=hidden)
+
+target_link_options(avatarstar_cocos PRIVATE "-Wl,-z,max-page-size=16384")
+add_subdirectory("${COCOS2DX_ROOT_PATH}/cocos/platform/android" "${ENGINE_BINARY_PATH}/cocos/platform")
+target_link_libraries(avatarstar_cocos -Wl,--whole-archive cpp_android_spec -Wl,--no-whole-archive cocos2d jnigraphics)

@@ -145,8 +145,10 @@ internal static class BattleEffectsTests
               grenadePackets.Single(p => IsBlastFor(p, uid, 2)) is { } grenadeLaunch &&
               BitConverter.ToInt16(grenadeLaunch, 32) >= 8 * 256 && grenadePackets.All(p => Opcode(p) != 162),
             "grenade launches its nearby thrower only after the report and damages the enemy without a skill effect");
-        for (var i = 0; i < 180 && !sent.Skip(priorPackets).Any(p => Opcode(p) == 175); i++) await Task.Delay(50);
+        for (var i = 0; i < 180 && !sent.Skip(priorPackets).Any(p => Opcode(p) == 175 && p[2] == 2); i++) await Task.Delay(50);
         check(sent.Skip(priorPackets).Any(p => Opcode(p) == 175 && p[2] == 2), "delayed reload readies the thrown slot");
+        check(sent.Any(p => Opcode(p) == 175 && p[2] == 3),
+            "the first rocket starts and finishes reloading without a slotless client request");
         // Switching slot three to a launcher exercises the manual detonation path. The
         // launcher sends the impact as a separate 114, sometimes with an unspecified slot.
         SetPosition(enemyUid, 2);
@@ -270,45 +272,94 @@ internal static class BattleEffectsTests
             SetPosition(uid, 100);
             SetPosition(enemyUid, 125);
             SetPosition(allyUid, 130);
-            var rifle = player.GetGameLoadoutItems().Single(i => i.Slot == 1);
-            var bow = player.GetGameLoadoutItems().Single(i => i.Slot == 3);
-            var initialRefills = sent.Count(p => Refills(p, rifle) || Refills(p, bow));
+            var before = sent.Count;
             await Select(0);
+            await FireSlotThree(100, 1, -1, slot: 1);
             await Invoke(source, "HandlePacket117GameReloadAsync", []);
+            check(sent.Skip(before).Any(p => Opcode(p) == 117 && p[2] == uid) &&
+                  !sent.Skip(before).Any(p => Opcode(p) is 143 or 175),
+                "native reload starts with the local animation and does not send a ready or synthetic clip frame");
+
             await Select(2);
             var bowStart = enemyPackets.Count(p => Opcode(p) == 113);
             await FireSlotThree(100, 1, -1, slot: 3);
             check(enemyPackets.Count(p => Opcode(p) == 113) == bowStart + 1,
-                "a different weapon can fire while the first slot is reloading");
+                "a ready bow can fire on selection while another weapon reloads");
+
+            var beforeAutoReload = sent.Count;
+            await Select(1);
+            // The client can emit its auto-reload notification after switching away.
             await Invoke(source, "HandlePacket117GameReloadAsync", []);
+            check(sent.Skip(beforeAutoReload).All(p => Opcode(p) != 117),
+                "a late slotless auto-reload report does not animate the currently selected different weapon");
 
             var beforeBlocked = enemyPackets.Count(p => Opcode(p) == 113);
-            await Select(0);
-            await Invoke(source, "HandlePacket142GameReloadReadyAsync", [1]);
-            await FireSlotThree(100, 1, -1, slot: 1);
-            await Invoke(source, "HandlePacket117GameReloadAsync", []);
+            var duringReload = sent.Count;
+            for (var i = 0; i < 4; i++)
+            {
+                // Direct selection and the mouse wheel both acknowledge the actual slot.
+                await Invoke(source, "HandlePacket143GameActionStateAsync", [0x23, 0, 0, 0, 1]);
+                await Invoke(source, "HandlePacket142GameReloadReadyAsync", [1]);
+                await FireSlotThree(100, 1, -1, slot: 1);
+                await Select(2);
+                await Invoke(source, "HandlePacket142GameReloadReadyAsync", [3]);
+                await FireSlotThree(100, 1, -1, slot: 3);
+                await Select(1);
+                await Invoke(source, "HandlePacket117GameReloadAsync", []);
+            }
+            var sync = sent.Skip(duringReload).ToArray();
+            check(sync.Count(p => Opcode(p) == 128) == 12 && sync.Count(p => Opcode(p) == 117) == 8 &&
+                  sync.All(p => Opcode(p) is not (143 or 175)),
+                "both selection paths acknowledge the actual slot and resync only the reselected weapon's reload state");
+            check(enemyPackets.Count(p => Opcode(p) == 113) == beforeBlocked,
+                "repeated selection, early ready requests and rejected shots never reopen firing during reload");
+
+            await WaitForAsync(() => sent.Skip(before).Count(p => IsReady(p, 1) || IsReady(p, 3)) >= 2);
+            check(sent.Skip(before).Count(p => IsReady(p, 1)) == 1 && sent.Skip(before).Count(p => IsReady(p, 3)) == 1,
+                "each original slot gets its timed ready frame while a different slot is selected");
+
             await Select(2);
-            await Invoke(source, "HandlePacket142GameReloadReadyAsync", [3]);
-            await FireSlotThree(100, 1, -1, slot: 3);
-            check(enemyPackets.Count(p => Opcode(p) == 113) == beforeBlocked &&
-                  sent.Count(p => Refills(p, rifle) || Refills(p, bow)) == initialRefills,
-                "switching and early reload-ready reports cannot refill or fire a gun or explosive projectile during reload");
-
-            await WaitForAsync(() => sent.Count(p => Refills(p, rifle) || Refills(p, bow)) >= initialRefills + 2);
-            check(sent.Count(p => Refills(p, rifle) || Refills(p, bow)) == initialRefills + 2,
-                "independent reloads finish once for their original equipment, even while another slot is selected");
-            await Invoke(source, "HandlePacket142GameReloadReadyAsync", [3]);
+            await Invoke(source, "HandlePacket117GameReloadAsync", []);
+            await Select(1);
+            await Select(2);
+            check(sent.Skip(before).Count(p => IsReady(p, 3)) == 2,
+                "a completed off-slot reload is resynced once on selection and a late reload report does not restart it");
             await FireSlotThree(100, 1, -1, slot: 3);
             await Select(0);
             await FireSlotThree(100, 1, -1, slot: 1);
+            SetField(source, "_silentLoadoutHudRefreshRetriesRemaining", 2);
+            await Select(2);
+            await Select(0);
             check(enemyPackets.Count(p => Opcode(p) == 113) == beforeBlocked + 2 &&
-                  sent.Count(p => Refills(p, rifle) || Refills(p, bow)) == initialRefills + 2,
-                "firing resumes after reload and a duplicate completion does not refill again");
+                  sent.Skip(before).Count(p => IsReady(p, 3)) == 2 && sent.Skip(before).Count(p => IsReady(p, 1)) == 2,
+                "the bow and gun can fire again after reload and later switches cannot repeatedly refill them");
 
+            // This time no CS117 is sent for the bow at all. CS106 must be sufficient.
+            await Select(1);
+            await WaitForAsync(() => sent.Skip(before).Count(p => IsReady(p, 3)) == 3);
+            await Select(2);
+            await FireSlotThree(100, 1, -1, slot: 3);
+            check(enemyPackets.Count(p => Opcode(p) == 113) == beforeBlocked + 3,
+                "an interrupted one-round reload recovers even with no client reload report");
+
+            // Android requests continue to receive the immediate ack and a timed SC143 refill.
+            SetField(source, "_useCustomReloadAmmoSync", true);
+            await Select(0);
+            var custom = sent.Count;
+            await Invoke(source, "HandlePacket117GameReloadAsync", []);
+            check(sent.Skip(custom).Any(p => IsReady(p, 1)) && sent.Skip(custom).All(p => Opcode(p) != 143),
+                "the custom client receives its existing reload acknowledgement without an early refill");
+            var rifle = player.GetGameLoadoutItems().Single(i => i.Slot == 1);
+            await WaitForAsync(() => sent.Skip(custom).Any(IsRifleRefill));
+            check(sent.Skip(custom).SingleOrDefault(IsRifleRefill) is { } refill &&
+                  BitConverter.ToInt32(refill, refill.Length - 5) == PracticeRoomChannelProtocol.ResolveGameWeaponRuntimeStats(rifle).AmmoOneClip,
+                "the custom client receives the original item's full magazine at its deadline");
+
+            bool IsRifleRefill(byte[] packet) => Opcode(packet) == 143 && packet.Length > 15 && BitConverter.ToInt64(packet, 2) == rifle.ItemId;
             Task Select(byte slot) => Invoke(source, "HandlePacket120GameClientNotifyAsync", [slot]);
-            static bool Refills(byte[] packet, PlayerStore.PlayerState.GameLoadoutItem item) =>
-                Opcode(packet) == 143 && packet.Length > 10 && BitConverter.ToInt64(packet, 2) == item.ItemId;
+            static bool IsReady(byte[] packet, byte slot) => Opcode(packet) == 175 && packet[2] == slot;
         }
+
 
         async Task FireSlotThree(float x = 0f, float y = 0f, float directionX = 0f, byte slot = 3)
         {
@@ -352,9 +403,10 @@ internal static class BattleEffectsTests
                 var fields = bytes.AsSpan(bytes.Length - strings.Remaining);
                 var stats = PracticeRoomChannelProtocol.ResolveGameWeaponRuntimeStats(item);
                 check(BitConverter.ToSingle(fields) == stats.CoolDown &&
-                    BitConverter.ToSingle(fields[8..]) == (item.Subtype is 11 or 12 ? 0f : stats.FireTime) &&
+                    (item.Subtype is 11 or 12 ? BitConverter.ToSingle(fields[8..]) is > 0f and <= .001f :
+                        BitConverter.ToSingle(fields[8..]) == stats.FireTime) &&
                     BitConverter.ToInt32(fields[12..]) == stats.AmmoOneClip,
-                    $"SC103 clears first-shot delay only for bow and rocket and keeps cooldown/ammo for {item.Resource}");
+                    $"SC103 keeps a sub-frame fire interval only for bow and rocket and keeps cooldown/ammo for {item.Resource}");
                 if (item.Subtype == 12)
                     check(fields.Length == 51 && BitConverter.ToInt32(fields[20..]) == 1 &&
                         fields[32] == 0 && fields[33] == 2 && fields[34] == 1 &&

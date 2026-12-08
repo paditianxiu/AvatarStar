@@ -3,3 +3,4 @@
 **/build/
 local.properties
 !third_party/lua-*.tar.gz
+/third_party/cocos2d-x/

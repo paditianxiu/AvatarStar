@@ -10,6 +10,8 @@ import java.nio.FloatBuffer;
 import java.nio.ShortBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -18,9 +20,20 @@ import java.util.function.Function;
 final class BattleScene implements Closeable {
     private static final int RENDER_LONG_EDGE = 960;
     private final ScriptUi.Archives archives;
-    private final Function<String, Bitmap> textures;
+    private final Function<String, Bitmap> textures, opaqueTextures;
     private final AvatarPreview avatar;
     private PreviewRenderer renderer;
+    private RenderFrame lastGpuFrame;
+    private List<PreviewRenderer.Draw> snapshotSource, actorSnapshot;
+    private long mapRevision;
+    private final Map<Integer, RemoteActor> remoteActors = new LinkedHashMap<>();
+    private final Map<String, AvatarPreview.Weapon> remoteWeapons = new HashMap<>();
+    private List<PracticeRoomChannel.RemotePlayer> remoteSnapshot;
+
+    record ActorPass(int uid, List<PreviewRenderer.Draw> draws, float[] camera) {}
+    record RenderFrame(long mapRevision, int width, int height, List<PreviewRenderer.Draw> world,
+                       List<PreviewRenderer.Draw> actor, float[] camera, float[] actorCamera, float[] sky,
+                       float actorOpacity, List<ActorPass> peers) {}
     private List<PreviewRenderer.Draw> map = List.of();
     private List<PreviewRenderer.Draw> actor = List.of();
     private List<CameraSurface> cameraSurfaces = List.of();
@@ -81,7 +94,8 @@ final class BattleScene implements Closeable {
                 Function<String, Bitmap> opaqueTextures) {
         this.archives = archives;
         this.textures = textures;
-        this.avatar = new AvatarPreview(archives, textures, opaqueTextures);
+        this.opaqueTextures = opaqueTextures;
+        this.avatar = AvatarPreview.forBattle(archives, textures, opaqueTextures);
     }
 
     void load(List<String> args) throws IOException {
@@ -334,6 +348,101 @@ final class BattleScene implements Closeable {
         update.put("reloading", magazine.reloading());
     }
 
+    void registerRemoteWeapon(String resource, AvatarPreview.Weapon weapon) {
+        remoteWeapons.put(resource, weapon);
+    }
+
+    void syncRemotePlayers(List<PracticeRoomChannel.RemotePlayer> players) {
+        if (remoteSnapshot == players) return;
+        remoteSnapshot = players;
+        var present = new HashSet<Integer>(players.size());
+        for (var player : players) {
+            present.add(player.uid());
+            remoteActors.computeIfAbsent(player.uid(), uid -> new RemoteActor()).update(player);
+        }
+        var removed = remoteActors.entrySet().iterator();
+        while (removed.hasNext()) {
+            var entry = removed.next();
+            if (!present.contains(entry.getKey())) {
+                entry.getValue().model.close();
+                removed.remove();
+                view = null;
+                lastGpuFrame = null;
+            }
+        }
+    }
+
+    private final class RemoteActor {
+        final AvatarPreview model = AvatarPreview.forBattle(archives, textures, opaqueTextures);
+        PracticeRoomChannel.RemotePlayer player;
+        PracticeRoomChannel.RemotePose from;
+        long updatedAt, animationAt;
+        String animation = "";
+        String appearance;
+        AvatarPreview.Weapon weapon;
+        BackDevice device;
+        List<PreviewRenderer.Draw> draws = List.of(), snapshot;
+
+        void update(PracticeRoomChannel.RemotePlayer next) {
+            if (player == null || player.spawnRevision() != next.spawnRevision()) {
+                from = next.pose();
+                updatedAt = clock;
+                animation = "";
+            } else if (!player.pose().equals(next.pose())) {
+                from = pose(clock);
+                updatedAt = clock;
+            }
+            player = next;
+        }
+
+        PracticeRoomChannel.RemotePose pose(long now) {
+            var goal = player.pose();
+            float step = Math.max(0, Math.min(1, (now - updatedAt) / 90f));
+            if (step == 1 || from.equals(goal)) return goal;
+            double yawDelta = Math.IEEEremainder(goal.yaw() - from.yaw(), Math.PI * 2);
+            return new PracticeRoomChannel.RemotePose(from.x() + (goal.x() - from.x()) * step,
+                    from.y() + (goal.y() - from.y()) * step, from.z() + (goal.z() - from.z()) * step,
+                    from.yaw() + (float) yawDelta * step);
+        }
+
+        ActorPass pass(float[] camera, boolean snapshotActor) {
+            var pose = pose(clock);
+            if (!PreviewRenderer.actorInView(camera, pose.x(), pose.y() + 1, pose.z())) return null;
+            AvatarPreview.Weapon nextWeapon = remoteWeapons.get(player.weapon());
+            if (!player.appearance().equals(appearance) || !java.util.Objects.equals(weapon, nextWeapon)
+                    || !java.util.Objects.equals(device, player.device())) {
+                appearance = player.appearance();
+                weapon = nextWeapon;
+                device = player.device();
+                try {
+                    draws = model.battleMesh(appearance, weapon, device == null ? "" : device.model(),
+                            device == null ? "" : device.animation());
+                    animation = "";
+                } catch (IOException | IllegalArgumentException error) {
+                    android.util.Log.w(ScriptUi.TAG, "Cannot load PDE avatar for player " + player.uid(), error);
+                    draws = List.of();
+                }
+                snapshot = null;
+            }
+            if (draws.isEmpty()) return null;
+            int move = player.buttons() & (BattleMotion.FORWARD | BattleMotion.BACK | BattleMotion.LEFT | BattleMotion.RIGHT);
+            boolean grounded = (player.buttons() & BattleMotion.ON_GROUND) != 0;
+            boolean rising = (player.buttons() & BattleMotion.JUMP) != 0;
+            String action = player.flying() ? "fly" : grounded ? runAction(move) : rising ? "stdjumpup" : "stdjumpdown";
+            if (!action.equals(animation)) {
+                animation = action;
+                animationAt = clock;
+            }
+            boolean changed = model.animateBackDevice(player.flying(), grounded, rising, clock);
+            if (model.battlePose(action, clock - animationAt, player.flying() || grounded && move != 0) || changed) snapshot = null;
+            if (snapshotActor && snapshot == null) snapshot = snapshotAnimatedVertices(draws);
+            float[] transform = camera.clone();
+            Matrix.translateM(transform, 0, pose.x(), pose.y(), pose.z());
+            Matrix.rotateM(transform, 0, 180f - (float) Math.toDegrees(pose.yaw()), 0, 1, 0);
+            return new ActorPass(player.uid(), snapshotActor ? snapshot : draws, transform);
+        }
+    }
+
     private boolean animate() {
         long equipLength = avatar.battleEquipDuration();
         long elapsed = equippedAt < 0 ? 0 : Math.max(0, clock - equippedAt);
@@ -357,7 +466,16 @@ final class BattleScene implements Closeable {
         long overlayElapsed = reloadElapsed >= 0 ? reloadElapsed : shotElapsed;
         if (overlay != null && move == 0 && motion.grounded()) return avatar.battlePose(overlay, overlayElapsed, false) || wingChanged;
         if (!motion.grounded()) next = motion.rising() ? "stdjumpup" : "stdjumpdown";
-        else next = switch (move) {
+        else next = runAction(move);
+        if (!next.equals(animation)) {
+            animation = next;
+            animationAt = clock;
+        }
+        return avatar.battlePose(animation, clock - animationAt, move != 0 && motion.grounded(), overlay, overlayElapsed) || wingChanged;
+    }
+
+    private static String runAction(int move) {
+        return switch (move) {
             case BattleMotion.FORWARD -> "stdrunforward";
             case BattleMotion.FORWARD | BattleMotion.LEFT -> "stdrunforwardleft";
             case BattleMotion.FORWARD | BattleMotion.RIGHT -> "stdrunforwardright";
@@ -368,42 +486,60 @@ final class BattleScene implements Closeable {
             case BattleMotion.RIGHT -> "stdrunright";
             default -> "stdidle";
         };
-        if (!next.equals(animation)) {
-            animation = next;
-            animationAt = clock;
-        }
-        return avatar.battlePose(animation, clock - animationAt, move != 0 && motion.grounded(), overlay, overlayElapsed) || wingChanged;
     }
 
     Bitmap render(float ratio) throws IOException {
+        RenderFrame next = prepareFrame(ratio, false, null);
+        if (next == null) return image;
+        if (renderer == null || rendererWidth != next.width() || rendererHeight != next.height()) {
+            if (renderer != null) renderer.close();
+            renderer = new PreviewRenderer(next.width(), next.height());
+            rendererWidth = next.width();
+            rendererHeight = next.height();
+        }
+        image = renderer.drawBattle(next);
+        return image;
+    }
+
+    private int rendererWidth, rendererHeight;
+
+    RenderFrame renderOnGpu(float ratio) {
+        return renderOnGpu(ratio, null);
+    }
+
+    RenderFrame renderOnGpu(float ratio, long[] timings) {
+        RenderFrame frame = prepareFrame(ratio, true, timings);
+        if (frame != null) lastGpuFrame = frame;
+        return lastGpuFrame;
+    }
+
+    private RenderFrame prepareFrame(float ratio, boolean snapshotActor, long[] timings) {
         if (map.isEmpty() || motion == null) return null;
         View next = motion.view();
         float facing = motion.facing();
+        long start = timings == null ? 0 : System.nanoTime();
         boolean poseChanged = animate();
+        if (poseChanged) snapshotSource = actorSnapshot = null;
+        if (timings != null) timings[0] = System.nanoTime() - start;
         boolean stealth = effects.containsKey(15);
-        if (!poseChanged && previousStealth == stealth && image != null && next.equals(view) && facing == renderedFacing
-                && Math.abs(aspect - ratio) < .001f) return image;
-        if (renderer == null || Math.abs(aspect - ratio) >= .001f) {
-            if (renderer != null) {
-                renderer.close();
-                renderer = null;
-                view = null;
-            }
-            int width = Math.max(1, Math.round(RENDER_LONG_EDGE * Math.min(1, ratio)));
-            int height = Math.max(1, Math.round(RENDER_LONG_EDGE * Math.min(1, 1 / ratio)));
-            renderer = new PreviewRenderer(width, height);
-            aspect = ratio;
-        }
+        boolean cached = snapshotActor ? lastGpuFrame != null : image != null;
+        if (remoteActors.isEmpty() && !poseChanged && previousStealth == stealth && cached && next.equals(view) && facing == renderedFacing
+                && Math.abs(aspect - ratio) < .001f) return null;
+        int width = Math.max(1, Math.round(RENDER_LONG_EDGE * Math.min(1, ratio)));
+        int height = Math.max(1, Math.round(RENDER_LONG_EDGE * Math.min(1, 1 / ratio)));
+        aspect = ratio;
         float angle = next.yaw() + next.orbit();
         float forwardX = (float) Math.sin(angle), forwardZ = -(float) Math.cos(angle);
         float pitch = next.pitch();
         float[] projection = new float[16], camera = new float[16], combined = new float[16];
         Matrix.perspectiveM(projection, 0, 62, ratio, near, far);
-        // Readback starts at GL's bottom row. Flip the opaque battle image on the GPU.
+        // Cocos and the compatibility Bitmap both sample the first row as the top row.
         projection[5] = -projection[5];
         float shoulderY = next.y() + 1.45f;
         float dx = -forwardX * 3.5f, dy = .5f + pitch, dz = -forwardZ * 3.5f;
+        if (timings != null) start = System.nanoTime();
         float clearance = trace(next.x(), shoulderY, next.z(), dx, dy, dz);
+        if (timings != null) timings[1] = System.nanoTime() - start;
         if (clearance < 1) clearance = Math.max(.03f, clearance - .08f);
         Matrix.setLookAtM(camera, 0, next.x() + dx * clearance, shoulderY + dy * clearance, next.z() + dz * clearance,
                 next.x() + forwardX * 3.8f, next.y() + 1.42f - pitch, next.z() + forwardZ * 3.8f, 0, 1, 0);
@@ -413,11 +549,50 @@ final class BattleScene implements Closeable {
         float[] actorCamera = combined.clone();
         Matrix.translateM(actorCamera, 0, next.x(), next.y(), next.z());
         Matrix.rotateM(actorCamera, 0, 180f - (float) Math.toDegrees(facing), 0, 1, 0);
-        image = renderer.drawBattle(world, visibleActor, combined, actorCamera, sky, stealth ? .28f : 1f);
         previousStealth = stealth;
         view = next;
         renderedFacing = facing;
-        return image;
+        if (timings != null) start = System.nanoTime();
+        List<PreviewRenderer.Draw> frameActor = visibleActor;
+        if (snapshotActor && !visibleActor.isEmpty()) {
+            if (snapshotSource != visibleActor) {
+                actorSnapshot = snapshotAnimatedVertices(visibleActor);
+                snapshotSource = visibleActor;
+            }
+            frameActor = actorSnapshot;
+        }
+        if (timings != null) timings[2] = System.nanoTime() - start;
+        var peerPasses = new ArrayList<ActorPass>(remoteActors.size());
+        for (RemoteActor remote : remoteActors.values()) {
+            ActorPass pass = remote.pass(combined, snapshotActor);
+            if (pass != null) peerPasses.add(pass);
+        }
+        return new RenderFrame(mapRevision, width, height, world, frameActor,
+                combined, actorCamera, sky, stealth ? .28f : 1f, List.copyOf(peerPasses));
+    }
+
+    private static List<PreviewRenderer.Draw> snapshotAnimatedVertices(List<PreviewRenderer.Draw> actor) {
+        if (actor.isEmpty()) return actor;
+        var buffers = new java.util.IdentityHashMap<java.nio.FloatBuffer, java.nio.FloatBuffer>();
+        var output = new java.util.ArrayList<PreviewRenderer.Draw>(actor.size());
+        for (var part : actor) {
+            if (part.vertices() == part.primitive().vertices()) {
+                output.add(part);
+            } else {
+                var copy = buffers.computeIfAbsent(part.vertices(), source -> {
+                    var buffer = java.nio.ByteBuffer.allocateDirect(source.limit() * Float.BYTES)
+                            .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+                    var input = source.duplicate();
+                    input.position(0);
+                    buffer.put(input);
+                    buffer.flip();
+                    return buffer;
+                });
+                output.add(new PreviewRenderer.Draw(part.primitive(), copy, part.texture(), part.opaque(),
+                        part.uv(), part.lightMap(), part.stamp()));
+            }
+        }
+        return output;
     }
 
     private float traceMovement(float x, float y, float z, float dx, float dy, float dz) {
@@ -433,35 +608,105 @@ final class BattleScene implements Closeable {
         return closest;
     }
 
-    /** Static opaque geometry, in world space. Bounds reject surfaces away from the chase camera. */
+    /** Bounds hierarchy over the original opaque triangles used by the chase camera. */
     private static final class CameraSurface {
-        private final FloatBuffer vertices;
-        private final ShortBuffer indices;
-        private final float[] low = {Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY};
-        private final float[] high = {Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY};
+        private static final int TRIANGLE_STRIDE = 9;
+        private static final int LEAF_TRIANGLES = 12;
+        private final float[] triangles;
+        private final int[] order;
+        private final Node root;
 
-        CameraSurface(FloatBuffer vertices, ShortBuffer indices) {
-            this.vertices = vertices;
-            this.indices = indices;
-            for (int i = 0; i < vertices.limit(); i += PdeMesh.FLOATS_PER_VERTEX) {
-                for (int axis = 0; axis < 3; axis++) {
-                    float value = vertices.get(i + axis);
-                    low[axis] = Math.min(low[axis], value);
-                    high[axis] = Math.max(high[axis], value);
-                }
+        private record Node(float[] low, float[] high, int from, int to, Node left, Node right) {
+            boolean intersects(float x, float y, float z, float dx, float dy, float dz, float closest) {
+                return overlaps(0, x, x + dx * closest) && overlaps(1, y, y + dy * closest)
+                        && overlaps(2, z, z + dz * closest);
+            }
+
+            private boolean overlaps(int axis, float start, float end) {
+                return Math.min(start, end) <= high[axis] && Math.max(start, end) >= low[axis];
             }
         }
 
+        CameraSurface(FloatBuffer vertices, ShortBuffer indices) {
+            int count = indices.limit() / 3;
+            triangles = new float[count * TRIANGLE_STRIDE];
+            order = new int[count];
+            for (int triangle = 0; triangle < count; triangle++) {
+                int a = Short.toUnsignedInt(indices.get(triangle * 3)) * PdeMesh.FLOATS_PER_VERTEX;
+                int b = Short.toUnsignedInt(indices.get(triangle * 3 + 1)) * PdeMesh.FLOATS_PER_VERTEX;
+                int c = Short.toUnsignedInt(indices.get(triangle * 3 + 2)) * PdeMesh.FLOATS_PER_VERTEX;
+                int offset = triangle * TRIANGLE_STRIDE;
+                order[triangle] = offset;
+                for (int axis = 0; axis < 3; axis++) {
+                    float origin = vertices.get(a + axis);
+                    triangles[offset + axis] = origin;
+                    triangles[offset + 3 + axis] = vertices.get(b + axis) - origin;
+                    triangles[offset + 6 + axis] = vertices.get(c + axis) - origin;
+                }
+            }
+            root = build(0, count, 0);
+        }
+
+        private Node build(int from, int to, int depth) {
+            float[] low = {Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY};
+            float[] high = {Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY};
+            float[] centersLow = low.clone(), centersHigh = high.clone();
+            for (int i = from; i < to; i++) {
+                int offset = order[i];
+                for (int axis = 0; axis < 3; axis++) {
+                    float a = triangles[offset + axis];
+                    float b = a + triangles[offset + axis + 3], c = a + triangles[offset + axis + 6];
+                    low[axis] = Math.min(low[axis], Math.min(a, Math.min(b, c)));
+                    high[axis] = Math.max(high[axis], Math.max(a, Math.max(b, c)));
+                    float center = centroid(offset, axis);
+                    centersLow[axis] = Math.min(centersLow[axis], center);
+                    centersHigh[axis] = Math.max(centersHigh[axis], center);
+                }
+            }
+            for (int axis = 0; axis < 3; axis++) {
+                // Edges are stored relative to the first vertex. Round the reconstructed bounds outwards.
+                low[axis] -= Math.max(.0001f, Math.ulp(low[axis]) * 4);
+                high[axis] += Math.max(.0001f, Math.ulp(high[axis]) * 4);
+            }
+            if (to - from > LEAF_TRIANGLES && depth < 24) {
+                int axis = 0;
+                for (int candidate = 1; candidate < 3; candidate++) {
+                    if (centersHigh[candidate] - centersLow[candidate] > centersHigh[axis] - centersLow[axis]) axis = candidate;
+                }
+                float split = (centersLow[axis] + centersHigh[axis]) * .5f;
+                int middle = from;
+                for (int i = from; i < to; i++) {
+                    int offset = order[i];
+                    if (centroid(offset, axis) >= split) continue;
+                    order[i] = order[middle];
+                    order[middle++] = offset;
+                }
+                if (middle > from && middle < to) {
+                    return new Node(low, high, from, to, build(from, middle, depth + 1), build(middle, to, depth + 1));
+                }
+            }
+            return new Node(low, high, from, to, null, null);
+        }
+
+        private float centroid(int offset, int axis) {
+            return triangles[offset + axis] + (triangles[offset + axis + 3] + triangles[offset + axis + 6]) / 3f;
+        }
+
         float trace(float x, float y, float z, float dx, float dy, float dz, float closest) {
-            if (!intersectsAxis(0, x, x + dx * closest) || !intersectsAxis(1, y, y + dy * closest)
-                    || !intersectsAxis(2, z, z + dz * closest)) return closest;
-            for (int i = 0; i < indices.limit(); i += 3) {
-                int a = Short.toUnsignedInt(indices.get(i)) * PdeMesh.FLOATS_PER_VERTEX;
-                int b = Short.toUnsignedInt(indices.get(i + 1)) * PdeMesh.FLOATS_PER_VERTEX;
-                int c = Short.toUnsignedInt(indices.get(i + 2)) * PdeMesh.FLOATS_PER_VERTEX;
-                float ax = vertices.get(a), ay = vertices.get(a + 1), az = vertices.get(a + 2);
-                float ux = vertices.get(b) - ax, uy = vertices.get(b + 1) - ay, uz = vertices.get(b + 2) - az;
-                float vx = vertices.get(c) - ax, vy = vertices.get(c + 1) - ay, vz = vertices.get(c + 2) - az;
+            return trace(root, x, y, z, dx, dy, dz, closest);
+        }
+
+        private float trace(Node node, float x, float y, float z, float dx, float dy, float dz, float closest) {
+            if (!node.intersects(x, y, z, dx, dy, dz, closest)) return closest;
+            if (node.left() != null) {
+                closest = trace(node.left(), x, y, z, dx, dy, dz, closest);
+                return trace(node.right(), x, y, z, dx, dy, dz, closest);
+            }
+            for (int i = node.from(); i < node.to(); i++) {
+                int offset = order[i];
+                float ax = triangles[offset], ay = triangles[offset + 1], az = triangles[offset + 2];
+                float ux = triangles[offset + 3], uy = triangles[offset + 4], uz = triangles[offset + 5];
+                float vx = triangles[offset + 6], vy = triangles[offset + 7], vz = triangles[offset + 8];
                 float px = dy * vz - dz * vy, py = dz * vx - dx * vz, pz = dx * vy - dy * vx;
                 float determinant = ux * px + uy * py + uz * pz;
                 if (Math.abs(determinant) < .00001f) continue;
@@ -475,10 +720,6 @@ final class BattleScene implements Closeable {
                 if (hit > .0001f && hit < closest) closest = hit;
             }
             return closest;
-        }
-
-        private boolean intersectsAxis(int axis, float start, float end) {
-            return Math.min(start, end) <= high[axis] && Math.max(start, end) >= low[axis];
         }
     }
 
@@ -518,6 +759,12 @@ final class BattleScene implements Closeable {
     }
 
     void clear() {
+        lastGpuFrame = null;
+        remoteActors.values().forEach(remote -> remote.model.close());
+        remoteActors.clear();
+        remoteSnapshot = null;
+        snapshotSource = actorSnapshot = null;
+        mapRevision++;
         if (renderer != null) renderer.close();
         renderer = null;
         map = world = actor = List.of();

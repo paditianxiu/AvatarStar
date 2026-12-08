@@ -387,6 +387,10 @@ final class GameLogin {
         }
 
         Map<String, Object> pollRoom() throws IOException { return room().poll(); }
+        java.util.List<PracticeRoomChannel.RemotePlayer> remotePlayers() {
+            var channel = practiceRoom;
+            return channel == null ? java.util.List.of() : channel.remotePlayers();
+        }
         void roomOptions(LobbyPackets.RoomOptions options) throws IOException {
             room().options(options.packet(true), options.spawn());
         }

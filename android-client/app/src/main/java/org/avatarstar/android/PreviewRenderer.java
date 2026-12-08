@@ -109,6 +109,43 @@ final class PreviewRenderer implements Closeable {
     }
     private final Map<Bitmap, Integer> textures = new IdentityHashMap<>();
     private final ByteBuffer readback;
+    // Draw identity distinguishes instances of the same PDE mesh at different map positions.
+    private final IdentityHashMap<Draw, StaticMesh> staticMeshes = new IdentityHashMap<>();
+    private final float[] frustum = new float[24];
+    private List<Draw> cachedWorld;
+    private Locations locations;
+
+    private record StaticMesh(float[] bounds, int[] buffers) {}
+
+    private static final class Locations {
+        final int camera, uvU, uvV, opaque, opacity, face, stamp, stampCenter, stampU, stampV, stampNormal;
+        final int position, normal, texcoord, lightCoord, restPosition, lightMapped;
+        final int room, workshopCharacter, colorMap, lightMap;
+
+        Locations(int program) {
+            camera = glGetUniformLocation(program, "camera");
+            uvU = glGetUniformLocation(program, "uvU");
+            uvV = glGetUniformLocation(program, "uvV");
+            opaque = glGetUniformLocation(program, "opaque");
+            opacity = glGetUniformLocation(program, "opacity");
+            face = glGetUniformLocation(program, "face");
+            stamp = glGetUniformLocation(program, "stamp");
+            stampCenter = glGetUniformLocation(program, "stampCenter");
+            stampU = glGetUniformLocation(program, "stampU");
+            stampV = glGetUniformLocation(program, "stampV");
+            stampNormal = glGetUniformLocation(program, "stampNormal");
+            lightMapped = glGetUniformLocation(program, "lightMapped");
+            room = glGetUniformLocation(program, "room");
+            workshopCharacter = glGetUniformLocation(program, "workshopCharacter");
+            colorMap = glGetUniformLocation(program, "colorMap");
+            lightMap = glGetUniformLocation(program, "lightMap");
+            position = glGetAttribLocation(program, "position");
+            normal = glGetAttribLocation(program, "normal");
+            texcoord = glGetAttribLocation(program, "texcoord");
+            lightCoord = glGetAttribLocation(program, "lightCoord");
+            restPosition = glGetAttribLocation(program, "restPosition");
+        }
+    }
     private EGLDisplay display = EGL_NO_DISPLAY;
     private EGLSurface surface = EGL_NO_SURFACE;
     private EGLContext context = EGL_NO_CONTEXT;
@@ -116,14 +153,34 @@ final class PreviewRenderer implements Closeable {
 
     PreviewRenderer() { this(640, 640); }
 
-    PreviewRenderer(int width, int height) {
+    PreviewRenderer(int width, int height) { this(width, height, true); }
+
+    private PreviewRenderer(int width, int height, boolean readPixels) {
         this.width = width;
         this.height = height;
-        readback = ByteBuffer.allocateDirect(width * height * 4);
+        readback = readPixels ? ByteBuffer.allocateDirect(width * height * 4) : null;
     }
 
-    Bitmap drawBattle(List<Draw> map, List<Draw> actor, float[] camera, float[] actorCamera, float[] clear, float actorOpacity) throws IOException {
-        return draw(map, camera, true, false, clear, actor, actorCamera, actorOpacity);
+    static PreviewRenderer forCurrentContext(int width, int height) { return new PreviewRenderer(width, height, false); }
+
+    void drawBattleOnGpu(BattleScene.RenderFrame frame) throws IOException {
+        if (program == 0) initializeProgram();
+        drawGeometry(frame.world(), frame.camera(), true, false, frame.sky(), frame.actor(),
+                frame.actorCamera(), frame.actorOpacity(), frame.peers(), true);
+    }
+
+    void releaseCurrentContextResources() {
+        if (program != 0) glDeleteProgram(program);
+        program = 0;
+        deleteTextures();
+        for (StaticMesh mesh : staticMeshes.values()) deleteMesh(mesh);
+        staticMeshes.clear();
+        cachedWorld = null;
+    }
+
+    Bitmap drawBattle(BattleScene.RenderFrame frame) throws IOException {
+        return draw(frame.world(), frame.camera(), true, false, frame.sky(), frame.actor(), frame.actorCamera(),
+                frame.actorOpacity(), frame.peers());
     }
 
     Bitmap draw(List<Draw> parts, float rotation, boolean workshopCharacter) throws IOException {
@@ -149,14 +206,27 @@ final class PreviewRenderer implements Closeable {
     }
 
     private Bitmap draw(List<Draw> parts, float[] camera, boolean room, boolean workshopCharacter) throws IOException {
-        return draw(parts, camera, room, workshopCharacter, null, List.of(), camera, 1f);
+        return draw(parts, camera, room, workshopCharacter, null, List.of(), camera, 1f, List.of());
     }
 
     private Bitmap draw(List<Draw> parts, float[] camera, boolean room, boolean workshopCharacter,
-                        float[] clear, List<Draw> actor, float[] actorCamera, float actorOpacity) throws IOException {
+                        float[] clear, List<Draw> actor, float[] actorCamera, float actorOpacity,
+                        List<BattleScene.ActorPass> peers) throws IOException {
         if (parts.isEmpty()) return null;
         if (program == 0) initialize();
         if (!eglMakeCurrent(display, surface, surface, context)) throw new IOException("Cannot activate PDE preview context");
+        drawGeometry(parts, camera, room, workshopCharacter, clear, actor, actorCamera, actorOpacity, peers, false);
+        return readPixels(clear);
+    }
+
+    private void drawGeometry(List<Draw> parts, float[] camera, boolean room, boolean workshopCharacter,
+                              float[] clear, List<Draw> actor, float[] actorCamera, float actorOpacity,
+                              List<BattleScene.ActorPass> peers, boolean staticWorld) {
+        if (staticWorld) prepareWorld(parts, camera);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+        glDisable(GL_SCISSOR_TEST);
+        glDepthMask(true);
         glViewport(0, 0, width, height);
         if (clear == null) glClearColor(0, 0, 0, 0);
         else glClearColor(clear[0], clear[1], clear[2], 1);
@@ -166,52 +236,48 @@ final class PreviewRenderer implements Closeable {
         // Android uploads premultiplied Bitmap pixels. Keep the edges of facial decals soft.
         glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         glUseProgram(program);
-        int cameraUniform = glGetUniformLocation(program, "camera");
-        glUniformMatrix4fv(cameraUniform, 1, false, camera, 0);
-        int uvU = glGetUniformLocation(program, "uvU");
-        int uvV = glGetUniformLocation(program, "uvV");
-        int opaque = glGetUniformLocation(program, "opaque");
-        int opacity = glGetUniformLocation(program, "opacity");
-        glUniform1f(opacity, 1f);
-        int face = glGetUniformLocation(program, "face");
-        int pos = glGetAttribLocation(program, "position");
-        int normal = glGetAttribLocation(program, "normal");
-        int texcoord = glGetAttribLocation(program, "texcoord");
-        int lightCoord = glGetAttribLocation(program, "lightCoord");
-        int rest = glGetAttribLocation(program, "restPosition");
-        int stamp = glGetUniformLocation(program, "stamp");
-        int stampCenter = glGetUniformLocation(program, "stampCenter");
-        int stampU = glGetUniformLocation(program, "stampU");
-        int stampV = glGetUniformLocation(program, "stampV");
-        int stampNormal = glGetUniformLocation(program, "stampNormal");
-        int lightMapped = glGetUniformLocation(program, "lightMapped");
-        glUniform1f(glGetUniformLocation(program, "room"), room ? 1f : 0f);
-        glUniform1f(glGetUniformLocation(program, "workshopCharacter"), workshopCharacter ? 1f : 0f);
-        glUniform1i(glGetUniformLocation(program, "colorMap"), 0);
-        glUniform1i(glGetUniformLocation(program, "lightMap"), 1);
-        for (int i = 0; i < parts.size() + actor.size(); i++) {
-            if (i == parts.size()) {
-                glUniformMatrix4fv(cameraUniform, 1, false, actorCamera, 0);
-                glUniform1f(opacity, actorOpacity);
-            }
-            Draw part = i < parts.size() ? parts.get(i) : actor.get(i - parts.size());
+        Locations loc = locations;
+        glUniform1f(loc.room, room ? 1f : 0f);
+        glUniform1f(loc.workshopCharacter, workshopCharacter ? 1f : 0f);
+        glUniform1i(loc.colorMap, 0);
+        glUniform1i(loc.lightMap, 1);
+        drawParts(parts, camera, room, staticWorld, 1);
+        for (var peer : peers) drawParts(peer.draws(), peer.camera(), room, false, 1);
+        drawParts(actor, actorCamera, room, false, actorOpacity);
+        glDepthFunc(GL_LESS);
+        glDepthMask(true);
+    }
+
+    private void drawParts(List<Draw> parts, float[] camera, boolean room, boolean staticWorld, float opacity) {
+        if (parts.isEmpty()) return;
+        Locations loc = locations;
+        glUniformMatrix4fv(loc.camera, 1, false, camera, 0);
+        glUniform1f(loc.opacity, opacity);
+        for (Draw part : parts) {
+            StaticMesh mesh = staticWorld ? staticMeshes.get(part) : null;
+            if (mesh != null && outsideFrustum(mesh.bounds())) continue;
+            if (mesh != null && mesh.buffers()[0] == 0) uploadMesh(part, mesh.buffers());
             boolean stampDraw = part.stamp() != null;
             boolean decal = stampDraw || part.uv() != UNCHANGED_UV;
-            glUniform1f(stamp, stampDraw ? 1f : 0f);
+            glUniform1f(loc.stamp, stampDraw ? 1f : 0f);
+            if (mesh == null && staticWorld) {
+                glBindBuffer(GL_ARRAY_BUFFER, 0);
+                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+            }
             if (stampDraw) {
                 glDepthFunc(GL_EQUAL);
                 glDepthMask(false);
-                glUniform3fv(stampCenter, 1, part.stamp().center(), 0);
-                glUniform3fv(stampU, 1, part.stamp().u(), 0);
-                glUniform3fv(stampV, 1, part.stamp().v(), 0);
-                glUniform3fv(stampNormal, 1, part.stamp().normal(), 0);
-                attribute(rest, 3, part.primitive().vertices(), 0);
+                glUniform3fv(loc.stampCenter, 1, part.stamp().center(), 0);
+                glUniform3fv(loc.stampU, 1, part.stamp().u(), 0);
+                glUniform3fv(loc.stampV, 1, part.stamp().v(), 0);
+                glUniform3fv(loc.stampNormal, 1, part.stamp().normal(), 0);
+                attribute(loc.restPosition, 3, part.primitive().vertices(), 0);
             } else {
                 glDepthFunc(GL_LESS);
                 glDepthMask(true);
-                glDisableVertexAttribArray(rest);
+                glDisableVertexAttribArray(loc.restPosition);
             }
-            if (decal || (i >= parts.size() && actorOpacity < 1f)) glEnable(GL_BLEND);
+            if (decal || opacity < 1f) glEnable(GL_BLEND);
             else glDisable(GL_BLEND);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, texture(part.texture()));
@@ -221,29 +287,137 @@ final class PreviewRenderer implements Closeable {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
             boolean mapped = part.lightMap() != null && part.primitive().lightUv() != null;
-            glUniform1f(lightMapped, mapped ? 1f : 0f);
+            glUniform1f(loc.lightMapped, mapped ? 1f : 0f);
             if (mapped) {
                 glActiveTexture(GL_TEXTURE1);
                 glBindTexture(GL_TEXTURE_2D, texture(part.lightMap()));
                 glActiveTexture(GL_TEXTURE0);
-                glEnableVertexAttribArray(lightCoord);
-                glVertexAttribPointer(lightCoord, 2, GL_FLOAT, false, 0, part.primitive().lightUv());
+                glEnableVertexAttribArray(loc.lightCoord);
+                if (mesh == null) {
+                    glVertexAttribPointer(loc.lightCoord, 2, GL_FLOAT, false, 0, part.primitive().lightUv());
+                } else {
+                    glBindBuffer(GL_ARRAY_BUFFER, mesh.buffers()[2]);
+                    glVertexAttribPointer(loc.lightCoord, 2, GL_FLOAT, false, 0, 0);
+                }
             } else {
-                glDisableVertexAttribArray(lightCoord);
-                glVertexAttrib2f(lightCoord, 0, 0);
+                glDisableVertexAttribArray(loc.lightCoord);
+                glVertexAttrib2f(loc.lightCoord, 0, 0);
             }
-            glUniform3fv(uvU, 1, part.uv(), 0);
-            glUniform3fv(uvV, 1, part.uv(), 3);
-            glUniform1f(opaque, part.opaque() ? 1f : 0f);
-            glUniform1f(face, decal ? 1f : 0f);
-            FloatBuffer vertices = part.vertices();
-            attribute(pos, 3, vertices, 0);
-            attribute(normal, 3, vertices, 3);
-            attribute(texcoord, 2, vertices, 6);
-            glDrawElements(GL_TRIANGLES, part.primitive().indices().remaining(), GL_UNSIGNED_SHORT, part.primitive().indices());
+            glUniform3fv(loc.uvU, 1, part.uv(), 0);
+            glUniform3fv(loc.uvV, 1, part.uv(), 3);
+            glUniform1f(loc.opaque, part.opaque() ? 1f : 0f);
+            glUniform1f(loc.face, decal ? 1f : 0f);
+            int count = part.primitive().indices().remaining();
+            if (mesh == null) {
+                FloatBuffer vertices = part.vertices();
+                attribute(loc.position, 3, vertices, 0);
+                attribute(loc.normal, 3, vertices, 3);
+                attribute(loc.texcoord, 2, vertices, 6);
+                glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_SHORT, part.primitive().indices());
+            } else {
+                int[] buffers = mesh.buffers();
+                glBindBuffer(GL_ARRAY_BUFFER, buffers[0]);
+                bufferAttribute(loc.position, 3, 0);
+                bufferAttribute(loc.normal, 3, 3);
+                bufferAttribute(loc.texcoord, 2, 6);
+                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffers[1]);
+                glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_SHORT, 0);
+            }
         }
-        glDepthFunc(GL_LESS);
-        glDepthMask(true);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    }
+
+    private void prepareWorld(List<Draw> parts, float[] camera) {
+        if (cachedWorld != parts) {
+            var next = new IdentityHashMap<Draw, StaticMesh>(parts.size());
+            for (Draw part : parts) {
+                if (part.stamp() != null) continue;
+                StaticMesh mesh = staticMeshes.remove(part);
+                if (mesh == null) {
+                    float[] bounds = {Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY,
+                            Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY};
+                    FloatBuffer vertices = part.vertices();
+                    for (int i = 0; i < vertices.limit(); i += PdeMesh.FLOATS_PER_VERTEX) {
+                        for (int axis = 0; axis < 3; axis++) {
+                            float value = vertices.get(i + axis);
+                            bounds[axis] = Math.min(bounds[axis], value);
+                            bounds[axis + 3] = Math.max(bounds[axis + 3], value);
+                        }
+                    }
+                    mesh = new StaticMesh(bounds, new int[3]);
+                }
+                next.put(part, mesh);
+            }
+            for (StaticMesh mesh : staticMeshes.values()) deleteMesh(mesh);
+            staticMeshes.clear();
+            staticMeshes.putAll(next);
+            cachedWorld = parts;
+        }
+        // Extract the six clip planes as row 3 +/- rows 0, 1 and 2 of the column-major camera matrix.
+        for (int plane = 0; plane < 6; plane++) {
+            int row = plane / 2;
+            int sign = plane % 2 == 0 ? 1 : -1;
+            for (int column = 0; column < 4; column++) {
+                frustum[plane * 4 + column] = camera[column * 4 + 3] + sign * camera[column * 4 + row];
+            }
+        }
+    }
+
+    static boolean actorInView(float[] camera, float x, float y, float z) {
+        // Allow space for the equipped weapon and wings around the actor's root.
+        float radius = 4;
+        for (int axis = 0; axis < 3; axis++) {
+            for (int sign = -1; sign <= 1; sign += 2) {
+                float nx = camera[3] + sign * camera[axis];
+                float ny = camera[7] + sign * camera[axis + 4];
+                float nz = camera[11] + sign * camera[axis + 8];
+                float w = camera[15] + sign * camera[axis + 12];
+                float support = radius * (Math.abs(nx) + Math.abs(ny) + Math.abs(nz));
+                if (nx * x + ny * y + nz * z + w < -support) return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean outsideFrustum(float[] bounds) {
+        for (int i = 0; i < frustum.length; i += 4) {
+            float nx = frustum[i], ny = frustum[i + 1], nz = frustum[i + 2];
+            float x = nx * bounds[nx < 0 ? 0 : 3];
+            float y = ny * bounds[ny < 0 ? 1 : 4];
+            float z = nz * bounds[nz < 0 ? 2 : 5];
+            float w = frustum[i + 3];
+            // Reject only when even the positive corner lies outside. Allow for transform rounding.
+            if (x + y + z + w < -.0001f - .00001f * (Math.abs(x) + Math.abs(y) + Math.abs(z) + Math.abs(w))) return true;
+        }
+        return false;
+    }
+
+    private static void uploadMesh(Draw part, int[] buffers) {
+        FloatBuffer light = part.primitive().lightUv();
+        boolean mapped = part.lightMap() != null && light != null;
+        glGenBuffers(mapped ? 3 : 2, buffers, 0);
+        glBindBuffer(GL_ARRAY_BUFFER, buffers[0]);
+        glBufferData(GL_ARRAY_BUFFER, part.vertices().remaining() * Float.BYTES, part.vertices(), GL_STATIC_DRAW);
+        var indices = part.primitive().indices();
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffers[1]);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.remaining() * Short.BYTES, indices, GL_STATIC_DRAW);
+        if (mapped) {
+            glBindBuffer(GL_ARRAY_BUFFER, buffers[2]);
+            glBufferData(GL_ARRAY_BUFFER, light.remaining() * Float.BYTES, light, GL_STATIC_DRAW);
+        }
+    }
+
+    private static void deleteMesh(StaticMesh mesh) {
+        if (mesh.buffers()[0] != 0) glDeleteBuffers(mesh.buffers().length, mesh.buffers(), 0);
+    }
+
+    private static void bufferAttribute(int location, int count, int offset) {
+        glEnableVertexAttribArray(location);
+        glVertexAttribPointer(location, count, GL_FLOAT, false, STRIDE, offset * Float.BYTES);
+    }
+
+    private Bitmap readPixels(float[] clear) throws IOException {
         ByteBuffer output = readback;
         output.clear();
         glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, output);
@@ -291,6 +465,11 @@ final class PreviewRenderer implements Closeable {
     void resetTextures() {
         if (textures.isEmpty()) return;
         if (!eglMakeCurrent(display, surface, surface, context)) return;
+        deleteTextures();
+    }
+
+    private void deleteTextures() {
+        if (textures.isEmpty()) return;
         int[] names = new int[textures.size()];
         int index = 0;
         for (int name : textures.values()) names[index++] = name;
@@ -322,19 +501,34 @@ final class PreviewRenderer implements Closeable {
             if (surface == EGL_NO_SURFACE || context == EGL_NO_CONTEXT || !eglMakeCurrent(display, surface, surface, context)) {
                 throw new IOException("Cannot create the PDE preview's GLES context");
             }
-            int vertex = shader(GL_VERTEX_SHADER, VERTEX);
-            int fragment = shader(GL_FRAGMENT_SHADER, FRAGMENT);
-            program = glCreateProgram();
-            glAttachShader(program, vertex);
-            glAttachShader(program, fragment);
-            glLinkProgram(program);
-            glDeleteShader(vertex);
-            glDeleteShader(fragment);
-            glGetProgramiv(program, GL_LINK_STATUS, count, 0);
-            if (count[0] == 0) throw new IOException(glGetProgramInfoLog(program));
+            initializeProgram();
         } catch (IOException error) {
             close();
             throw error;
+        }
+    }
+
+    private void initializeProgram() throws IOException {
+        int vertex = shader(GL_VERTEX_SHADER, VERTEX);
+        int fragment = 0;
+        try {
+            fragment = shader(GL_FRAGMENT_SHADER, FRAGMENT);
+            int linked = glCreateProgram();
+            glAttachShader(linked, vertex);
+            glAttachShader(linked, fragment);
+            glLinkProgram(linked);
+            int[] status = new int[1];
+            glGetProgramiv(linked, GL_LINK_STATUS, status, 0);
+            if (status[0] == 0) {
+                String reason = glGetProgramInfoLog(linked);
+                glDeleteProgram(linked);
+                throw new IOException(reason);
+            }
+            locations = new Locations(linked);
+            program = linked;
+        } finally {
+            glDeleteShader(vertex);
+            if (fragment != 0) glDeleteShader(fragment);
         }
     }
 

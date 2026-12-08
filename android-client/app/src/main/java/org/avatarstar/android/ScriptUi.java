@@ -34,7 +34,7 @@ final class ScriptUi implements Closeable {
                   String alignment, boolean password, int maxLength, int id, boolean enabled,
                   boolean click, boolean enter, float[] padding, boolean wrap, boolean hasImage,
                   TextureFont font, String preview, int pointer, Bitmap icon, float iconTextSpace, Bitmap staticPreview) {}
-    record Scene(List<Widget> widgets, float width, float height, Bitmap backdrop, Bitmap preview, Bitmap otherPreview, Bitmap rankPreview, Bitmap headPreview, Bitmap workshopRoom, String phase, boolean timers, Map<Integer, Integer> battleKeys) {}
+    record Scene(List<Widget> widgets, float width, float height, Bitmap backdrop, Bitmap preview, Bitmap otherPreview, Bitmap rankPreview, Bitmap headPreview, Bitmap workshopRoom, String phase, boolean timers, Map<Integer, Integer> battleKeys, BattleScene.RenderFrame world) {}
 
     private final Archives packs = new Archives();
     private final LruCache<String, Bitmap> textures = new LruCache<>(32 * 1024 * 1024) {
@@ -50,7 +50,13 @@ final class ScriptUi implements Closeable {
         void send(BattleScene.Shot shot) throws IOException;
     }
 
+    @FunctionalInterface
+    interface PeerSource {
+        List<PracticeRoomChannel.RemotePlayer> players();
+    }
+
     private final Host host;
+    private final PeerSource peerSource;
     private final Map<Integer, Integer> boundKeyByAction = new LinkedHashMap<>();
     private Map<Integer, Integer> battleKeys = Map.of();
     private final MovementSender movementSender;
@@ -71,7 +77,19 @@ final class ScriptUi implements Closeable {
     private String version;
     private String lastPhase;
 
+    private final boolean renderWorldOnGpu;
+
     ScriptUi(Host host, MovementSender movementSender, ShotSender shotSender) {
+        this(host, movementSender, shotSender, false);
+    }
+
+    ScriptUi(Host host, MovementSender movementSender, ShotSender shotSender, boolean renderWorldOnGpu) {
+        this(host, movementSender, shotSender, renderWorldOnGpu, List::of);
+    }
+
+    ScriptUi(Host host, MovementSender movementSender, ShotSender shotSender, boolean renderWorldOnGpu, PeerSource peerSource) {
+        this.renderWorldOnGpu = renderWorldOnGpu;
+        this.peerSource = peerSource;
         this.host = host;
         this.movementSender = movementSender;
         this.shotSender = shotSender;
@@ -141,6 +159,11 @@ final class ScriptUi implements Closeable {
                     battle.weaponStatus(status);
                     status.put("backDevice", battle.hasBackDevice());
                     yield status;
+                }
+                case "battle_remote_weapon" -> {
+                    var weapon = new AvatarPreview.Weapon(args.get(1), args.get(2), args.get(3), args.get(4), 0);
+                    battle.registerRemoteWeapon(args.get(0), weapon);
+                    yield true;
                 }
                 case "battle_device" -> {
                     if (args.isEmpty()) battle.configureDevice("", "", null);
@@ -300,11 +323,14 @@ final class ScriptUi implements Closeable {
             headAppearance = appearance;
             headPreview = model;
         }
-        Bitmap background = phase.equals("state_game_main")
-                ? battle.render(width / height) : texture(unescape(header[2]));
+        boolean inBattle = phase.equals("state_game_main");
+        if (inBattle) battle.syncRemotePlayers(peerSource.players());
+        var world = inBattle && renderWorldOnGpu ? battle.renderOnGpu(width / height) : null;
+        Bitmap background = !inBattle ? texture(unescape(header[2]))
+                : renderWorldOnGpu ? null : battle.render(width / height);
         return new Scene(java.util.Collections.unmodifiableList(widgets), width, height, background,
                 model, otherModel, rankModel, headPreview, workshop ? workshopRoom : null, phase,
-                header[4].equals("1") || preview.animating() || rankPreview.animating(), battleKeys);
+                header[4].equals("1") || preview.animating() || rankPreview.animating(), battleKeys, world);
     }
 
     private Bitmap staticCard(String position, String appearance) throws IOException {

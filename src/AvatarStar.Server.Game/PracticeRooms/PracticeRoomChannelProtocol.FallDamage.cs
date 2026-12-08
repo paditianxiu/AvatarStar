@@ -17,13 +17,13 @@ internal sealed partial class PracticeRoomChannelProtocol
     internal async Task SendGameFallDamageAsync(PracticeRoomManager.GameFallDamage fall)
     {
         var uid = fall.Player.Uid;
-        if (fall.Damage > 0)
+        if (fall.HadImpact)
         {
             using var writer = new PacketWriter();
             writer.WriteShort(120);
             WriteGameObjectDeltaFlags(writer, 0x00004301);
             writer.WriteByte(uid);
-            writer.WriteShort(0);
+            writer.WriteShort((short)Math.Clamp(fall.Vitals.Shield, 0, ushort.MaxValue));
             writer.WriteByte(fall.Killed ? (byte)1 : (byte)0);
             writer.WriteByte(0);
             writer.WriteInt(fall.Vitals.Health);

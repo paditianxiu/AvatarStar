@@ -99,6 +99,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             ExcludeShooter: aim.Missed && (kind is BlastKind.Rocket || kind.IsArrow()),
             EarliestDetonationMs: kind.IsArrow() ? fuseMs : 0);
         if (!ArmExplosion(pending)) return;
+        RecordAcceptedWeaponShot(room, item, owner);
         // CS106 is the firing frame. Arm and start the flight clock on that frame,
         // independently of the time it takes to send the animation to peers.
         var relay = _practiceRoomManager.BroadcastGameShootAsync(room.RoomId, this, shot);

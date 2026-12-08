@@ -224,10 +224,9 @@ internal sealed partial class PracticeRoomManager
                 var nativePush = channels.ContainsValue(victim.Uid) && !(self && explosion.Kind == BlastKind.Bow);
                 if (hasPush)
                 {
-                    if (nativePush && explosion.Kind is (BlastKind.Launcher or BlastKind.Rocket))
-                        victim.Fall.TrackCannonLaunch(feet.Y, push.Y, now);
-                    else
-                        victim.Fall.SuppressKnockback(now);
+                    // Both native and simulated push start a fresh fall trajectory.
+                    victim.ActiveBlastMotion = null;
+                    victim.Fall.TrackExplosionLaunch(feet.Y, now);
                 }
                 if (self)
                     Log.Information("Blast self push uid={Uid} slot={Slot} feet={Feet} center={Center} d={Distance:F2} radius={Radius:F2} push={Push} route={Route}",
@@ -286,6 +285,7 @@ internal sealed partial class PracticeRoomManager
             if (map is not null && map.TryIntersectSegment(point + Vector3.UnitY * .25f, point - Vector3.UnitY * 24f,
                     out var ground, out _)) fallbackFloor = MathF.Min(fallbackFloor, ground.Y);
 
+            var apexY = point.Y;
             for (var frame = 0; frame < 75; frame++)
             {
                 var next = point + velocity * step - Vector3.UnitY * (.5f * characterGravity * step * step);
@@ -320,9 +320,11 @@ internal sealed partial class PracticeRoomManager
                     velocity.Y = 0f;
                 }
 
+                apexY = MathF.Max(apexY, next.Y);
                 var position = PracticeRoomChannelProtocol.BuildBlastPosition(next);
                 PracticeRoomChannelProtocol[] botViewers;
                 GameMovementDelta? botMovement = null;
+                SamuraiCombatBatch? fallBatch = null;
                 lock (_lock)
                 {
                     if (!_roomsById.TryGetValue(room.RoomId, out var current) || !ReferenceEquals(room, current) ||
@@ -351,7 +353,17 @@ internal sealed partial class PracticeRoomManager
                         botMovement = new GameMovementDelta(player.Uid, botTick, flags, payload, position.LastSeenAt);
                         UpdateGameMovement(room.RoomId, botMovement);
                     }
-                    if (landed) motion.LandingExpiresAt = Environment.TickCount64 + landingEchoWindowMs;
+                    if (landed)
+                    {
+                        var now = Environment.TickCount64;
+                        motion.LandingExpiresAt = now + landingEchoWindowMs;
+                        var channel = channels.FirstOrDefault(entry => entry.Value == player.Uid).Key;
+                        if (channel is not null)
+                        {
+                            var landing = new FallLanding(apexY - next.Y, now, AfterExplosion: true);
+                            fallBatch = SettleGameFallNoLock(room, channel, player, player.Fall.CompleteLanding(landing, now), now, "blast-motion");
+                        }
+                    }
                 }
                 if (botMovement is not null)
                 {
@@ -363,6 +375,7 @@ internal sealed partial class PracticeRoomManager
                 }
                 if (landed)
                 {
+                    if (fallBatch is not null) await BroadcastSamuraiCombatAsync(room.RoomId, fallBatch);
                     await Task.Delay(landingEchoWindowMs);
                     return;
                 }

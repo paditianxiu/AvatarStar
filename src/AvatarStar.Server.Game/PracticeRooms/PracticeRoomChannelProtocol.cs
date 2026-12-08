@@ -1825,6 +1825,9 @@ internal sealed partial class PracticeRoomChannelProtocol
         var helloInt = reader.TryReadInt(out var tempInt) ? tempInt : 0;
         var helloLong = reader.TryReadLong(out var tempLong) ? tempLong : 0;
         _candidateCharacterId = ResolveCandidateCharacterId(helloLong, helloInt);
+        // The Android client uses (0, roleId). The Windows client uses the native
+        // room hello and does not implement the custom SC143 item-property frame.
+        _useCustomReloadAmmoSync = helloInt == 0 && helloLong is > 0 and <= int.MaxValue;
 
         Log.Information(
             "Channel hello from {Remote}: value0={HelloInt} value1={HelloLong} candidateCharacterId={CandidateCharacterId}",
@@ -3500,6 +3503,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         if (_currentGameRoom is not null && notifyValue < ClientWeaponSlotNotifyMax)
         {
             TryApplyLocalWeaponSlot(notifyValue, ClientWeaponSlotNotifyMax);
+            await SyncLocalWeaponSelectionAsync(notifyValue, "packet120-weapon-slot");
             var broadcastCount = await _practiceRoomManager.BroadcastGameWeaponSlotAsync(
                 _currentGameRoom.RoomId,
                 this,
@@ -4491,10 +4495,11 @@ internal sealed partial class PracticeRoomChannelProtocol
             return;
         }
 
+        // In the 9511 capture this byte matches the preceding zero-based CS120 slot + 1.
         var slotOneBased = ResolveShootSlotOneBased(poseState);
         var weaponItem = ResolveLocalLoadoutItem(slotOneBased);
         if (weaponItem is not { ItemType: (byte)ShopItemDatabase.ItemType.Equipment }) return;
-        if (IsWeaponReloading(weaponItem))
+        if (TryBlockShotDuringReload(weaponItem))
         {
             Log.Information("Shot blocked during reload uid={Uid} slot={Slot} weapon={Weapon}",
                 _localGameUid, slotOneBased, weaponItem.Resource);
@@ -4521,6 +4526,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             return;
         }
 
+        RecordAcceptedWeaponShot(_currentGameRoom, weaponItem);
         var weaponDamage = ResolveGameWeaponDamage(weaponItem);
         var hitRule = ResolveGameWeaponHitRule(weaponItem);
         var (broadcastCount, damageResult) = await _practiceRoomManager.BroadcastGameShotDamageAsync(
@@ -4613,22 +4619,27 @@ internal sealed partial class PracticeRoomChannelProtocol
                 _remoteLabel,
                 trailingBytes,
                 Convert.ToHexString(trailingPayload ?? Array.Empty<byte>()));
+            return;
         }
 
-        var slot = ResolveCurrentReloadReadySlot();
-        if (ResolveLocalLoadoutItem(slot) is not { } item ||
-            IsKnifeRearmGameEquipmentItem(item) || NormalizeGameEquipmentSubtype(item.Subtype) == 10 ||
+        if (ResolveReloadRequestItem() is not { } item || !CanReloadWeapon(item) ||
             !_practiceRoomManager.TryGetExplosionOwner(room, this, _localGameUid, out var owner, out _)) return;
 
-        var reload = BeginWeaponReload(owner, item);
-        if (reload is null) return;
-        _ = FinishWeaponReloadAfterDelayAsync(reload);
+        var newReload = BeginWeaponReload(owner, item, "packet117");
+        if (newReload is not null) _ = FinishWeaponReloadAfterDelayAsync(newReload);
 
-        // 175 acknowledges the slot's reload animation. Only the timer may refill the clip.
-        await SendPacket175GameReloadReadyAsync(slot, "packet117-reload-start");
-        await _practiceRoomManager.BroadcastGameReloadActionAsync(room.RoomId, this, owner.Uid, (byte)(slot - 1));
-        Log.Information("Reload started uid={Uid} slot={Slot} weapon={Weapon} durationMs={Duration}",
-            owner.Uid, slot, item.Resource, reload.DurationMs);
+        Task? localReply = null;
+        lock (_weaponReloadLock)
+        {
+            if (!TryGetWeaponReloadNoLock(item, out var pending) || pending.Announced) return;
+            pending.Announced = true;
+            if (_useCustomReloadAmmoSync)
+                localReply = SendPacket175GameReloadReadyAsync(item.Slot, "packet117-custom-ack");
+            else if (ResolveCurrentReloadReadySlot() == item.Slot)
+                localReply = SendPacket117RemoteReloadActionAsync(owner.Uid);
+        }
+        if (localReply is not null) await localReply;
+        await _practiceRoomManager.BroadcastGameReloadActionAsync(room.RoomId, this, owner.Uid, (byte)(item.Slot - 1));
     }
 
     private async Task HandlePacket118GameDropWeaponAsync(PacketReader reader)
@@ -4699,8 +4710,14 @@ internal sealed partial class PracticeRoomChannelProtocol
 
         // This notification is advisory. Both early and repeated reports leave the
         // pending refill to the original CS117 deadline, or the grenade rearm timer.
-        if (!IsWeaponReloading(item) && NormalizeGameEquipmentSubtype(item.Subtype) != 10)
-            await SendPacket175GameReloadReadyAsync(slot, "packet142-reload-ack");
+        if (NormalizeGameEquipmentSubtype(item.Subtype) == 10) return;
+        Task reply;
+        lock (_weaponReloadLock)
+        {
+            if (TryGetWeaponReloadNoLock(item, out _)) return;
+            reply = SendPacket175GameReloadReadyAsync(slot, "packet142-reload-ack");
+        }
+        await reply;
     }
 
     private async Task HandlePacket143GameActionStateAsync(PacketReader reader)
@@ -4739,6 +4756,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
         if (TryResolveWeaponSlotChange(actionCode, actionState, out var weaponSlot, out var weaponSlotReason))
         {
+            await SyncLocalWeaponSelectionAsync(weaponSlot, weaponSlotReason);
             var weaponSlotBroadcastCount = await _practiceRoomManager.BroadcastGameWeaponSlotAsync(
                 _currentGameRoom.RoomId,
                 this,
@@ -7246,7 +7264,9 @@ internal sealed partial class PracticeRoomChannelProtocol
         var sentCount = 0;
         foreach (var item in loadoutItems.Where(IsSupportedGameEquipmentItem).OrderBy(item => item.Slot))
         {
-            if (IsWeaponReloading(item) || IsGrenadeRearming(item)) continue;
+            // Entering/HUD retries can run on CS120. Once a weapon has fired, these
+            // retries must never overwrite its clip with a full magazine.
+            if (!CanRefreshInitialAmmo(item) || IsGrenadeRearming(item)) continue;
             await SendPacket143GameLoadoutItemRefreshAsync(item, trigger);
             sentCount++;
         }
@@ -8312,10 +8332,10 @@ internal sealed partial class PracticeRoomChannelProtocol
     {
         var stats = ResolveGameWeaponRuntimeStats(item);
         var ammoOneClip = ResolveAmmoOneClipForClient(item);
-        // On the single-shot rocket and bow this equipment field gates the initial shot.
-        // The ordinary weapon time floor still applies to server-side timing.
+        // A sub-frame interval keeps the first shot immediate. In the legacy native
+        // weapon code a literal zero can leave timers that tick only when positive stuck.
         if (NormalizeGameEquipmentSubtype(item.Subtype) is 11 or 12)
-            stats = stats with { FireTime = 0f };
+            stats = stats with { FireTime = .001f };
 
         // 应用射速覆盖
         if (_setWeaponFireTimeOverridesByItemId.TryGetValue(item.ItemId, out var overriddenFireTime))

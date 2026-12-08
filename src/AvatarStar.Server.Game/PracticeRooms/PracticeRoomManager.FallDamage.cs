@@ -15,7 +15,7 @@ internal sealed partial class PracticeRoomManager
 
     internal const byte BackDeviceMovementFlag = 0x10;
 
-    internal sealed record FallLanding(float Meters, long At, float? CannonObservedMeters = null,
+    internal sealed record FallLanding(float Meters, long At, bool AfterExplosion = false,
         bool AfterBackDevice = false, float? ReportedMeters = null);
 
     // Owned by one actor and mutated only under the room-manager lock.
@@ -23,48 +23,50 @@ internal sealed partial class PracticeRoomManager
     {
         private const float DescentSpeed = -3f;
         private const float ImpactSpeed = -6f;
+        private const int BlastTakeoffGraceMs = 300;
         private long? _sampleAt;
         private float _lastY;
         private float _peakY;
-        private float _speed;
         private int _impactSamples;
         private bool _descending;
-        private float? _cannonApexLimit;
-        internal bool IsCannonFlight => _cannonApexLimit.HasValue;
-        internal long CannonReportSuppressedUntil { get; private set; }
+        private bool _afterExplosion;
+        internal bool IsExplosionFlight => _afterExplosion;
+        internal long BlastTakeoffUntil { get; private set; }
         internal long PositionSuppressedUntil { get; set; }
         private bool _backDeviceActive;
         private bool _afterBackDevice;
+        private long _backDeviceReleasedAt;
         private float? _deviceDescentReport;
         private long _deviceDescentReportAt;
         private bool _deviceFastDescending;
         private long _backDeviceReportSuppressedUntil;
         internal bool SuppressesBackDeviceReport(long now) =>
-            _backDeviceActive || _afterBackDevice || now < _backDeviceReportSuppressedUntil;
+            _backDeviceActive || now < _backDeviceReportSuppressedUntil ||
+            _afterBackDevice && (now - _backDeviceReleasedAt <= BackDeviceLandingReportWindowMs ||
+                _descending && _sampleAt is { } sampleAt && now - sampleAt <= BackDeviceLandingReportWindowMs);
         internal void RememberBackDeviceLandingReport(float meters, long now)
         {
-            // The client can report impact immediately before the first unflagged CS105.
-            // A report during hover or supported glide cannot set the landing distance.
-            if (!_backDeviceActive || !_deviceFastDescending || _deviceDescentReport.HasValue ||
-                _sampleAt is not { } sampleAt || now - sampleAt > BackDeviceLandingReportWindowMs) return;
+            // Retail CS113 can straddle the first unflagged CS105 in either order.
+            var canBeLanding = _backDeviceActive && _deviceFastDescending ||
+                _afterBackDevice && (Pending is not null || _descending && _impactSamples > 0);
+            if (!canBeLanding || _deviceDescentReport.HasValue || _sampleAt is not { } sampleAt ||
+                now - sampleAt > BackDeviceLandingReportWindowMs) return;
             _deviceDescentReport = meters;
             _deviceDescentReportAt = now;
         }
 
         internal long ServerMoveUntil { get; private set; }
-        internal long KnockbackUntil { get; private set; }
         internal long? LastDamageAt { get; set; }
         internal FallLanding? Pending { get; private set; }
 
         internal void ResetPosition()
         {
             _sampleAt = null;
-            _cannonApexLimit = null;
+            _afterExplosion = false;
             _backDeviceActive = false;
             _afterBackDevice = false;
             _deviceFastDescending = false;
             _deviceDescentReport = null;
-            _speed = 0;
             _descending = false;
             _impactSamples = 0;
             Pending = null;
@@ -75,41 +77,32 @@ internal sealed partial class PracticeRoomManager
             ResetPosition();
             ServerMoveUntil = now + 400;
             _backDeviceReportSuppressedUntil = 0;
-            CannonReportSuppressedUntil = 0;
-            KnockbackUntil = 0;
+            BlastTakeoffUntil = 0;
             PositionSuppressedUntil = 0;
         }
 
-        internal void TrackCannonLaunch(float feetY, float launchSpeed, long now)
+        internal void TrackExplosionLaunch(float feetY, long now)
         {
-            // Native knockback animation can add vertical travel to CS105 and CS113.
-            // Credit at most the rise of the issued impulse, and keep the actual landing Y.
-            // A second shot in midair must not use that extra animation height as its origin.
-            var launchY = MathF.Min(feetY, _cannonApexLimit ?? feetY);
             ResetPosition();
-            _cannonApexLimit = launchY + launchSpeed * launchSpeed / (2f * WeaponExplosion.CharacterGravity);
+            _afterExplosion = true;
             _sampleAt = now;
             _peakY = _lastY = feetY;
-            // The native impact report can arrive after a brief pause is mistaken for
-            // landing. Keep the original launch window even if the tracker resets early.
-            var sameHeightFlightMs = (long)Math.Ceiling(2000f * MathF.Max(0f, launchSpeed) / WeaponExplosion.CharacterGravity);
-            CannonReportSuppressedUntil = Math.Max(CannonReportSuppressedUntil, now + sameHeightFlightMs + FallReportGraceMs);
-            KnockbackUntil = 0;
+            // A landing report queued at impact belongs to the previous trajectory.
+            // Later CS113 reports already describe a completed fall in client physics.
+            BlastTakeoffUntil = now + BlastTakeoffGraceMs;
+            _backDeviceReportSuppressedUntil = 0;
             PositionSuppressedUntil = 0;
         }
 
-        internal void CompleteLanding(FallLanding landing, long now)
+        internal FallLanding CompleteLanding(FallLanding landing, long now)
         {
-            ResetPosition();
-            if (landing.CannonObservedMeters.HasValue)
-                CannonReportSuppressedUntil = Math.Max(CannonReportSuppressedUntil, now + FallReportGraceMs);
-            if (landing.AfterBackDevice) _backDeviceReportSuppressedUntil = now + FallReportGraceMs;
-        }
+            if (landing.AfterBackDevice && _deviceDescentReport is { } reported &&
+                Math.Abs(landing.At - _deviceDescentReportAt) <= BackDeviceLandingReportWindowMs)
+                landing = landing with { Meters = reported, ReportedMeters = reported };
 
-        internal void SuppressKnockback(long now)
-        {
             ResetPosition();
-            KnockbackUntil = now + 6000;
+            if (landing.AfterBackDevice) _backDeviceReportSuppressedUntil = now + FallReportGraceMs;
+            return landing;
         }
 
         internal FallLanding? Observe(short? rawY, byte flags, long now, out bool confirmed)
@@ -136,7 +129,6 @@ internal sealed partial class PracticeRoomManager
                 if (deviceFastDescending && now - _deviceDescentReportAt <= BackDeviceLandingReportWindowMs)
                     _deviceDescentReport = previousReport;
                 _backDeviceActive = true;
-                KnockbackUntil = 0;
                 if (rawY is { } deviceY)
                 {
                     _sampleAt = now;
@@ -155,13 +147,13 @@ internal sealed partial class PracticeRoomManager
             var elapsed = now - _sampleAt.GetValueOrDefault();
             var dy = y - _lastY;
             if (_sampleAt.HasValue && elapsed < 0) return null;
-            if (!_sampleAt.HasValue || elapsed > 3000 || MathF.Abs(dy) > 25f ||
-                now < PositionSuppressedUntil || now < KnockbackUntil ||
-                !IsCannonFlight && now < ServerMoveUntil)
+            if (!_sampleAt.HasValue || MathF.Abs(dy) > 25f ||
+                now < PositionSuppressedUntil || now < ServerMoveUntil)
             {
                 var releasedDevice = _backDeviceActive;
                 ResetPosition();
                 _afterBackDevice = releasedDevice;
+                if (releasedDevice) _backDeviceReleasedAt = now;
                 _sampleAt = now;
                 _peakY = _lastY = y;
                 return null;
@@ -171,18 +163,19 @@ internal sealed partial class PracticeRoomManager
             {
                 _backDeviceActive = false;
                 _afterBackDevice = true;
-                if (_deviceDescentReport.HasValue && now - _deviceDescentReportAt <= BackDeviceLandingReportWindowMs)
+                _backDeviceReleasedAt = now;
+                if (_deviceFastDescending && elapsed <= BackDeviceLandingReportWindowMs)
                 {
                     _descending = true;
                     _impactSamples = 1;
-                    _speed = ImpactSpeed;
                 }
             }
 
             // Several queued position frames can arrive in the same clock tick.
             // Preserve the trajectory and distinguish a stationary sample from movement.
-            var incomingSpeed = _speed;
-            var speed = dy * 1000f / Math.Max(1L, elapsed);
+            // While standing still the client can send only heartbeats for several seconds.
+            // Keep that ledge height as the origin of the first new downward sample.
+            var speed = dy * 1000f / Math.Clamp(elapsed, 1L, 250L);
             if (speed < DescentSpeed && !_descending)
             {
                 _descending = true;
@@ -190,7 +183,6 @@ internal sealed partial class PracticeRoomManager
             }
             _lastY = y;
             _sampleAt = now;
-            _speed = speed;
             if (!_descending)
             {
                 // A fixed or rising surface is a fresh baseline. Keep the apex while
@@ -207,32 +199,36 @@ internal sealed partial class PracticeRoomManager
             }
             if (Pending is { } pending && now - pending.At <= 400 && dy > -.15f)
             {
-                confirmed = true;
-                return pending;
+                // Give CS113 the full confirmation window to replace a position estimate.
+                confirmed = pending.AfterBackDevice;
+                return confirmed ? pending : null;
             }
             Pending = null;
             if (MathF.Abs(dy) > .10f)
             {
-                if (dy > .15f) ResetPosition();
+                if (dy > .15f)
+                {
+                    _descending = false;
+                    _impactSamples = 0;
+                    _peakY = y;
+                }
                 return null;
             }
-            var observed = _peakY - y;
-            var trackedLaunch = IsCannonFlight || _afterBackDevice;
-            if (_impactSamples < (trackedLaunch ? 1 : 2) || incomingSpeed > ImpactSpeed ||
-                (!trackedLaunch && observed < SafeFallMeters))
+            var meters = MathF.Max(0f, _peakY - y);
+            if (now < BlastTakeoffUntil || _impactSamples == 0 ||
+                (!_afterBackDevice && meters < SafeFallMeters))
             {
-                ResetPosition();
+                _descending = false;
+                _impactSamples = 0;
+                _peakY = y;
                 return null;
             }
-            var meters = MathF.Max(0f, MathF.Min(_peakY, _cannonApexLimit ?? _peakY) - y);
-            var report = _afterBackDevice && now - _deviceDescentReportAt <= BackDeviceLandingReportWindowMs
-                ? _deviceDescentReport : null;
-            return Pending = new(report ?? meters, now, IsCannonFlight ? observed : null, _afterBackDevice, report);
+            return Pending = new(meters, now, _afterExplosion, _afterBackDevice);
         }
     }
 
     internal sealed record GameFallDamage(PracticeRoomChannelProtocol Channel, GamePlayerRuntime Player,
-        GameActorVitals Vitals, int Damage, bool Killed);
+        GameActorVitals Vitals, bool HadImpact, bool Killed);
 
     internal void ResetGameFallTracking(int roomId, byte uid)
     {
@@ -251,26 +247,22 @@ internal sealed partial class PracticeRoomManager
         lock (_lock)
         {
             var now = Environment.TickCount64;
-            if (!TryGetFallingPlayerNoLock(room, channel, uid, out var player) ||
-                now < player.Fall.KnockbackUntil ||
-                player.Fall.LastDamageAt is { } last && now - last < FallLandingDedupMs) return Task.CompletedTask;
+            if (!TryGetFallingPlayerNoLock(room, channel, uid, out var player)) return Task.CompletedTask;
+            var fall = player.Fall;
+            if (now < fall.ServerMoveUntil || now < fall.BlastTakeoffUntil ||
+                player.ActiveBlastMotion is not null ||
+                fall.LastDamageAt is { } last && now - last < FallLandingDedupMs) return Task.CompletedTask;
             // The reported drop can include supported descent. Use the movement trajectory
             // that starts at the last device-supported height for this landing instead.
-            if (player.Fall.SuppressesBackDeviceReport(now))
+            if (fall.SuppressesBackDeviceReport(now))
             {
-                player.Fall.RememberBackDeviceLandingReport(meters, now);
+                fall.RememberBackDeviceLandingReport(meters, now);
                 return Task.CompletedTask;
             }
-            if (now < player.Fall.CannonReportSuppressedUntil || player.Fall.IsCannonFlight)
-            {
-                Log.Information("Cannon fall report room={RoomId} uid={Uid} reported={Meters:F2} tracking={Tracking}",
-                    room.RoomId, uid, meters, player.Fall.IsCannonFlight);
-                return Task.CompletedTask;
-            }
-            if (now < player.Fall.ServerMoveUntil) return Task.CompletedTask;
-            player.Fall.ResetPosition();
-            player.Fall.PositionSuppressedUntil = now + 800;
-            batch = SettleGameFallNoLock(room, channel, player, new(meters, now), now, "113");
+            var landing = new FallLanding(meters, now, fall.IsExplosionFlight);
+            fall.ResetPosition();
+            fall.PositionSuppressedUntil = now + FallReportGraceMs;
+            batch = SettleGameFallNoLock(room, channel, player, landing, now, "113");
         }
         return batch is null ? Task.CompletedTask : BroadcastSamuraiCombatAsync(room.RoomId, batch);
     }
@@ -284,8 +276,7 @@ internal sealed partial class PracticeRoomManager
             if (player.Fall.Observe(rawY, flags, now, out var confirmed) is not { } landing) return Task.CompletedTask;
             if (confirmed)
             {
-                player.Fall.CompleteLanding(landing, now);
-                batch = SettleGameFallNoLock(room, channel, player, landing, now, "105");
+                batch = SettleGameFallNoLock(room, channel, player, player.Fall.CompleteLanding(landing, now), now, "105");
             }
             else
             {
@@ -308,8 +299,7 @@ internal sealed partial class PracticeRoomManager
                     !TryGetFallingPlayerNoLock(room, channel, player.Uid, out var current) || !ReferenceEquals(player, current) ||
                     !ReferenceEquals(player.Fall.Pending, landing)) return;
                 var now = Environment.TickCount64;
-                player.Fall.CompleteLanding(landing, now);
-                batch = SettleGameFallNoLock(room, channel, player, landing, now, "105");
+                batch = SettleGameFallNoLock(room, channel, player, player.Fall.CompleteLanding(landing, now), now, "105");
             }
             if (batch is not null) await BroadcastSamuraiCombatAsync(room.RoomId, batch);
         }
@@ -337,20 +327,19 @@ internal sealed partial class PracticeRoomManager
     {
         var meters = landing.Meters;
         var fall = player.Fall;
-        if (now < fall.KnockbackUntil ||
-            fall.LastDamageAt is { } last && now - last < FallLandingDedupMs) return null;
+        if (fall.LastDamageAt is { } last && now - last < FallLandingDedupMs) return null;
         var damage = CalculateFallDamage(meters);
-        if (landing.CannonObservedMeters is { } observed)
-            Log.Information("Cannon landing room={RoomId} uid={Uid} observed={Observed:F2} credited={Credited:F2} rawDamage={Damage}",
-                room.RoomId, player.Uid, observed, meters, damage);
+        if (landing.AfterExplosion)
+            Log.Information("Explosion landing room={RoomId} uid={Uid} source={Source} drop={Meters:F2} rawDamage={Damage}",
+                room.RoomId, player.Uid, source, meters, damage);
         if (landing.AfterBackDevice)
             Log.Information("Back device landing room={RoomId} uid={Uid} drop={Meters:F2} reported={Reported:F2} rawDamage={Damage}",
                 room.RoomId, player.Uid, meters, landing.ReportedMeters, damage);
         if (damage <= 0)
-            return landing.CannonObservedMeters.HasValue ? new SamuraiCombatBatch
+            return landing.AfterExplosion ? new SamuraiCombatBatch
             {
                 Generation = room.Scores.Generation,
-                FallDamage = new(channel, player, CaptureGameActorVitals(player, now), 0, false)
+                FallDamage = new(channel, player, CaptureGameActorVitals(player, now), false, false)
             } : null;
 
         fall.LastDamageAt = now;
@@ -378,7 +367,7 @@ internal sealed partial class PracticeRoomManager
                 player.Profession.NextRecoveryAt = now + 2000;
             UpdateBossHealthNoLock(player, batch, now);
         }
-        batch.FallDamage = new(channel, player, CaptureGameActorVitals(player, now), previous - player.CurrentHealth, killed);
+        batch.FallDamage = new(channel, player, CaptureGameActorVitals(player, now), true, killed);
         Log.Information("Fall damage room={RoomId} uid={Uid} source={Source} drop={Meters:F2} formulaDamage={FormulaDamage} damage={Damage} hp={Before}->{Health} killed={Killed}",
             room.RoomId, player.Uid, landing.ReportedMeters.HasValue ? "113+105" : source, meters, damage,
             previous - player.CurrentHealth, previous, player.CurrentHealth, killed);

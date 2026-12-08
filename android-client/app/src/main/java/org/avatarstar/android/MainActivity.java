@@ -99,6 +99,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         resumed = true;
         audio.foreground(true);
+        if (surface != null) surface.resumeRendering();
         scheduleTimer();
         if (waitingForPermission && hasStorageAccess()) {
             waitingForPermission = false;
@@ -113,6 +114,7 @@ public final class MainActivity extends Activity {
         audio.foreground(false);
         if (surface != null) {
             surface.releaseBattleInput();
+            surface.pauseRendering();
             cancelTimer();
         }
         super.onPause();
@@ -183,12 +185,12 @@ public final class MainActivity extends Activity {
                     if (session != null) session.movement(sample);
                 }, shot -> {
                     if (session != null) session.fire(shot);
-                });
+                }, CocosSurface.available(), () -> session == null ? List.of() : session.remotePlayers());
                 ScriptUi.Scene scene = runtime.open(RESOURCE_DIRECTORY, readAsset(input));
                 runOnUiThread(() -> {
                     if (isDestroyed() || isFinishing()) return;
                     loading = false;
-                    surface = new SceneView(this, this::dispatch);
+                    surface = new SceneView(this, this::dispatch, true);
                     setContentView(surface);
                     present(scene);
                     fullscreen();
@@ -325,8 +327,8 @@ public final class MainActivity extends Activity {
             checkingConnection = true;
             dispatch("resume_connection", 0, null);
         } else if (surface != null && activeTimers && !timerPosted && !timerInFlight && !busy) {
-            // Reuse the movement frame for camera changes, with at most one tick in flight.
-            long delay = pendingCameraPoint != null ? Math.max(0, lastTickStarted + 16 - SystemClock.uptimeMillis()) : 42;
+            // Schedule against the last frame start so GPU rendering doesn't add a fixed delay.
+            long delay = battleActive ? Math.max(0, lastTickStarted + 16 - SystemClock.uptimeMillis()) : 42;
             timerPosted = surface.postDelayed(timer, delay);
         } else if (!activeTimers) {
             cancelTimer();

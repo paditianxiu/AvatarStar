@@ -1848,6 +1848,13 @@ local function showLobby(id)
         end
     end
     local function syncRoom(data, entered)
+        for _, resource in ipairs(data.peerWeapons or {}) do
+            local weapon = weaponDefinition(resource)
+            if weapon then
+                request("battle_remote_weapon", resource, weapon.animation, weapon.receiver or "",
+                    weapon.muzzle or "", weapon.hand or "")
+            end
+        end
         if data.room then
             currentRoom, slots = data.room, data.slots
             roomChanged = true

@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import android.util.Log;
 
 public class PdeSmoke extends ResumeSmoke {
@@ -62,6 +63,13 @@ public class PdeSmoke extends ResumeSmoke {
                     {priceId=13,currency=1,unitType=2,unit=1,price=50,rebatePrice=0,sellState=2,isGive=false,isRenew=false}}}}
             """;
 
+    private boolean benchmarkCocos;
+
+    @Override public void onCreate(Bundle arguments) {
+        benchmarkCocos = "true".equals(arguments.getString("benchmark_cocos"));
+        super.onCreate(arguments);
+    }
+
     @Override public void onStart() {
         if (testResume) { super.onStart(); return; }
         Bundle result = new Bundle();
@@ -75,6 +83,7 @@ public class PdeSmoke extends ResumeSmoke {
             int[] activeRole = {0};
             var movement = new ArrayList<BattleMotion.Sample>();
             var shots = new ArrayList<BattleScene.Shot>();
+            var peerChannel = newPeerFixture();
             var loadouts = java.util.List.of(battleEquipment(1, 30), battleEquipment(6, 30),
                     battleEquipment(13, 30), battleEquipment(1, 0));
             int[] loadout = {0};
@@ -214,6 +223,8 @@ public class PdeSmoke extends ResumeSmoke {
                             battle.put("red", 1); battle.put("blue", 2); battle.put("time", 4);
                             battle.put("ping", 47);
                         }
+                        var peerWeapons = peerChannel.poll().get("peerWeapons");
+                        if (peerWeapons != null) yield java.util.Map.of("battle", battle, "peerWeapons", peerWeapons);
                         yield java.util.Map.of("battle", battle);
                     }
                     yield java.util.Map.of();
@@ -365,9 +376,10 @@ public class PdeSmoke extends ResumeSmoke {
                 case "load_action_profile" -> "list = {right = 'L', sensitivity = 1.1}";
                 case "save_action_profile" -> true;
                 default -> throw new IOException(command);
-            }, movement::add, shots::add)) {
+            }, movement::add, shots::add, false, peerChannel::remotePlayers)) {
                 var frame = ui.open(PDE_DIRECTORY, compat);
                 check(frame.phase().equals("login"), "login script");
+                ScriptUi.Scene loginFrame = frame;
                 check(widget(frame, "player").text().equals("saved-fixture"), "remembered account in PDE login");
                 check(widget(frame, "password").password() && widget(frame, "password").text().equals("fixture-only-测试"),
                         "remembered password appears in the masked control");
@@ -532,6 +544,17 @@ public class PdeSmoke extends ResumeSmoke {
                 frame = ui.step("timer", 0, Long.toString(matchTime += 400));
                 if (!rpcCalls.contains("game_spawned")) frame = ui.step("timer", 0, Long.toString(matchTime += 400));
                 check(frame.phase().equals("state_game_main") && rpcCalls.contains("game_spawned"), "match spawns: " + dialogMessage[0]);
+                if (CocosSurface.available()) {
+                    var battleField = ScriptUi.class.getDeclaredField("battle");
+                    battleField.setAccessible(true);
+                    var battle = (BattleScene) battleField.get(ui);
+                    if (benchmarkCocos) {
+                        result.putString("stream", "\n" + CocosSmoke.benchmark(this, frame, battle, matchTime));
+                        finish(Activity.RESULT_OK, result);
+                        return;
+                    }
+                    matchTime = checkPeerRendering(ui, loginFrame, frame, battle, peerChannel, matchTime);
+                }
                 pushRoomUpdate[0] = true;
                 int preUpdateDialog = dialogId[0];
                 frame = ui.step("timer", 0, Long.toString(matchTime += 300));
@@ -1108,7 +1131,7 @@ public class PdeSmoke extends ResumeSmoke {
                                 && dialogMessage[0].contains("已返回大厅")
                                 && java.util.Collections.frequency(rpcCalls, "room_leave") == leaveMessages,
                         "disconnected match restores the lobby without sending to the dead room channel");
-                result.putString("stream", result.getString("stream") + "PDE lobby, Start Game, practice room list, channel entry and creation, PDE match load/spawn/equip/grounded movement/jump/fire/reload/skill/medicine/flight/orbit/exit, character reselect, backpack paging, centered sign-in, avatar workshop selection and save, leaderboard previews, chest rewards, shop, audio and room disconnect recovery passed.\n");
+                result.putString("stream", result.getString("stream") + "PDE lobby, Start Game, practice room list, channel entry and creation, PDE match load/spawn/equip/grounded movement/jump/fire/reload/skill/medicine/flight/orbit/exit, character reselect, backpack paging, centered sign-in, avatar workshop selection and save, leaderboard previews, chest rewards, shop, audio and room disconnect recovery passed. Cocos login, map and remote player pixels verified when built for ARM, including player list, late join, movement, respawn and leave packets.\n");
             } finally {
                 audio.close();
                 remembered.clear();
@@ -1408,6 +1431,118 @@ public class PdeSmoke extends ResumeSmoke {
     private static PracticeRoomChannel.BattleEffect effectPacket(String hex) {
         var packet = ByteBuffer.wrap(java.util.HexFormat.of().parseHex(hex)).order(ByteOrder.LITTLE_ENDIAN);
         return PracticeRoomChannel.readBattleEffect(packet, 7);
+    }
+
+    private static PracticeRoomChannel newPeerFixture() throws Exception {
+        var constructor = PracticeRoomChannel.class.getDeclaredConstructor(java.net.Socket.class, int.class);
+        constructor.setAccessible(true);
+        return constructor.newInstance(new java.net.Socket() {
+            @Override public java.io.InputStream getInputStream() {
+                return new java.io.ByteArrayInputStream(new byte[0]);
+            }
+        }, 1);
+    }
+
+    private long checkPeerRendering(ScriptUi ui, ScriptUi.Scene login, ScriptUi.Scene frame, BattleScene battle,
+                                    PracticeRoomChannel channel, long time) throws Exception {
+        var apply = PracticeRoomChannel.class.getDeclaredMethod("apply", ByteBuffer.class);
+        apply.setAccessible(true);
+        ByteBuffer packet = ByteBuffer.allocate(4096).order(ByteOrder.LITTLE_ENDIAN);
+        packet.putShort((short) 102);
+        putLobbyString(packet, "level17");
+        packet.put((byte) 1).put((byte) 1).putInt(17).flip();
+        apply.invoke(channel, packet);
+
+        // Server sends character data before the initial roster, using length-prefixed avatar slots.
+        putPeerAppearance(packet, 2);
+        apply.invoke(channel, packet);
+        check(channel.remotePlayers().isEmpty(), "SC103 alone does not spawn a peer");
+        packet.clear();
+        packet.putShort((short) 106).put((byte) 1).put(new byte[3]).put((byte) 2);
+        putLobbyString(packet, "Other player");
+        packet.put((byte) 0).put((byte) 1).put((byte) 1).putShort((short) 0);
+        packet.putInt(2500).putShort((short) 2).putInt(0);
+        packet.putFloat(-10).putFloat(.199f).putFloat(14).putFloat(0).putFloat(0).putFloat(0).putFloat(1);
+        packet.putInt(0).put((byte) 1).put((byte) 0).put((byte) 1);
+        packet.put((byte) 0).put(new byte[12]).put(new byte[12]).flip();
+        apply.invoke(channel, packet);
+        var peer = channel.remotePlayers().get(0);
+        check(peer.uid() == 2 && peer.appearance().contains("airforce_hair_lod0") && peer.pose().x() == -10
+                        && peer.weapon().equals("fca_ak47") && peer.device().model().equals("wing23_indie"),
+                "SC103 appearance and equipment pair with SC106 position");
+        var shown = ui.step("frame", 0, null);
+        check(!shown.backdrop().sameAs(frame.backdrop()), "the compatible renderer displays the peer");
+        shown = ui.step("timer", 0, Long.toString(time += 300));
+        var world = battle.renderOnGpu(frame.width() / frame.height());
+        check(world.peers().size() == 1 && world.peers().get(0).uid() == 2, "initial roster peer reaches the Cocos renderer");
+        check(world.peers().get(0).draws().stream().anyMatch(part -> part.primitive().colorMap() != null && part.primitive().colorMap().toLowerCase(java.util.Locale.ROOT).contains("ak47")),
+                "remote weapon uses the original PDE weapon definition: "
+                        + world.peers().get(0).draws().stream().map(part -> part.primitive().colorMap()).toList());
+        CocosSmoke.verify(this, login, shown, world);
+
+        packet.clear();
+        packet.putShort((short) 110).put((byte) 2).put((byte) 25).put((byte) 0x0F)
+                .put((byte) (BattleMotion.FORWARD | BattleMotion.ON_GROUND)).putShort((short) 49)
+                .putShort((short) (-9 * 256)).putShort((short) 51).putShort((short) (14 * 256))
+                .putShort((short) 48000).putShort((short) 0).flip();
+        apply.invoke(channel, packet);
+        peer = channel.remotePlayers().get(0);
+        check(peer.pose().x() == -9 && peer.pose().yaw() == 48000 / 8192f && (peer.buttons() & BattleMotion.FORWARD) != 0,
+                "SC110 reads ping, position and unsigned yaw in wire order");
+        var beforeMove = world.peers().get(0).camera();
+        ui.step("frame", 0, null);
+        ui.step("timer", 0, Long.toString(time += 120));
+        world = battle.renderOnGpu(frame.width() / frame.height());
+        check(world.peers().size() == 1 && !java.util.Arrays.equals(beforeMove, world.peers().get(0).camera()),
+                "remote motion reaches the world transform");
+
+        packet.clear();
+        packet.putShort((short) 108).put((byte) 2).flip();
+        apply.invoke(channel, packet);
+        ui.step("frame", 0, null);
+        check(battle.renderOnGpu(frame.width() / frame.height()).peers().isEmpty(), "remote leave removes the model");
+        putPeerAppearance(packet, 3);
+        apply.invoke(channel, packet);
+        putPeerSpawn(packet, 3, -10, 14);
+        apply.invoke(channel, packet);
+        packet.clear();
+        packet.putShort((short) 107).put((byte) 3).put((byte) 1).flip();
+        apply.invoke(channel, packet);
+        ui.step("frame", 0, null);
+        world = battle.renderOnGpu(frame.width() / frame.height());
+        check(world.peers().size() == 1 && world.peers().get(0).uid() == 3, "late join spawns another remote player");
+        putPeerSpawn(packet, 3, -8, 14);
+        var beforeRespawn = world.peers().get(0).camera();
+        apply.invoke(channel, packet);
+        ui.step("frame", 0, null);
+        world = battle.renderOnGpu(frame.width() / frame.height());
+        check(world.peers().size() == 1 && !java.util.Arrays.equals(beforeRespawn, world.peers().get(0).camera()),
+                "remote respawn applies position immediately");
+        packet.clear();
+        packet.putShort((short) 12).flip();
+        apply.invoke(channel, packet);
+        check(channel.remotePlayers().isEmpty(), "leave match resets the remote roster");
+        channel.poll(); // This packet fixture drives only peers, the outer smoke provides local room events.
+        ui.step("frame", 0, null);
+        return time;
+    }
+
+    private static void putPeerAppearance(ByteBuffer packet, int uid) throws IOException {
+        packet.clear();
+        packet.putShort((short) 103).put((byte) uid);
+        putTestCharacterHeader(packet);
+        packet.putInt(1);
+        putTestWeapon(packet, 1, 1, 30);
+        Map<?, ?> parts = (Map<?, ?>) LuaData.read("name=" + PILOT).get("name");
+        for (String key : AVATAR_PARTS) putLobbyString(packet, (String) parts.get(key));
+        for (int i = 0; i < 5; i++) putLobbyString(packet, i == 0 ? "wing23_indie" : "");
+        packet.flip();
+    }
+
+    private static void putPeerSpawn(ByteBuffer packet, int uid, float x, float z) {
+        packet.clear();
+        packet.putShort((short) 111).put((byte) uid).putInt(2500).putShort((short) 2).putFloat(0);
+        packet.putFloat(x).putFloat(.199f).putFloat(z).putFloat(0).flip();
     }
 
     private static void checkBattleClipPackets() throws IOException {

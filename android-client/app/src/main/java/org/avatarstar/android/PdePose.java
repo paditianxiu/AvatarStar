@@ -112,37 +112,67 @@ final class PdePose {
         }
     }
 
-    void attach(FloatBuffer rest, FloatBuffer output, String socket) {
-        Integer joint = jointIds.get(socket);
-        if (joint == null) return;
-        float[] matrix = world[joint];
-        for (int base = 0; base + STRIDE <= rest.capacity(); base += STRIDE) {
-            for (int axis = 0; axis < 3; axis++) {
-                output.put(base + axis, matrix[axis] * rest.get(base)
-                        + matrix[axis + 4] * rest.get(base + 1) + matrix[axis + 8] * rest.get(base + 2)
-                        + matrix[axis + 12]);
-                output.put(base + 3 + axis, matrix[axis] * rest.get(base + 3)
-                        + matrix[axis + 4] * rest.get(base + 4) + matrix[axis + 8] * rest.get(base + 5));
-            }
-            output.put(base + 6, rest.get(base + 6));
-            output.put(base + 7, rest.get(base + 7));
-        }
-    }
+    /** Weapon meshes have a fixed bind mesh. Wings can animate locally before mounting. */
+    static final class RigidTransform {
+        private final FloatBuffer animatedInput, output;
+        private final float[] rest, transformed;
 
-    // Independent wings are authored relative to the mount, with avatar axes at rest.
-    void mountBack(FloatBuffer rest, FloatBuffer output) {
-        Integer joint = jointIds.get("back_a");
-        if (joint == null) joint = 0;
-        float[] rotation = palette[joint], anchor = world[joint];
-        for (int i = 0; i < rest.limit(); i += STRIDE) {
-            float x = rest.get(i), y = rest.get(i + 1), z = rest.get(i + 2) - .18f;
-            float nx = rest.get(i + 3), ny = rest.get(i + 4), nz = rest.get(i + 5);
-            for (int axis = 0; axis < 3; axis++) {
-                output.put(i + axis, anchor[12 + axis] + rotation[axis] * x + rotation[4 + axis] * y + rotation[8 + axis] * z);
-                output.put(i + 3 + axis, rotation[axis] * nx + rotation[4 + axis] * ny + rotation[8 + axis] * nz);
+        RigidTransform(FloatBuffer source, FloatBuffer output, boolean animated) {
+            this.output = output.duplicate();
+            FloatBuffer input = source.duplicate();
+            rest = new float[input.limit()];
+            transformed = new float[rest.length];
+            animatedInput = animated ? input : null;
+            read(input);
+        }
+
+        void attach(PdePose pose, String socket) {
+            Integer joint = pose.jointIds.get(socket);
+            if (joint == null) return;
+            float[] matrix = pose.world[joint];
+            for (int i = 0; i < rest.length; i += STRIDE) {
+                float x = rest[i], y = rest[i + 1], z = rest[i + 2];
+                rotate(i, matrix, x, y, z);
+                for (int axis = 0; axis < 3; axis++) transformed[i + axis] += matrix[12 + axis];
+                rotate(i + 3, matrix, rest[i + 3], rest[i + 4], rest[i + 5]);
             }
-            output.put(i + 6, rest.get(i + 6));
-            output.put(i + 7, rest.get(i + 7));
+            write();
+        }
+
+        // Independent wings are authored relative to the mount, with avatar axes at rest.
+        void mountBack(PdePose pose) {
+            if (animatedInput != null) read(animatedInput);
+            int joint = pose.jointIds.getOrDefault("back_a", 0);
+            float[] rotation = pose.palette[joint], anchor = pose.world[joint];
+            for (int i = 0; i < rest.length; i += STRIDE) {
+                float x = rest[i], y = rest[i + 1], z = rest[i + 2] - .18f;
+                for (int axis = 0; axis < 3; axis++) {
+                    transformed[i + axis] = anchor[12 + axis]
+                            + rotation[axis] * x + rotation[4 + axis] * y + rotation[8 + axis] * z;
+                }
+                rotate(i + 3, rotation, rest[i + 3], rest[i + 4], rest[i + 5]);
+            }
+            write();
+        }
+
+        private void rotate(int i, float[] matrix, float x, float y, float z) {
+            for (int axis = 0; axis < 3; axis++) {
+                transformed[i + axis] = matrix[axis] * x + matrix[axis + 4] * y + matrix[axis + 8] * z;
+            }
+        }
+
+        private void read(FloatBuffer input) {
+            input.position(0);
+            input.get(rest);
+            for (int i = 0; i < rest.length; i += STRIDE) {
+                transformed[i + 6] = rest[i + 6];
+                transformed[i + 7] = rest[i + 7];
+            }
+        }
+
+        private void write() {
+            output.position(0);
+            output.put(transformed);
         }
     }
 
@@ -156,35 +186,68 @@ final class PdePose {
         return joints;
     }
 
-    void deform(PdeMesh.Primitive part, int[] joints, FloatBuffer output) {
-        FloatBuffer rest = part.vertices();
-        PdeMesh.Skin skin = part.skin();
-        for (int base = 0, vertex = 0; base < rest.limit(); base += STRIDE, vertex++) {
-            float x = rest.get(base), y = rest.get(base + 1), z = rest.get(base + 2);
-            float nx = rest.get(base + 3), ny = rest.get(base + 4), nz = rest.get(base + 5);
-            float px = 0, py = 0, pz = 0, dx = 0, dy = 0, dz = 0, sum = 0;
-            for (int blend = vertex * 4; blend < vertex * 4 + 4; blend++) {
-                float weight = skin.weights()[blend];
-                if (weight <= 0) continue;
-                int joint = joints[Byte.toUnsignedInt(skin.indices()[blend])];
-                if (joint < 0) continue;
-                float[] m = palette[joint];
-                px += weight * (m[0] * x + m[4] * y + m[8] * z + m[12]);
-                py += weight * (m[1] * x + m[5] * y + m[9] * z + m[13]);
-                pz += weight * (m[2] * x + m[6] * y + m[10] * z + m[14]);
-                dx += weight * (m[0] * nx + m[4] * ny + m[8] * nz);
-                dy += weight * (m[1] * nx + m[5] * ny + m[9] * nz);
-                dz += weight * (m[2] * nx + m[6] * ny + m[10] * nz);
-                sum += weight;
+    /** Resolve the bind pose and blend indices once, then upload each finished pose in one bulk copy. */
+    static final class Skinning {
+        private final float[] rest, posed;
+        private final FloatBuffer output;
+        private final int[] influenceStart, paletteIndex;
+        private final float[] weight, weightSum;
+
+        Skinning(PdeMesh.Primitive part, int[] joints, FloatBuffer output) {
+            this.output = output.duplicate();
+            rest = new float[part.vertices().limit()];
+            FloatBuffer verticesIn = part.vertices().duplicate();
+            verticesIn.position(0);
+            verticesIn.get(rest);
+            posed = rest.clone(); // UVs never change during deformation.
+            int vertices = rest.length / STRIDE;
+            influenceStart = new int[vertices + 1];
+            paletteIndex = new int[vertices * 4];
+            weight = new float[paletteIndex.length];
+            weightSum = new float[vertices];
+            var skin = part.skin();
+            int active = 0;
+            for (int vertex = 0; vertex < vertices; vertex++) {
+                for (int blend = vertex * 4; blend < vertex * 4 + 4; blend++) {
+                    float amount = skin.weights()[blend];
+                    if (amount <= 0) continue;
+                    int joint = joints[Byte.toUnsignedInt(skin.indices()[blend])];
+                    if (joint < 0) continue;
+                    weight[active] = amount;
+                    paletteIndex[active++] = joint;
+                    weightSum[vertex] += amount;
+                }
+                influenceStart[vertex + 1] = active;
             }
-            output.put(base, sum > 0 ? px / sum : x);
-            output.put(base + 1, sum > 0 ? py / sum : y);
-            output.put(base + 2, sum > 0 ? pz / sum : z);
-            output.put(base + 3, sum > 0 ? dx / sum : nx);
-            output.put(base + 4, sum > 0 ? dy / sum : ny);
-            output.put(base + 5, sum > 0 ? dz / sum : nz);
-            output.put(base + 6, rest.get(base + 6));
-            output.put(base + 7, rest.get(base + 7));
+        }
+
+        void deform(PdePose pose) {
+            float[][] palette = pose.palette;
+            for (int vertex = 0, base = 0; base < rest.length; vertex++, base += STRIDE) {
+                float sum = weightSum[vertex];
+                if (!(sum > 0)) continue;
+                float x = rest[base], y = rest[base + 1], z = rest[base + 2];
+                float nx = rest[base + 3], ny = rest[base + 4], nz = rest[base + 5];
+                float px = 0, py = 0, pz = 0, dx = 0, dy = 0, dz = 0;
+                for (int blend = influenceStart[vertex]; blend < influenceStart[vertex + 1]; blend++) {
+                    float amount = weight[blend];
+                    float[] m = palette[paletteIndex[blend]];
+                    px += amount * (m[0] * x + m[4] * y + m[8] * z + m[12]);
+                    py += amount * (m[1] * x + m[5] * y + m[9] * z + m[13]);
+                    pz += amount * (m[2] * x + m[6] * y + m[10] * z + m[14]);
+                    dx += amount * (m[0] * nx + m[4] * ny + m[8] * nz);
+                    dy += amount * (m[1] * nx + m[5] * ny + m[9] * nz);
+                    dz += amount * (m[2] * nx + m[6] * ny + m[10] * nz);
+                }
+                posed[base] = px / sum;
+                posed[base + 1] = py / sum;
+                posed[base + 2] = pz / sum;
+                posed[base + 3] = dx / sum;
+                posed[base + 4] = dy / sum;
+                posed[base + 5] = dz / sum;
+            }
+            output.position(0);
+            output.put(posed);
         }
     }
 

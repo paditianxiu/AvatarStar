@@ -30,11 +30,21 @@ import android.text.TextPaint;
 /** Android renderer for the controls emitted by AvatarStar's login Lua. */
 final class SceneView extends ViewGroup {
     private ScriptUi.Scene scene;
+    private final CocosSurface cocos;
+    private boolean cocosDirty = true;
+    private Bitmap shadowBitmap;
+    private final android.util.LruCache<Object, Bitmap> rasterLayers = new android.util.LruCache<>(12 * 1024 * 1024) {
+        @Override protected int sizeOf(Object key, Bitmap bitmap) { return bitmap.getByteCount(); }
+    };
+    private record LayerKey(Object content, float width, float height, int pixelWidth, int pixelHeight) {}
+    private record TextKey(String text, String alignment, boolean wrap, Bitmap icon, float iconSpacing,
+                           int color, float fontSize, float left, float top, float right, float bottom) {}
+    private record WidgetLayer(String kind, String params, Bitmap image, int color) {}
     interface InputHandler { void dispatch(String operation, int widget, String value); }
     private final InputHandler input;
     private final TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Map<Integer, View> controls = new HashMap<>();
-    private final Map<Integer, ScriptUi.Widget> interactive = new HashMap<>();
+    private Map<Integer, ScriptUi.Widget> interactive = new HashMap<>();
     private final Path minimapPath = new Path();
     private final Rect source = new Rect();
     private final RectF target = new RectF();
@@ -49,18 +59,26 @@ final class SceneView extends ViewGroup {
     private int keyboardMovement, stickMovement, sentMovement;
     private boolean jumpPressed, firePressed, battleControlsVisible;
 
-    SceneView(Context context, InputHandler input) {
+    SceneView(Context context, InputHandler input) { this(context, input, false); }
+
+    SceneView(Context context, InputHandler input, boolean useCocos) {
         super(context);
         this.input = input;
+        cocos = useCocos && CocosSurface.available() ? new CocosSurface(context) : null;
+        if (cocos != null) addView(cocos, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         setWillNotDraw(false);
         setFocusableInTouchMode(true);
         setMotionEventSplittingEnabled(true);
     }
 
+    void pauseRendering() { if (cocos != null) cocos.onPause(); }
+    void resumeRendering() { if (cocos != null) cocos.onResume(); }
+
     boolean isLogin() { return scene != null && scene.phase().equals("login"); }
 
     void present(ScriptUi.Scene next) {
         boolean bindingsChanged = scene != null && !scene.battleKeys().equals(next.battleKeys());
+        boolean layoutChanged = scene == null || scene.width() != next.width() || scene.height() != next.height();
         scene = next;
         battleControlsVisible = next.widgets().stream().anyMatch(w -> w.kind().equals("BattleStick") && w.enabled());
         if (!battleControlsVisible) releaseBattleInput();
@@ -69,12 +87,14 @@ final class SceneView extends ViewGroup {
             sendBattleInput(android.os.SystemClock.uptimeMillis());
         }
         updating = true;
-        interactive.clear();
+        var previousTargets = interactive;
+        interactive = new HashMap<>();
         for (ScriptUi.Widget widget : next.widgets()) {
             if (widget.w() <= 0 || widget.h() <= 0) continue;
             if (widget.kind().equals("Textbox") || widget.click() || widget.pointer() != 0
                     || widget.kind().equals("ModalControl") || isBattleControl(widget)) {
                 interactive.put(widget.id(), widget);
+                if (!layoutChanged && !sameBounds(widget, previousTargets.get(widget.id()))) layoutChanged = true;
             }
         }
         for (var iterator = controls.entrySet().iterator(); iterator.hasNext();) {
@@ -82,6 +102,7 @@ final class SceneView extends ViewGroup {
             if (!interactive.containsKey(control.getKey())) {
                 removeView(control.getValue());
                 iterator.remove();
+                layoutChanged = true;
             }
         }
         for (ScriptUi.Widget widget : next.widgets()) {
@@ -116,14 +137,23 @@ final class SceneView extends ViewGroup {
                         });
             }
         }
-        int index = 0;
+        int index = cocos == null ? 0 : 1;
         for (ScriptUi.Widget widget : next.widgets()) {
             View view = controls.get(widget.id());
-            if (view != null && getChildAt(index++) != view) bringChildToFrontInOrder(next);
+            if (view != null && getChildAt(index++) != view) {
+                bringChildToFrontInOrder(next);
+                break;
+            }
         }
         updating = false;
-        requestLayout();
+        cocosDirty = true;
+        if (layoutChanged) requestLayout();
         invalidate();
+    }
+
+    private static boolean sameBounds(ScriptUi.Widget widget, ScriptUi.Widget previous) {
+        return previous != null && widget.x() == previous.x() && widget.y() == previous.y()
+                && widget.w() == previous.w() && widget.h() == previous.h() && widget.fontSize() == previous.fontSize();
     }
 
     private void bringChildToFrontInOrder(ScriptUi.Scene next) {
@@ -471,6 +501,7 @@ final class SceneView extends ViewGroup {
 
     @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         super.onSizeChanged(width, height, oldWidth, oldHeight);
+        cocosDirty = true;
         if (width > 0 && height > 0) input.dispatch("viewport", 0, width + "," + height);
     }
 
@@ -478,6 +509,8 @@ final class SceneView extends ViewGroup {
         int width = MeasureSpec.getSize(widthSpec);
         int height = MeasureSpec.getSize(heightSpec);
         setMeasuredDimension(width, height);
+        if (cocos != null) cocos.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
         if (scene == null) return;
         scale = Math.max(0.001f, Math.min(width / scene.width(), height / scene.height()));
         for (var entry : controls.entrySet()) {
@@ -493,6 +526,7 @@ final class SceneView extends ViewGroup {
     }
 
     @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        if (cocos != null) cocos.layout(0, 0, right - left, bottom - top);
         for (var entry : controls.entrySet()) {
             View view = entry.getValue();
             ScriptUi.Widget w = interactive.get(entry.getKey());
@@ -504,10 +538,23 @@ final class SceneView extends ViewGroup {
 
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
+        if (cocos == null || !canvas.isHardwareAccelerated()) {
+            drawScene(canvas);
+        } else if (cocosDirty && getWidth() > 0 && getHeight() > 0) {
+            cocosDirty = false;
+            var frame = new CocosCanvas(cocos::textureId, getWidth(), getHeight());
+            drawScene(frame);
+            cocos.present(frame.frame());
+        }
+    }
+
+    void drawScene(Canvas canvas) {
         canvas.drawColor(Color.BLACK);
         if (scene == null) return;
         Bitmap background = scene.backdrop();
-        if (background != null) {
+        if (canvas instanceof CocosCanvas target && scene.world() != null) {
+            target.battleBackdrop(scene.world());
+        } else if (background != null) {
             float cover = Math.max((float) getWidth() / background.getWidth(), (float) getHeight() / background.getHeight());
             float w = background.getWidth() * cover, h = background.getHeight() * cover;
             float x = (getWidth() - w) / 2, y = (getHeight() - h) / 2;
@@ -542,7 +589,30 @@ final class SceneView extends ViewGroup {
         canvas.restore();
     }
 
+    private void drawRasterLayer(CocosCanvas target, ScriptUi.Widget widget, Object content,
+                                 java.util.function.Consumer<Canvas> draw) {
+        float density = Math.min(scale, Math.min(1600f / widget.w(), 1600f / widget.h()));
+        int width = Math.max(1, (int) Math.ceil(widget.w() * density));
+        int height = Math.max(1, (int) Math.ceil(widget.h() * density));
+        var key = new LayerKey(content, widget.w(), widget.h(), width, height);
+        Bitmap image = rasterLayers.get(key);
+        if (image == null) {
+            image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            var raster = new Canvas(image);
+            raster.scale(width / widget.w(), height / widget.h());
+            raster.translate(-widget.x(), -widget.y());
+            draw.accept(raster);
+            rasterLayers.put(key, image);
+        }
+        target.layer(image, widget.x(), widget.y(), widget.w(), widget.h());
+    }
+
     private void drawMinimap(Canvas canvas, ScriptUi.Widget widget) {
+        if (canvas instanceof CocosCanvas target) {
+            drawRasterLayer(target, widget, new WidgetLayer(widget.kind(), widget.text(), widget.bitmap(), 0),
+                    raster -> drawMinimap(raster, widget));
+            return;
+        }
         Bitmap map = widget.bitmap();
         if (map == null) return;
         float size = Math.min(widget.w(), widget.h());
@@ -654,9 +724,22 @@ final class SceneView extends ViewGroup {
                 canvas.save();
                 canvas.translate(x + width * .51f, y + height * .907f);
                 canvas.scale(width * .15f, height * .043f);
-                paint.setShader(workshopShadow);
-                canvas.drawCircle(0, 0, 1, paint);
-                paint.setShader(null);
+                if (canvas instanceof CocosCanvas target) {
+                    if (shadowBitmap == null) {
+                        shadowBitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
+                        var shadow = new Canvas(shadowBitmap);
+                        shadow.translate(32, 32);
+                        shadow.scale(32, 32);
+                        paint.setShader(workshopShadow);
+                        shadow.drawCircle(0, 0, 1, paint);
+                        paint.setShader(null);
+                    }
+                    target.layer(shadowBitmap, -1, -1, 2, 2);
+                } else {
+                    paint.setShader(workshopShadow);
+                    canvas.drawCircle(0, 0, 1, paint);
+                    paint.setShader(null);
+                }
                 canvas.restore();
             }
             float size = height * .93f;
@@ -675,6 +758,11 @@ final class SceneView extends ViewGroup {
     }
 
     private void drawSwatch(Canvas canvas, ScriptUi.Widget widget) {
+        if (canvas instanceof CocosCanvas target) {
+            drawRasterLayer(target, widget, new WidgetLayer(widget.kind(), "", null, widget.background()),
+                    raster -> drawSwatch(raster, widget));
+            return;
+        }
         float x = widget.x(), y = widget.y();
         target.set(x + 7, y + 7, x + widget.w() - 7, y + widget.h() - 7);
         paint.setColor(widget.background());
@@ -686,6 +774,11 @@ final class SceneView extends ViewGroup {
     }
 
     private void drawColorPicker(Canvas canvas, ScriptUi.Widget widget) {
+        if (canvas instanceof CocosCanvas target) {
+            drawRasterLayer(target, widget, new WidgetLayer(widget.kind(), widget.text(), null, widget.background()),
+                    raster -> drawColorPicker(raster, widget));
+            return;
+        }
         canvas.save();
         canvas.translate(widget.x() + 74, widget.y() + 74);
         Color.colorToHSV(widget.background(), pickerHsv);
@@ -813,6 +906,12 @@ final class SceneView extends ViewGroup {
         float right = w.x() + w.w() - padding[2], bottom = w.y() + w.h() - padding[3];
         if (right <= left || bottom <= top) return;
         if (w.font() != null && drawAtlasText(canvas, w, left, top, right, bottom)) return;
+        if (canvas instanceof CocosCanvas target) {
+            var key = new TextKey(w.text(), w.alignment(), w.wrap(), w.icon(), w.iconTextSpace(),
+                    w.textColor(), w.fontSize(), padding[0], padding[1], padding[2], padding[3]);
+            drawRasterLayer(target, w, key, raster -> drawText(raster, w));
+            return;
+        }
         paint.setColor(w.textColor());
         paint.setTextSize(w.fontSize() > 0 ? w.fontSize() : 16);
         paint.setShadowLayer(2, 0, 1, 0xb0000000);
