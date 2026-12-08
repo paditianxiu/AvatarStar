@@ -1035,7 +1035,7 @@ internal sealed partial class PracticeRoomManager
             }
 
             player.TeamId = teamId;
-            player.MaxHealth = Math.Max(1, maxHealth);
+            player.BaseMaxHealth = Math.Max(1, maxHealth);
             if (player.CurrentHealth <= 0) player.Profession.ClearLifeEffects();
             if (!player.HealthInitialized || player.CurrentHealth <= 0 || player.CurrentHealth > player.MaxHealth)
             {
@@ -1087,7 +1087,7 @@ internal sealed partial class PracticeRoomManager
             var requestedHealth = Math.Clamp(health, 1, MaxGamePlayerHealthOverride);
             if (allowMaxHealthOverride && requestedHealth > player.MaxHealth)
             {
-                player.MaxHealth = requestedHealth;
+                player.BaseMaxHealth = requestedHealth - player.Profession.OverreactionBonusHealth;
             }
 
             player.CurrentHealth = Math.Clamp(requestedHealth, 1, player.MaxHealth);
@@ -1211,34 +1211,16 @@ internal sealed partial class PracticeRoomManager
                     continue;
                 }
 
-                if (player.Uid == healerUid)
-                {
-                    if (!includeSelf)
-                    {
-                        continue;
-                    }
-                }
-                else
-                {
-                    if (!IsSameGameTeam(healerTeamId, ResolveGamePlayerTeamId(room, player)))
-                    {
-                        continue;
-                    }
+                var isHealer = player.Uid == healerUid;
+                if (isHealer ? !includeSelf : !IsSameGameTeam(healerTeamId, ResolveGamePlayerTeamId(room, player))) continue;
 
-                    if (radiusSquared <= 0f ||
-                        origin is not { } originPosition ||
-                        !TryResolveProximityWorldPosition(player, preferShoot: false, out var playerPosition) ||
-                        DistanceSquared(
-                            originPosition.X,
-                            originPosition.Y,
-                            originPosition.Z,
-                            playerPosition.X,
-                            playerPosition.Y,
-                            playerPosition.Z) > radiusSquared)
-                    {
-                        continue;
-                    }
-                }
+                // With a world origin, everyone must be near the heal, including the
+                // caster of a beacon that landed on a different floor.
+                if ((!isHealer || origin.HasValue) &&
+                    (radiusSquared <= 0f || origin is not { } originPosition ||
+                     !TryResolveProximityWorldPosition(player, preferShoot: false, out var playerPosition) ||
+                     DistanceSquared(originPosition.X, originPosition.Y, originPosition.Z,
+                         playerPosition.X, playerPosition.Y, playerPosition.Z) > radiusSquared)) continue;
 
                 ApplyProfessionHealingNoLock(healer, player, healAmount, batch, now);
             }
@@ -2161,6 +2143,7 @@ internal sealed partial class PracticeRoomManager
     public async Task<int> BroadcastGameSkillCastAsync(
         int roomId,
         byte actorUid,
+        byte deviceId,
         byte[] payload,
         int skillId,
         int skillLevel,
@@ -2183,7 +2166,7 @@ internal sealed partial class PracticeRoomManager
         {
             try
             {
-                await target.SendPacket185GameSkillCastAsync(actorUid, payload, skillId, skillLevel, trigger);
+                await target.SendPacket185GameSkillCastAsync(actorUid, deviceId, payload, skillId, skillLevel, trigger);
                 sent++;
             }
             catch
@@ -3412,7 +3395,8 @@ internal sealed partial class PracticeRoomManager
         public int PassiveRecoveryAmount { get; set; }
         public long NextPassiveRecoveryAt { get; set; }
         public bool HealthInitialized { get; set; }
-        public int MaxHealth { get; set; } = DefaultGamePlayerHealth;
+        public int BaseMaxHealth { get; set; } = DefaultGamePlayerHealth;
+        public int MaxHealth => BaseMaxHealth + Profession.OverreactionBonusHealth;
         public int CurrentHealth { get; set; } = DefaultGamePlayerHealth;
         public GamePosition? LastPosition { get; set; }
         public GameShootAction? LastShoot { get; set; }
@@ -3426,6 +3410,14 @@ internal sealed partial class PracticeRoomManager
     internal sealed class PracticeRoomSession
     {
         private readonly List<PracticeRoomMember> _members = [];
+        private int _professionDeviceSequence;
+
+        internal byte AllocateProfessionDeviceId()
+        {
+            var sequence = unchecked((uint)Interlocked.Increment(ref _professionDeviceSequence) - 1u);
+            return (byte)(sequence % byte.MaxValue + 1u);
+        }
+
         internal GameMatchScores Scores { get; } = new();
 
         public PracticeRoomSession(

@@ -20,6 +20,13 @@ internal static class InventoryActionsTests
         var store = new PlayerStore();
         var player = store.CreateCharacter(1, "测试角色", 0, config);
         var observer = store.CreateCharacter(2, "Observer", 0, config);
+        player.Gp = player.Mb = player.Tb = 100_000; // Fixture funds for purchase, socketing and refit.
+        foreach (var sid in new[] { 109, 111 })
+        {
+            var material = ShopItemDatabase.GetShopItem(sid)!;
+            player.TryGrantInventoryItem(3, material.Subtype, material.Grade, sid, material.Resource, 1, 1, 1,
+                category: sid == 109 ? 108 : 110);
+        }
         using var sending = await LobbySocket.Connect(store, manager, player.Character.Id, 1);
         using var receiving = await LobbySocket.Connect(store, manager, observer.Character.Id, 2);
 
@@ -155,8 +162,8 @@ internal static class InventoryActionsTests
         var oddsAndEnds = Grant(3, 100, "loudspeaker_disabled", 20599);
         var speaker = Grant(3, 100, "loudspeaker_gold", 20600, 2);
         var secondStack = Grant(3, 100, "loudspeaker_blue", 20598);
-        int Material(string resource) => player.Storages[3].Values.Single(item => item.Resource == resource).Quantity;
-        int MaterialTotal() => Material("wim_steel") + Material("wim_composite");
+        long Material(string resource) => player.Storages[3].Values.Single(item => item.Resource == resource).Quantity;
+        long MaterialTotal() => Material("wim_steel") + Material("wim_composite");
         var materials = MaterialTotal();
 
         var reply = await sending.Rpc("weapon_decomposition", ("itemId", starter.Pid), ("itemType", "2"));
@@ -173,10 +180,10 @@ internal static class InventoryActionsTests
         var gear = Grant(2, 103, "ring54_indie", 1607);
         var salvageStacks = player.Storages[3].Values.Where(item => item.Resource is "wim_steel" or "wim_composite").ToArray();
         foreach (var stack in salvageStacks)
-            player.Storages[3][stack.Slot] = stack with { Quantity = int.MaxValue, Unit = int.MaxValue };
+            player.Storages[3][stack.Slot] = stack with { Quantity = long.MaxValue, Unit = long.MaxValue };
         reply = await sending.Rpc("weapon_decomposition", ("itemId", weapon.Pid), ("itemType", "2"));
         check(reply.Contains("conditionkey_183") && player.FindInventoryItemByPid(weapon.Pid) is not null &&
-              salvageStacks.All(stack => Material(stack.Resource) == int.MaxValue), "failed material grant preserves the source and its reward stacks");
+              salvageStacks.All(stack => Material(stack.Resource) == long.MaxValue), "failed material grant preserves the source and its reward stacks");
         foreach (var stack in salvageStacks) player.Storages[3][stack.Slot] = stack;
         reply = await sending.Rpc("weapon_decomposition", ("itemIds", $"{{'{weapon.Pid}','{gear.Pid}'}}"), ("itemType", "2"));
         check(reply.Contains("done=2\n") && player.FindInventoryItemByPid(weapon.Pid) is null &&

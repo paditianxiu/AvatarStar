@@ -20,6 +20,7 @@ internal static class BattleMedicineTests
         Equip(7, cardiac, 20722, 2);
         Equip(8, bandage, 7301, 1);
         Equip(9, "book_worldview01", 823, 1);
+        CheckLegacyPropStacks(player, cardiac, check);
         var initialLoadout = player.GetGameLoadoutItems();
         check(initialLoadout.Any(item => item is { Slot: 7, ItemType: 3, Resource: cardiac, Quantity: 2 }) &&
             initialLoadout.All(item => item.Resource != "book_worldview01"),
@@ -121,4 +122,33 @@ internal static class BattleMedicineTests
             return frame.AsSpan().IndexOf(writer.ToBuffer()) >= 0;
         }
     }
+
+    private static void CheckLegacyPropStacks(PlayerStore.PlayerState player, string cardiac, Action<bool, string> check)
+    {
+        var legacy = player.ToSnapshot();
+        var bag = legacy.Storages[3];
+        var original = bag.Values.Single(item => item.Resource == cardiac);
+        const string equippedDuplicate = "8900001";
+        // Old consumptions reduced quantity without always updating unit for shop packs.
+        bag.Add(121, original with { Pid = equippedDuplicate, Slot = 121, Quantity = 3, Unit = 10, UnitType = 3 });
+        bag.Add(122, original with { Pid = "8900002", Slot = 122, Quantity = 1, Unit = 1, IsBind = "Y" });
+        bag.Add(123, original with { Pid = "8900003", Slot = 123, Quantity = 1, Unit = 30, UnitType = 2, Remain = 30 });
+        bag.Add(124, original with { Pid = "8900004", Slot = 124, Quantity = 1, Unit = 1, Sid = original.Sid + 10000 });
+        legacy.HotKeySlots[7] = legacy.HotKeySlots[7] with { ItemId = equippedDuplicate };
+
+        var restored = ReadSnapshot(legacy);
+        var savedAgain = ReadSnapshot(restored.ToSnapshot());
+        check(savedAgain.Storages[3][original.Slot] is { Quantity: 5, Unit: 5, UnitType: 3 } stack && stack.Pid == original.Pid &&
+              !savedAgain.Storages[3].ContainsKey(121) && new[] { 122, 123, 124 }.All(savedAgain.Storages[3].ContainsKey),
+            "legacy prop duplicates consolidate idempotently and preserve bound, timed and distinct variants");
+        var equipped = savedAgain.GetGameLoadoutItems().Single(item => item.Slot == 7);
+        check(equipped.ItemId.ToString() == original.Pid && equipped.Quantity == 5 &&
+              savedAgain.TryConsumeBattleMedicine(equipped, out var remaining) && remaining == 4 &&
+              savedAgain.Storages[3][original.Slot] is { Quantity: 4, Unit: 4 },
+            "the migrated shortcut still uses and decrements the canonical medicine stack after saving");
+
+        static PlayerStore.PlayerState ReadSnapshot(PlayerStateSnapshot snapshot) =>
+            PlayerStore.PlayerState.FromSnapshot(JsonSerializer.Deserialize<PlayerStateSnapshot>(JsonSerializer.Serialize(snapshot))!);
+    }
+
 }

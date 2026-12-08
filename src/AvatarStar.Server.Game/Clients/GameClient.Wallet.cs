@@ -10,6 +10,7 @@ internal partial class GameClient
     internal static string BuildPlayerWalletUpdatePayload(PlayerStore.PlayerState player)
     {
         var character = player.Character;
+        var expBar = player.GetOnlinePrizeExpBar();
         // Older clients read tk in medal-disabled regions. Both fields refer to
         // the same ticket balance, including after a purchase or reward.
         return "cmd = \"updatePlayer\"\r\n" +
@@ -20,9 +21,10 @@ internal partial class GameClient
                $"tb={player.Tb}\r\n" +
                $"tk={player.Tb}\r\n" +
                $"lv={character.Level}\r\n" +
-               "exp=0\r\n" +
-               "expPercent=0\r\n" +
-               "expNextLevel=100";
+               $"exp={expBar.Current}\r\n" +
+               $"expPercent={expBar.Percent}\r\n" +
+               $"expNextLevel={expBar.Next}\r\n" +
+               $"totalExp={player.TotalExp}";
     }
 
     private async Task SendPlayerWalletUpdateAsync(PlayerStore.PlayerState player)

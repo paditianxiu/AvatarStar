@@ -61,14 +61,14 @@ internal partial class PlayerStore
             }
         }
 
-        internal int CountStorageItems(int storage, int sid, int subtype, int category)
+        internal long CountStorageItems(int storage, int sid, int subtype, int category)
         {
             lock (_stateLock)
             {
                 EnsureStarterInventory();
                 if (!Storages.TryGetValue(storage, out var slots)) return 0;
 
-                var count = 0;
+                var count = 0L;
                 foreach (var item in slots.Values)
                 {
                     var drill = SocketGemCatalog.IsDrill(item);
@@ -77,7 +77,7 @@ internal partial class PlayerStore
                     var matches = sid > 0
                         ? (gem?.Sid ?? item.Sid) == sid
                         : (subtype <= 0 || itemSubtype == subtype) && (category <= 0 || (drill ? 1 : item.Category) == category);
-                    if (matches) count += GetItemCountForConsume(item);
+                    if (matches) count = AddInventoryCounts(count, GetItemCountForConsume(item));
                 }
 
                 return count;

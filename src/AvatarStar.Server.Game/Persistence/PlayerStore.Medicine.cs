@@ -14,7 +14,7 @@ internal sealed partial class PlayerStore
                 BattleMedicine.Find(item.Resource) is not null && GetItemCountForConsume(item) > 0 ? item : null;
         }
 
-        internal bool TryConsumeBattleMedicine(GameLoadoutItem entry, out int remaining)
+        internal bool TryConsumeBattleMedicine(GameLoadoutItem entry, out long remaining)
         {
             lock (_stateLock)
             {
@@ -33,9 +33,7 @@ internal sealed partial class PlayerStore
                 }
                 else
                 {
-                    Storages[storage][inventorySlot] = item.UnitType == 3
-                        ? item with { Quantity = remaining, Unit = remaining }
-                        : WithConsumedCount(item, remaining);
+                    Storages[storage][inventorySlot] = WithConsumedCount(item, remaining);
                 }
                 return true;
             }

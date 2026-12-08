@@ -193,7 +193,7 @@ internal sealed partial class PracticeRoomManager
             // A single shot rolls its direct-damage base once, before each target's falloff and mitigation.
             var baseDamage = attacker.Samurai.WeaponDamage(damage, now);
             baseDamage = attacker.Profession.ApplyCritical(baseDamage, rule.CriticalRate, rule.CriticalMultiplier,
-                Random.Shared.NextDouble());
+                Random.Shared.NextDouble(), rule.WeaponSubtype);
             var penetration = attacker.CombatAttributesInitialized ? attacker.ArmorPenetration :
                 source.ResolveExplosionDefense(attacker.CharacterId).ArmorPenetration;
             foreach (var victim in players.Values.OrderBy(player => player.Uid))

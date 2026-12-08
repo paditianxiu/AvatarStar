@@ -361,9 +361,9 @@ internal sealed partial class PlayerStore
             string ItemId,
             string Resource,
             int Grade,
-            int Quantity,
+            long Quantity,
             int UnitType,
-            int Unit,
+            long Unit,
             int Subtype,
             int Sid,
             int SkillId = 0,
@@ -386,7 +386,7 @@ internal sealed partial class PlayerStore
             int RefitLevel = 0,
             int Sid = 0,
             int MachineGunSkillLevel = 0,
-            int Quantity = 0,
+            long Quantity = 0,
             IReadOnlyDictionary<string, double>? AdditionMap = null);
 
         public sealed record GameIndependentTrinketItem(
@@ -395,9 +395,9 @@ internal sealed partial class PlayerStore
             InventoryItem? BackpackItem);
 
         public CharacterInfo Character { get; set; }
-        public int Gp { get; set; } = 99999999;
-        public int Mb { get; set; } = 99999999;
-        public int Tb { get; set; } = 99999999;
+        public int Gp { get; set; }
+        public int Mb { get; set; }
+        public int Tb { get; set; }
         public Dictionary<int, int> BoxPoints { get; } = new();
         public Dictionary<int, Dictionary<int, int>> BoxPointClaimCounts { get; } = new();
         public string CheckinMonthKey { get; private set; } = string.Empty;
@@ -436,7 +436,6 @@ internal sealed partial class PlayerStore
         // Skill points handed out to every character. The retail formula derives this from the
         // character level (floor((level + 1) / 2)); a flat value lets any profession level all of
         // its skills while iterating on the skill system.
-        private const int TotalSkillPoints = 15;
         public int NextPid { get; set; } = 1;
         private bool _ensuringStarterInventory;
 
@@ -481,7 +480,7 @@ internal sealed partial class PlayerStore
         /// </summary>
         public int GetTotalSkillPoints()
         {
-            return TotalSkillPoints;
+            return Math.Max(1, Character.Level / 2 + Character.Level % 2);
         }
 
         public int GetSpentSkillPoints()
@@ -504,6 +503,40 @@ internal sealed partial class PlayerStore
         public int GetLeftSkillPoints()
         {
             return Math.Max(0, GetTotalSkillPoints() - GetSpentSkillPoints());
+        }
+
+        internal bool TryUpgradeProfessionSkills(IReadOnlyDictionary<int, int> upgrades)
+        {
+            lock (_stateLock)
+            {
+                var remaining = GetLeftSkillPoints();
+                foreach (var (skillId, increase) in upgrades)
+                {
+                    if (FindSkill(skillId) is null || !SkillCatalog.IsInvestable(skillId) || increase <= 0 ||
+                        increase > SkillCatalog.MaxSkillLevel - GetSkillLevel(skillId) || increase > remaining)
+                    {
+                        return false;
+                    }
+                    remaining -= increase;
+                }
+
+                foreach (var (skillId, increase) in upgrades)
+                    SetSkillLevel(skillId, GetSkillLevel(skillId) + increase);
+
+                return upgrades.Count != 0;
+            }
+        }
+
+        internal bool TryResetProfessionSkills(int currency)
+        {
+            lock (_stateLock)
+            {
+                var cost = SkillCatalog.GetResetCosts(Character.Occupation)
+                    .FirstOrDefault(entry => entry.Currency == currency)?.Cost;
+                if (cost is null || GetSpentSkillPoints() <= 0 || !TrySpendCurrency(currency, cost.Value)) return false;
+                ResetSkillLevels();
+                return true;
+            }
         }
 
         /// <summary>
@@ -567,6 +600,9 @@ internal sealed partial class PlayerStore
                     Gp = Gp,
                     Mb = Mb,
                     Tb = Tb,
+                    TotalExp = TotalExp,
+                    StarterEconomyUpdated = true,
+                    OnlinePrize = GetOnlinePrizeSnapshot(DateTimeOffset.UtcNow),
                     NextPid = NextPid,
                     EquippedAvatarPid = EquippedAvatarPid,
                     BoxPoints = new Dictionary<int, int>(BoxPoints),
@@ -647,6 +683,8 @@ internal sealed partial class PlayerStore
                 Gp = snapshot.Gp,
                 Mb = snapshot.Mb,
                 Tb = snapshot.Tb,
+                TotalExp = Math.Max(0, snapshot.TotalExp),
+                _onlinePrize = snapshot.OnlinePrize ?? new(),
                 NextPid = Math.Max(1, snapshot.NextPid),
                 EquippedAvatarPid = snapshot.EquippedAvatarPid
             };
@@ -734,6 +772,8 @@ internal sealed partial class PlayerStore
                     hotKey.RefitTotalExp);
             }
 
+            if (!snapshot.StarterEconomyUpdated) player.RemoveLegacyStarterEconomy();
+            player.MergeSavedPropStacks();
             player.RemoveRetiredCostumes();
             player.RestoreGestures(snapshot);
             player.RestorePets(snapshot);
@@ -997,7 +1037,6 @@ internal sealed partial class PlayerStore
                 EnsureSamuraiStarterAppearance();
                 NormalizeLegacyStarterAvatarCard();
                 EnsureStarterSkinCard();
-                EnsureRefitMaterials();
             }
             finally
             {
@@ -1381,15 +1420,15 @@ internal sealed partial class PlayerStore
             return avatar;
         }
 
-        public void AddItem(
+        public bool AddItem(
             int storageType,
-            int slot,
+            int? slot,
             string resource,
             int subtype,
             int grade,
             int sid,
             int type,
-            int quantity = 1,
+            long quantity = 1,
             object? avatar = null,
             int? position = null,
             int subType = 0,
@@ -1397,46 +1436,52 @@ internal sealed partial class PlayerStore
             string designer = "",
             string description = "",
             int? unitType = null,
-            int? unit = null,
+            long? unit = null,
             int remain = 0,
             bool isRenew = false,
             IReadOnlyDictionary<string, double>? attributes = null,
             int category = 0,
             bool isStarterWeapon = false)
         {
-            if (!Storages.TryGetValue(storageType, out var slots))
+            lock (_stateLock)
             {
-                slots = new Dictionary<int, InventoryItem>();
-                Storages[storageType] = slots;
-            }
+                if (!Storages.TryGetValue(storageType, out var slots))
+                    Storages[storageType] = slots = new Dictionary<int, InventoryItem>();
 
-            var pid = NextPid++.ToString(CultureInfo.InvariantCulture);
-            slots[slot] = new InventoryItem(
-                Pid: pid,
-                Slot: slot,
-                Resource: resource,
-                Subtype: subtype,
-                SubType: subType,
-                Grade: grade,
-                Quantity: quantity,
-                UnitType: unitType ?? 1,
-                Unit: unit ?? quantity,
-                Remain: remain,
-                IsRenew: isRenew,
-                Category: category,
-                IsBind: "N",
-                IsEquip: "N",
-                Sid: sid,
-                Type: type,
-                Avatar: avatar,
-                Position: position,
-                Display: display,
-                Designer: designer,
-                Description: description,
-                Attributes: attributes) { IsStarterWeapon = isStarterWeapon };
+                var item = new InventoryItem(
+                    Pid: string.Empty,
+                    Slot: 0,
+                    Resource: resource,
+                    Subtype: subtype,
+                    SubType: subType,
+                    Grade: grade,
+                    Quantity: quantity,
+                    UnitType: unitType ?? 1,
+                    Unit: unit ?? quantity,
+                    Remain: remain,
+                    IsRenew: isRenew,
+                    Category: category,
+                    IsBind: "N",
+                    IsEquip: "N",
+                    Sid: sid,
+                    Type: type,
+                    Avatar: avatar,
+                    Position: position,
+                    Display: display,
+                    Designer: designer,
+                    Description: description,
+                    Attributes: attributes) { IsStarterWeapon = isStarterWeapon };
+                if (slot is null && storageType == PropStorage)
+                    return TryAddPropToBag(slots, item, out _);
+
+                var targetSlot = slot ?? FindFreeInventorySlot(slots);
+                if (targetSlot == 0) return false;
+                slots[targetSlot] = item with { Pid = NextPid++.ToString(CultureInfo.InvariantCulture), Slot = targetSlot };
+                return true;
+            }
         }
 
-        private static int GetItemCountForConsume(InventoryItem item)
+        private static long GetItemCountForConsume(InventoryItem item)
         {
             var countByQuantity = Math.Max(0, item.Quantity);
             var countByUnit = Math.Max(0, item.Unit);
@@ -1445,31 +1490,17 @@ internal sealed partial class PlayerStore
                 : countByQuantity;
         }
 
-        private static InventoryItem WithConsumedCount(InventoryItem item, int nextCount)
+        private static InventoryItem WithConsumedCount(InventoryItem item, long nextCount)
         {
             var normalized = Math.Max(0, nextCount);
-            var quantity = item.Quantity;
-            var unit = item.Unit;
-
-            if (item.UnitType == 1)
-            {
-                quantity = normalized;
-                unit = normalized;
-            }
-            else
-            {
-                quantity = normalized;
-                unit = item.Unit;
-            }
-
             return item with
             {
-                Quantity = quantity,
-                Unit = unit
+                Quantity = normalized,
+                Unit = item.UnitType == 1 || IsCountedProp(item) ? normalized : item.Unit
             };
         }
 
-        public int GetStorageResourceCount(int storageType, string resource)
+        public long GetStorageResourceCount(int storageType, string resource)
         {
             EnsureStarterInventory();
 
@@ -1480,7 +1511,7 @@ internal sealed partial class PlayerStore
                 return 0;
             }
 
-            var count = 0;
+            var count = 0L;
             foreach (var item in slots.Values)
             {
                 if (!string.Equals(item.Resource, resource, StringComparison.OrdinalIgnoreCase))
@@ -1488,13 +1519,13 @@ internal sealed partial class PlayerStore
                     continue;
                 }
 
-                count += GetItemCountForConsume(item);
+                count = AddInventoryCounts(count, GetItemCountForConsume(item));
             }
 
             return Math.Max(0, count);
         }
 
-        public int GetStorageCountByCategory(int storageType, int category, int subtype)
+        public long GetStorageCountByCategory(int storageType, int category, int subtype)
         {
             EnsureStarterInventory();
 
@@ -1505,7 +1536,7 @@ internal sealed partial class PlayerStore
                 return 0;
             }
 
-            var count = 0;
+            var count = 0L;
             foreach (var item in slots.Values)
             {
                 if (item.Category != category)
@@ -1519,7 +1550,7 @@ internal sealed partial class PlayerStore
                     continue;
                 }
 
-                count += GetItemCountForConsume(item);
+                count = AddInventoryCounts(count, GetItemCountForConsume(item));
             }
 
             return Math.Max(0, count);
@@ -1545,8 +1576,7 @@ internal sealed partial class PlayerStore
                 .Select(x => (Slot: x.Key, Item: x.Value, Count: GetItemCountForConsume(x.Value)))
                 .Where(x => x.Count > 0)
                 .ToArray();
-            var totalCount = candidates.Sum(x => x.Count);
-            if (totalCount < amount)
+            if (candidates.Sum(x => Math.Min(x.Count, amount)) < amount)
             {
                 return false;
             }
@@ -1561,7 +1591,7 @@ internal sealed partial class PlayerStore
 
                 var consume = Math.Min(candidate.Count, remaining);
                 var nextCount = candidate.Count - consume;
-                remaining -= consume;
+                remaining -= (int)consume;
 
                 if (nextCount <= 0)
                 {
@@ -1600,8 +1630,7 @@ internal sealed partial class PlayerStore
                 .Select(x => (Slot: x.Key, Item: x.Value, Count: GetItemCountForConsume(x.Value)))
                 .Where(x => x.Count > 0)
                 .ToArray();
-            var totalCount = candidates.Sum(x => x.Count);
-            if (totalCount < amount)
+            if (candidates.Sum(x => Math.Min(x.Count, amount)) < amount)
             {
                 return false;
             }
@@ -1616,7 +1645,7 @@ internal sealed partial class PlayerStore
 
                 var consume = Math.Min(candidate.Count, remaining);
                 var nextCount = candidate.Count - consume;
-                remaining -= consume;
+                remaining -= (int)consume;
 
                 if (nextCount <= 0)
                 {
@@ -1941,7 +1970,9 @@ internal sealed partial class PlayerStore
                         // 强化等级跟背包里的实物走（强化成功后快捷栏的等级角标要立刻更新），
                         // 读不到实物时再退回快捷栏缓存的快照字段。官方 slot_get 也会下发
                         // display/refitLevel（抓包：type=2 的武器带 refitLevel）。
-                        var hotKeyItem = FindBackpackItemForHotKeySlot(entry);
+                        var hotKeyItem = entry.Type == PropStorage
+                            ? FindBattleMedicine(entry)
+                            : FindBackpackItemForHotKeySlot(entry);
                         result[i - 1] = new
                         {
                             slot = entry.Slot,
@@ -1950,7 +1981,7 @@ internal sealed partial class PlayerStore
                             display = string.IsNullOrWhiteSpace(hotKeyItem?.Display) ? entry.Resource : hotKeyItem!.Display,
                             resource = entry.Resource,
                             grade = hotKeyItem?.Grade ?? WeaponQuality.Resolve(entry.Type, entry.Subtype, entry.Grade, entry.Sid, entry.Resource),
-                            quantity = entry.Quantity,
+                            quantity = hotKeyItem is { Type: PropStorage } ? GetItemCountForConsume(hotKeyItem) : entry.Quantity,
                             unitType = hotKeyItem?.UnitType ?? entry.UnitType,
                             unit = hotKeyItem?.Unit ?? entry.Unit,
                             subtype = hotKeyItem?.Subtype ?? entry.Subtype,
@@ -2292,124 +2323,6 @@ internal sealed partial class PlayerStore
             return true;
         }
 
-        private const string StarterRefitMaterialsFlag = "starter_refit_materials_v1";
-
-        /// <summary>
-        /// 一次性发放初始强化材料，让强化武器流程开箱即用；用持久化标记保证只发一次。
-        /// </summary>
-        private void EnsureRefitMaterials()
-        {
-            if (!RewardFlags.Add(StarterRefitMaterialsFlag))
-            {
-                return;
-            }
-
-            GrantRefitMaterialStack("wim_steel", 109, 999999, category: 108, display: "id_datalist_Alloy_Steel");
-            GrantRefitMaterialStack("wim_composite", 111, 999999, category: 110, display: "id_datalist_Composites");
-            GrantRefitMaterialStack("intensify_luck", 20628, 999999, category: 3, display: "id_datalist_intensify_luck");
-            GrantRefitMaterialStack("intensify_translation", 20631, 999999, category: 6, display: "id_datalist_intensify_translation");
-            GrantRefitMaterialWeapons();
-        }
-
-        /// <summary>
-        /// 强化武器的材料必须是 2/3 级武器（官方 refit_detail.grades 的位掩码只覆盖 2..5 级），
-        /// 而新号的初始武器全是 1 级，材料列表会空着。这里补几件 2/3 级武器，让强化面板开箱可用；
-        /// 更多材料可以去商城按 1 金币一把购买。
-        /// </summary>
-        private void GrantRefitMaterialWeapons()
-        {
-            GrantRefitWeapon("smg_02", 20002, fallbackGrade: 2, fallbackSubtype: 1, fallbackDisplay: "id_datalist_Savage_Terminator");
-            GrantRefitWeapon("sniperrifle_02", 20312, fallbackGrade: 2, fallbackSubtype: 2, fallbackDisplay: "id_datalist_Snakes_Touch");
-            GrantRefitWeapon("shotgun_02", 20449, fallbackGrade: 2, fallbackSubtype: 4, fallbackDisplay: "id_datalist_Stalker");
-            GrantRefitWeapon("smg_05", 20005, fallbackGrade: 3, fallbackSubtype: 1, fallbackDisplay: "id_datalist_Savage_Terminator_Enhanced_Edition");
-            GrantRefitWeapon("sniperrifle_05", 20315, fallbackGrade: 3, fallbackSubtype: 2, fallbackDisplay: "id_datalist_Snakes_Touch_Enhanced_Edition");
-            GrantRefitWeapon("shotgun_05", 20452, fallbackGrade: 3, fallbackSubtype: 4, fallbackDisplay: "id_datalist_Stalker_Enhanced_Edition");
-        }
-
-        private void GrantRefitWeapon(string resource, int fallbackSid, int fallbackGrade, int fallbackSubtype, string fallbackDisplay)
-        {
-            var sid = fallbackSid;
-            var grade = fallbackGrade;
-            var subtype = fallbackSubtype;
-            var display = fallbackDisplay;
-            if (ShopItemDatabase.TryGetShopItemByResource(resource, out var shopItem))
-            {
-                if (shopItem.Sid > 0)
-                {
-                    sid = shopItem.Sid;
-                }
-
-                if (shopItem.Grade > 0)
-                {
-                    grade = shopItem.Grade;
-                }
-
-                if (shopItem.Subtype > 0)
-                {
-                    subtype = shopItem.Subtype;
-                }
-
-                if (!string.IsNullOrWhiteSpace(shopItem.Display))
-                {
-                    display = shopItem.Display;
-                }
-            }
-
-            TryGrantInventoryItem(
-                type: (int)ShopItemDatabase.ItemType.Equipment,
-                subtype: subtype,
-                grade: grade,
-                sid: sid,
-                resource: resource,
-                quantity: 1,
-                unitType: 1,
-                unit: 1,
-                category: 0,
-                display: display);
-        }
-
-        private void GrantRefitMaterialStack(string resource, int fallbackSid, int count, int category, string display) =>
-            GrantRefitMaterialStack(resource, fallbackSid, count, category, display, out _);
-
-        private bool GrantRefitMaterialStack(string resource, int fallbackSid, int count, int category, string display,
-            out DecompositionMaterial material)
-        {
-            var sid = fallbackSid;
-            var subtype = 100;
-            var grade = 2;
-            if (ShopItemDatabase.TryGetShopItemByResource(resource, out var shopItem))
-            {
-                if (shopItem.Sid > 0)
-                {
-                    sid = shopItem.Sid;
-                }
-
-                if (shopItem.Subtype > 0)
-                {
-                    subtype = shopItem.Subtype;
-                }
-
-                if (shopItem.Grade > 0)
-                {
-                    grade = shopItem.Grade;
-                }
-            }
-
-            material = new(resource, sid, (int)ShopItemDatabase.ItemType.Item, subtype, grade, count);
-            return TryGrantInventoryItem(
-                type: material.Type,
-                subtype: subtype,
-                grade: grade,
-                sid: sid,
-                resource: resource,
-                quantity: count,
-                unitType: 1,
-                unit: count,
-                category: category,
-                display: display,
-                description: display + "_desc");
-        }
-
         public IReadOnlyList<GameLoadoutItem> GetGameLoadoutItems()
         {
             lock (_stateLock)
@@ -2435,6 +2348,22 @@ internal sealed partial class PlayerStore
                 var result = (hasEquipmentEntries
                     ? hotKeyLoadout
                     : MergeBackpackLoadout(hotKeyLoadout, GetBackpackGameLoadoutItems())).ToList();
+                // Passive entries at slots 13/14 are part of SC103, separate from the editable hotbar.
+                (byte Slot, int SkillId)[] capturedPassiveSlots = Character.Occupation switch
+                {
+                    0 => [(13, 6)],
+                    2 => [(13, 8), (14, 5)],
+                    3 => [(13, 39)],
+                    _ => []
+                };
+                foreach (var (slot, skillId) in capturedPassiveSlots)
+                {
+                    var definition = SkillCatalog.FindSkill(skillId)!;
+                    var level = GetSkillLevel(skillId);
+                    if (level <= 0 || result.Any(item => item.Slot == slot)) continue;
+                    result.Add(new GameLoadoutItem(slot, (byte)ShopItemDatabase.ItemType.Skill,
+                        ResolveSkillLoadoutItemId(skillId), definition.Resource, 0, definition.ResolveDisplay(level), 1, skillId, level));
+                }
                 if (Character.Occupation == 4 && GetSkillLevel(SamuraiSkills.BladeGuard) is > 0 and var guardLevel)
                 {
                     result.Add(new GameLoadoutItem(SamuraiSkills.CounterSlot, 1, 0, "samurai_counter", 0,
@@ -3331,12 +3260,6 @@ internal sealed partial class PlayerStore
             EnsureStarterInventory();
 
             var storageType = ResolveStorageTypeByItemType(type);
-            const int maxSlots = int.MaxValue;
-            if (!Storages.TryGetValue(storageType, out var slots))
-            {
-                slots = new Dictionary<int, InventoryItem>();
-                Storages[storageType] = slots;
-            }
 
             var normalizedQuantity = Math.Max(1, quantity);
             var normalizedUnitType = unitType <= 0 ? 1 : unitType;
@@ -3346,46 +3269,9 @@ internal sealed partial class PlayerStore
             var effectiveSubType = subtype > 0 ? subtype : 0;
             var effectiveGrade = grade > 0 ? grade : 1;
 
-            if (storageType == 3 && normalizedUnitType == 1)
-            {
-                var existing = slots
-                    .OrderBy(x => x.Key)
-                    .FirstOrDefault(x =>
-                    {
-                        var item = x.Value;
-                        var itemSubType = item.SubType > 0 ? item.SubType : item.Subtype;
-                        return itemSubType == effectiveSubType &&
-                               item.Category == category &&
-                               string.Equals(item.Resource, resource, StringComparison.OrdinalIgnoreCase);
-                    });
-                if (!existing.Equals(default(KeyValuePair<int, InventoryItem>)))
-                {
-                    var previousCount = GetItemCountForConsume(existing.Value);
-                    if (previousCount > int.MaxValue - normalizedUnit)
-                        return false;
-                    var mergedCount = previousCount + normalizedUnit;
-                    slots[existing.Key] = existing.Value with
-                    {
-                        Quantity = mergedCount,
-                        Unit = mergedCount,
-                        UnitType = 1,
-                        SubType = effectiveSubType,
-                        Subtype = effectiveSubType,
-                        Category = category
-                    };
-                    return true;
-                }
-            }
-
-            var slot = Enumerable.Range(1, maxSlots).FirstOrDefault(i => !slots.ContainsKey(i));
-            if (slot == 0)
-            {
-                return false;
-            }
-
-            AddItem(
+            return AddItem(
                 storageType: storageType,
-                slot: slot,
+                slot: null,
                 resource: resource,
                 subtype: effectiveSubType,
                 grade: effectiveGrade,
@@ -3401,7 +3287,6 @@ internal sealed partial class PlayerStore
                 unitType: normalizedUnitType,
                 unit: normalizedUnit,
                 category: category);
-            return true;
         }
 
         public bool TryPurchaseToInventory(
@@ -3413,12 +3298,6 @@ internal sealed partial class PlayerStore
 
             var storageType = ResolveStorageTypeByItemType((int)shopItem.Type);
 
-            const int maxSlots = int.MaxValue;
-            if (!Storages.TryGetValue(storageType, out var slots))
-            {
-                slots = new Dictionary<int, InventoryItem>();
-                Storages[storageType] = slots;
-            }
 
             var avatarId = GetAvatarIdFrom(Character.EquipAvatar) ?? "0";
             var avatar = shopItem.Type is ShopItemDatabase.ItemType.AvatarCard or ShopItemDatabase.ItemType.SkinCard
@@ -3432,8 +3311,8 @@ internal sealed partial class PlayerStore
             var countedPack = shopItem.Type == ShopItemDatabase.ItemType.Item && price is { UnitType: 3 };
             var unitsPerPurchase = countedPack ? price!.Unit : shopItem.Quantity;
             var totalUnits = (long)Math.Max(1, quantity) * Math.Max(1, unitsPerPurchase);
-            if (totalUnits > int.MaxValue) return false;
-            var instanceQuantity = (int)totalUnits;
+            if (storageType != PropStorage && totalUnits > int.MaxValue) return false;
+            var instanceQuantity = totalUnits;
             var instanceUnit = instanceUnitType == 1 || countedPack
                 ? instanceQuantity
                 : Math.Max(1, price?.Unit ?? instanceQuantity);
@@ -3444,43 +3323,9 @@ internal sealed partial class PlayerStore
                     ? shopItem.Subtype
                     : 0;
 
-            if (shopItem.Type == ShopItemDatabase.ItemType.Item &&
-                storageType == 3 &&
-                instanceUnitType == 1)
-            {
-                var existing = slots
-                    .OrderBy(x => x.Key)
-                    .FirstOrDefault(x =>
-                    {
-                        var item = x.Value;
-                        return item.Type == (int)shopItem.Type &&
-                               item.Sid == shopItem.Sid &&
-                               string.Equals(item.Resource, resource, StringComparison.OrdinalIgnoreCase);
-                    });
-                if (!existing.Equals(default(KeyValuePair<int, InventoryItem>)))
-                {
-                    var previousCount = GetItemCountForConsume(existing.Value);
-                    if (previousCount > int.MaxValue - instanceUnit) return false;
-                    var mergedCount = previousCount + instanceUnit;
-                    slots[existing.Key] = existing.Value with
-                    {
-                        Quantity = mergedCount,
-                        Unit = mergedCount,
-                        UnitType = 1
-                    };
-                    return true;
-                }
-            }
-
-            var slot = Enumerable.Range(1, maxSlots).FirstOrDefault(i => !slots.ContainsKey(i));
-            if (slot == 0)
-            {
-                return false;
-            }
-
-            AddItem(
+            return AddItem(
                 storageType,
-                slot,
+                slot: null,
                 resource: resource,
                 subtype: shopItem.Subtype,
                 grade: shopItem.Grade,
@@ -3500,7 +3345,6 @@ internal sealed partial class PlayerStore
                 remain: 0,
                 isRenew: price?.IsRenew ?? false,
                 attributes: CreateInventoryAttributeSnapshot(shopItem));
-            return true;
         }
 
         private static IReadOnlyDictionary<string, double>? CreateInventoryAttributeSnapshot(ShopItemDatabase.ShopItem shopItem)

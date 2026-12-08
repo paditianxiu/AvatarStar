@@ -22,6 +22,8 @@ internal static class PetTests
         check(Number(lastPage["page"]) == 4 && Table(lastPage["pets"]).Count == 1 &&
             Table(Parse(player.BuildPetWarehouse(1))["pets"]).Count == 0,
             "pet catalogue pages remain bounded and the new character warehouse starts empty");
+        player.Gp = 10_000;
+        player.Mb = 100;
         var gold = player.Gp;
         check(player.BuyPet(23, 6, 11).StartsWith("error=") && player.BuyPet(23, 3, 17).StartsWith("error=") && player.Gp == gold,
             "invalid pet slots and stale catalogue prices leave the wallet untouched");

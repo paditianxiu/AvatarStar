@@ -4,7 +4,7 @@ internal sealed partial class PracticeRoomManager
 {
     internal bool TryApplyBattleMedicine(PracticeRoomSession room, PracticeRoomChannelProtocol source, byte uid,
         PlayerStore.PlayerState player, PlayerStore.PlayerState.GameLoadoutItem item, BattleMedicine medicine,
-        out SamuraiCombatBatch batch, out GameClient? lobbyClient, out int remaining)
+        out SamuraiCombatBatch batch, out GameClient? lobbyClient, out long remaining)
     {
         batch = new SamuraiCombatBatch();
         lobbyClient = null;

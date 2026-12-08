@@ -32,6 +32,7 @@ internal sealed partial class GameDataRepository
         }
 
         await EnsureCharacterNameUniqueIndexAsync(connection, cancellationToken);
+        await EnsureInventoryQuantityColumnAsync(connection, cancellationToken);
     }
 
     public async Task<PlayerStoreSnapshot?> LoadAccountAsync(
@@ -244,6 +245,23 @@ internal sealed partial class GameDataRepository
         }
     }
 
+    private static async Task EnsureInventoryQuantityColumnAsync(
+        MySqlConnection connection,
+        CancellationToken cancellationToken)
+    {
+        await using var columnType = new MySqlCommand(
+            """
+            SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_inventory_items' AND COLUMN_NAME = 'quantity';
+            """, connection);
+        if (string.Equals(await columnType.ExecuteScalarAsync(cancellationToken) as string, "bigint", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        await using var widen = new MySqlCommand(
+            "ALTER TABLE game_inventory_items MODIFY COLUMN quantity BIGINT NOT NULL;", connection);
+        await widen.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     private static readonly string[] SchemaStatements =
     [
         """
@@ -287,7 +305,7 @@ internal sealed partial class GameDataRepository
             resource VARCHAR(128) NOT NULL,
             subtype INT NOT NULL,
             grade INT NOT NULL,
-            quantity INT NOT NULL,
+            quantity BIGINT NOT NULL,
             sid INT NOT NULL,
             item_type INT NOT NULL,
             item_json JSON NOT NULL,

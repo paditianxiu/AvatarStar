@@ -74,19 +74,45 @@ for (var occupation = 0; occupation <= 4; occupation++)
     Check(!fresh.TrySetSkillHotKeySlot(5, passive.Id), "passive skills cannot be equipped");
     Check(fresh.TrySetSkillHotKeySlot(9, active.Id), "learned skills can be moved to a chosen slot");
     var learned = PlayerStore.PlayerState.FromSnapshot(fresh.ToSnapshot());
-    var skillItem = learned.GetGameLoadoutItems().Single(item => item.ItemType == 1);
+    var skillItem = learned.GetGameLoadoutItems().Single(item => item.ItemType == 1 && item.SkillId == active.Id);
     Check(skillItem.Slot == 9 && skillItem.SkillId == active.Id && skillItem.SkillLevel == 2 && learned.GetLeftSkillPoints() == 12,
         "reload preserves learned levels and slots, including Guardian skill ID zero");
 
     var stale = learned.ToSnapshot();
     stale.SkillLevels.Remove(active.Id);
     var oldProfile = PlayerStore.PlayerState.FromSnapshot(stale);
-    Check(oldProfile.GetGameLoadoutItems().All(item => item.ItemType != 1) && oldProfile.GetSkillLevel(passive.Id) == 1,
+    Check(oldProfile.GetGameLoadoutItems().All(item => item.ItemType != 1 || item.SkillId == passive.Id) && oldProfile.GetSkillLevel(passive.Id) == 1,
         "older profiles hide unlearned hotkeys and retain invested skills");
     learned.ResetSkillLevels();
     Check(learned.GetGameLoadoutItems().All(item => item.ItemType != 1) && learned.GetLeftSkillPoints() == 15,
         "reset clears active skills and refunds all points");
 }
+var learning = new PlayerStore.PlayerState(CharacterInfo.Create(91, "SkillPoints", 0) with { Level = 5 });
+Check(learning.GetTotalSkillPoints() == 3 && GameClient.ApplySkillAdjustments("0,1;3,2;", learning) &&
+      learning.GetLeftSkillPoints() == 0, "level 5 earns 3 points and a multi-skill adjustment spends all 3");
+Check(!GameClient.ApplySkillAdjustments("0,-1;14,1;", learning) && learning.GetSkillLevel(0) == 1,
+    "saved points cannot be reassigned without a reset");
+learning.Character = learning.Character with { Level = 7 };
+Check(learning.GetLeftSkillPoints() == 1 && !GameClient.ApplySkillAdjustments("0,1;14,1;", learning) &&
+      !GameClient.ApplySkillAdjustments("0,1;1,1;", learning) && !GameClient.ApplySkillAdjustments("76,1;", learning) &&
+      !GameClient.ApplySkillAdjustments("0,1;0,1;", learning) && learning.GetSkillLevel(0) == 1,
+    "over-budget, wrong-occupation, hero and duplicate entries leave the whole batch untouched");
+Check(GameClient.ApplySkillAdjustments("0,1;", learning) && learning.TrySetSkillHotKeySlot(4, 0) &&
+      PlayerStore.PlayerState.FromSnapshot(learning.ToSnapshot()).GetGameLoadoutItems().Any(item => item.SkillId == 0 && item.SkillLevel == 2),
+    "earned rank and equipped slot survive snapshot reload");
+learning.Gp = 499;
+Check(!learning.TryResetProfessionSkills(1) && learning.Gp == 499 && learning.GetSkillLevel(0) == 2,
+    "gold reset with insufficient balance is atomic");
+learning.Gp = 500;
+Check(learning.TryResetProfessionSkills(1) && learning.Gp == 0 && learning.GetLeftSkillPoints() == 4 &&
+      learning.GetGameLoadoutItems().All(item => item.ItemType != 1), "gold reset deducts the captured price and clears skill slots");
+var conductionTip = GameClient.BuildProfessionSkillTip(38, 3);
+var maxConductionTip = GameClient.BuildProfessionSkillTip(38, 5);
+Check(conductionTip.Contains("116%") && conductionTip.Contains("134%") && maxConductionTip.Contains("152%") &&
+      !maxConductionTip.Contains("170%"), "skill tips render the current and next effects up to the actual rank cap");
+Check(SkillCatalog.FindSkill(38)!.ResolveCooldown(1) == 10f && SkillCatalog.FindSkill(38)!.ResolveCooldown(5) == 2f &&
+      SkillCatalog.FindSkill(42)!.ResolveCooldown(1) == 30f && SkillCatalog.FindSkill(42)!.ResolveCooldown(5) == 20f,
+    "life conduction and overreaction resolve upgraded cooldowns from the client table");
 var samurai = store.CreateCharacter(1, "Samurai-test", 4, config);
 foreach (var skill in SamuraiSkills.Definitions) samurai.SetSkillLevel(skill.Id, 3);
 Check(SkillCatalog.GetSkills(4).Select(s => s.Id).SequenceEqual(new[] { 80, 81, 82, 83, 84 }), "five profession skills");
@@ -206,6 +232,7 @@ Check(!manager.TryActivateSamurai(room.RoomId, source, caster, samurai, 82, 3, o
 Console.WriteLine($"PASS: {checks} Samurai checks (geometry, cooldown, persistence, combat and broadcasts).");
 await AiTests.Run(config, Check);
 await SkillOwnershipTests.Run(config, Check);
+await ProfessionCaptureTests.Run(config, Check);
 await BattleEffectsTests.Run(config, Check);
 await BattleMedicineTests.Run(config, Check);
 await FallDamageTests.Run(config, Check);
@@ -214,16 +241,17 @@ var trap = SkillCatalog.FindSkill(13)!;
 Check(!casts.TryRelease(13, 8, 100), "trap cannot release without an activation");
 Check(casts.TryActivate(trap, 5, 8, 100) && !casts.TryActivate(trap, 5, 9, 101), "placement cooldown follows skill across slots");
 Check(!casts.TryRelease(13, 9, 200) && casts.TryRelease(13, 8, 200) && !casts.TryRelease(13, 8, 201), "release authorizes one placement in the activated slot");
-var device = new PlacedProfessionDevice(Vector3.Zero, 100);
-var report = new byte[] { 1, 0, 2, 0, 3, 0, 4, 0, 0, 0, 0 };
-Check(!device.TryReport(report, 5200) && device.TryReport(report, 1200) && !device.TryReport(report, 1201) &&
+var device = new PlacedProfessionDevice(3, Vector3.Zero, 100);
+var report = new byte[] { 3, 0, 2, 0, 3, 0, 4, 0, 0, 0, 0 };
+Check(!device.TryReport([1, ..report[1..]], 1000) && !device.TryReport(report, 5200) && device.TryReport(report, 1200) && !device.TryReport(report, 1201) &&
     device.Position == new Vector3(2, 3, 4), "placed device accepts exactly one timely landing report");
 var profession = new ProfessionCombatState { FatalShotLevel = 5, PerseveranceLevel = 5 };
 profession.ApplyShield(100, 100);
 Check(profession.Mitigate(100, 101) == 0 && profession.ShieldHealth == 9, "shield absorbs damage after passive reduction");
 Check(profession.Mitigate(100, 10_100) == 91, "expired shield cannot absorb damage");
-Check(profession.ApplyCritical(100, 0f, 2f, .1) == 250 && profession.ApplyCritical(100, 0f, 2f, .2) == 100,
-    "Fatal Shot adds both crit chance and multiplier");
+Check(profession.ApplyCritical(100, 0f, 2f, .1, 2) == 250 && profession.ApplyCritical(100, 0f, 2f, .2, 2) == 100 &&
+      profession.ApplyCritical(100, 0f, 2f, .1, 11) == 100,
+    "Fatal Shot adds crit chance and multiplier to sniper rifles only");
 var iguana = new PlayerStore.PlayerState.GameLoadoutItem(1, 2, 0, "smg_10", 3, "", 1, Sid: 20010);
 Check(PracticeRoomChannelProtocol.ResolveGameWeaponDamage(iguana) == 255 &&
     MathF.Abs(PracticeRoomChannelProtocol.ResolveGameWeaponRuntimeStats(iguana).FireTime - .2f) < .0001f,
@@ -237,6 +265,7 @@ await KillFeedTests.Run(config, Check);
 await AiReplicationTests.Run(config, Check);
 await GameScoreTests.Run(config, Check);
 await KillStreakTests.Run(config, Check);
+await OnlinePrizeTests.Run(config, Check);
 await InventoryActionsTests.Run(config, Check);
 await BattleChatTests.Run(Check);
 await ShopTabsTests.Run(config, Check);

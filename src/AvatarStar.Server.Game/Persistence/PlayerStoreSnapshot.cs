@@ -13,6 +13,9 @@ internal sealed class PlayerStateSnapshot
     public int Gp { get; set; }
     public int Mb { get; set; }
     public int Tb { get; set; }
+    public long TotalExp { get; set; }
+    public bool StarterEconomyUpdated { get; set; }
+    public OnlinePrizeProgress? OnlinePrize { get; set; }
     public int NextPid { get; set; }
     public string? EquippedAvatarPid { get; set; }
     public Dictionary<int, int> BoxPoints { get; set; } = new();
@@ -41,9 +44,9 @@ internal sealed record HotKeySlotSnapshot(
     string ItemId,
     string Resource,
     int Grade,
-    int Quantity,
+    long Quantity,
     int UnitType,
-    int Unit,
+    long Unit,
     int Subtype,
     int Sid,
     int SkillId = 0,

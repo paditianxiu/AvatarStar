@@ -15,9 +15,9 @@ internal sealed record InventoryItem
         int Subtype,
         int SubType,
         int Grade,
-        int Quantity,
+        long Quantity,
         int UnitType,
-        int Unit,
+        long Unit,
         int Remain,
         bool IsRenew,
         int Category,
@@ -74,10 +74,10 @@ internal sealed record InventoryItem
         get => WeaponQuality.Resolve(Type, Subtype > 0 ? Subtype : SubType, _grade, Sid, Resource);
         init => _grade = value;
     }
-    public int Quantity { get; init; }
+    public long Quantity { get; init; }
     public bool IsStarterWeapon { get; init; }
     public int UnitType { get; init; }
-    public int Unit { get; init; }
+    public long Unit { get; init; }
     public int Remain { get; init; }
     public bool IsRenew { get; init; }
     public int Category { get; init; }

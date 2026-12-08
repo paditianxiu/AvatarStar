@@ -217,7 +217,7 @@ internal sealed partial class PlayerStore
         private string PetEntry(PetSnapshot pet)
         {
             var species = PetCatalogue.Find(pet.Sid)!;
-            var food = pet.StarterFood + GetStorageResourceCount(3, PetFood);
+            var food = AddInventoryCounts(GetStorageResourceCount(3, PetFood), pet.StarterFood);
             return "{" + PetSpeciesFields(species, pet.Grade, pet.SkillLevel) +
                 $",id={PetQuote(pet.Id)},sid=\"{pet.Sid}\",seq={pet.Seq},name={PetQuote(pet.Name)}," +
                 $"exp={pet.Exp},skillLevel={pet.SkillLevel},isEquipped={PetFlag(pet.Equipped)},needPlacate={PetFlag(pet.NeedPlacate)}," +

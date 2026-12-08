@@ -83,6 +83,36 @@ internal static class ShopTabsTests
         check(pack.StartsWith("ok = 1") && player.Gp == 1000 &&
               player.CountStorageItems(3, food.Sid, 300, 0) == 10,
             "the reference 9000-gold pet-food price grants the advertised ten units");
+        var foodStack = player.Storages[3].Values.Single(item => item.Sid == food.Sid);
+        var singleFood = food.Prices.Single(price => price.Unit == 1);
+        var secondPack = await lobby.RpcInMemory("shop_buy", ("buy", $"3,300,{food.Sid},{singleFood.PriceId}"));
+        check(secondPack.StartsWith("ok = 1") && player.Storages[3].Values.Single(item => item.Sid == food.Sid) is
+              { Quantity: 11, Unit: 11, UnitType: 3 } mergedFood && mergedFood.Pid == foodStack.Pid,
+            "repeat purchases with different pack sizes add to a single persistent prop PID");
+
+        // Fill every visible storage cell before adding a large grant to an occupied stack.
+        for (var slot = 1; slot <= 120; slot++)
+        {
+            if (!player.Storages[3].ContainsKey(slot))
+                player.AddItem(3, slot, "stack_test_filler", 100, 1, 95000 + slot, 3);
+        }
+        var slotsBeforeGrant = player.Storages[3].Count;
+        var bulkGrant = player.TryGrantInventoryItem(3, food.Subtype, food.Grade, food.Sid, food.Resource,
+            int.MaxValue, 1, int.MaxValue);
+        var largeCount = (long)int.MaxValue + 11;
+        check(bulkGrant && player.Storages[3].Count == slotsBeforeGrant &&
+              player.CountStorageItems(3, food.Sid, 0, 0) == largeCount &&
+              player.Storages[3][foodStack.Slot].Pid == foodStack.Pid,
+            "a filled prop grid still absorbs a reward past the old 32-bit count limit");
+        var bag = await lobby.Rpc("storage_storage_list", ("t", "3"), ("p", "1"), ("s", "24"));
+        check(Regex.Matches(bag, $@"\bsid\s*=\s*{food.Sid}(?:\D|$)").Count == 1 &&
+              Regex.IsMatch(bag, $@"\bquantity\s*=\s*{largeCount}(?:\D|$)"),
+            "the character-items payload has one food row with the full stack count");
+        check(player.TryConsumeStorageResource(3, food.Resource, 1) &&
+              player.Storages[3][foodStack.Slot] is { Quantity: var quantity, Unit: var unit } &&
+              quantity == largeCount - 1 && unit == quantity,
+            "spending one from a shop pack updates both count fields without changing the stack");
+
         var buffCard = await lobby.Rpc("tip_sys_item", ("sid", "624020"));
         check(buffCard.Contains("gb20") && buffCard.Contains("金币收益:提高20%。持续时间:1小时。"),
             "the newly listed 20-percent gold card shows its reference effect text");

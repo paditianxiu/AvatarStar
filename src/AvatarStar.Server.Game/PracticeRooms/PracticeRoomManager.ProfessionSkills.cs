@@ -45,20 +45,21 @@ internal sealed partial class PracticeRoomManager
         }
     }
 
-    internal void ApplyProfessionShield(int roomId, byte casterUid, int level, float radius)
+    internal (byte Uid, GameActorVitals Vitals)[] ApplyProfessionShield(int roomId, byte casterUid, int level, float radius)
     {
         lock (_lock)
         {
             if (!_roomsById.TryGetValue(roomId, out var room) || room.Scores.Result is not null ||
                 !_gamePlayersByRoomId.TryGetValue(roomId, out var players) ||
-                !players.TryGetValue(casterUid, out var caster) || caster.CurrentHealth <= 0) return;
+                !players.TryGetValue(casterUid, out var caster) || caster.CurrentHealth <= 0) return [];
 
             var team = ResolveGamePlayerTeamId(room, caster);
-            if (team == GameTeamSpectator) return;
+            if (team == GameTeamSpectator) return [];
             var amount = ProfessionCombatState.ResolveShieldHealth(caster.MaxHealth, level);
             var now = Environment.TickCount64;
             caster.Profession.ApplyShield(amount, now);
-            if (!TryResolveProximityWorldPosition(caster, false, out var origin)) return;
+            var grants = new List<(byte Uid, GameActorVitals Vitals)> { (casterUid, CaptureGameActorVitals(caster, now)) };
+            if (!TryResolveProximityWorldPosition(caster, false, out var origin)) return grants.ToArray();
 
             foreach (var ally in players.Values)
             {
@@ -67,32 +68,144 @@ internal sealed partial class PracticeRoomManager
                     DistanceSquared(origin.X, origin.Y, origin.Z, position.X, position.Y, position.Z) <= radius * radius)
                 {
                     ally.Profession.ApplyShield(amount, now);
+                    grants.Add((ally.Uid, CaptureGameActorVitals(ally, now)));
                 }
+            }
+            return grants.ToArray();
+        }
+    }
+
+    internal async Task BroadcastProfessionShieldAsync(int roomId, PracticeRoomChannelProtocol source, byte casterUid,
+        byte slot, int level, (byte Uid, GameActorVitals Vitals)[] grants)
+    {
+        PracticeRoomChannelProtocol[] targets;
+        lock (_lock)
+        {
+            if (!_gameChannelsByRoomId.TryGetValue(roomId, out var channels) ||
+                !channels.TryGetValue(source, out var sourceUid) || sourceUid != casterUid) return;
+            targets = channels.Keys.ToArray();
+        }
+
+        foreach (var target in targets)
+        {
+            try
+            {
+                foreach (var (uid, vitals) in grants)
+                {
+                    // The shield bar arrives before its timed effect for each recipient (9511 #239–244).
+                    await target.SendGameActorVitalsAsync(uid, vitals);
+                    if (target == source && uid == casterUid)
+                        await target.SendPacket162SkillEffectOpenAsync(1, slot, 8, level, "profession-shield");
+                    else
+                        await target.SendProfessionShieldEffectAsync(casterUid, uid, vitals.ShieldSeconds);
+                }
+            }
+            catch (Exception ex)
+            {
+                Serilog.Log.Debug(ex, "Failed to synchronize profession shield in room {RoomId}", roomId);
+                UnregisterGameChannel(roomId, target, out _);
             }
         }
     }
 
+    internal async Task BroadcastProfessionHasteAsync(int roomId, PracticeRoomChannelProtocol source, byte casterUid,
+        byte slot, int level, float radius)
+    {
+        PracticeRoomChannelProtocol[] channels;
+        byte[] recipients;
+        lock (_lock)
+        {
+            if (!_roomsById.TryGetValue(roomId, out var room) || room.Scores.Result is not null ||
+                !_gameChannelsByRoomId.TryGetValue(roomId, out var byChannel) ||
+                !byChannel.TryGetValue(source, out var sourceUid) || sourceUid != casterUid ||
+                !_gamePlayersByRoomId.TryGetValue(roomId, out var players) ||
+                !players.TryGetValue(casterUid, out var caster) || caster.CurrentHealth <= 0) return;
+
+            var team = ResolveGamePlayerTeamId(room, caster);
+            if (team == GameTeamSpectator) return;
+            var hasOrigin = TryResolveProximityWorldPosition(caster, false, out var origin);
+            recipients = players.Values.Where(player => player == caster || (hasOrigin && player.CurrentHealth > 0 &&
+                    IsSameGameTeam(team, ResolveGamePlayerTeamId(room, player)) &&
+                    TryResolveProximityWorldPosition(player, false, out var position) &&
+                    DistanceSquared(origin.X, origin.Y, origin.Z, position.X, position.Y, position.Z) <= radius * radius))
+                .Select(player => player.Uid).Order().ToArray();
+            channels = byChannel.Keys.ToArray();
+        }
+
+        foreach (var channel in channels)
+        {
+            try
+            {
+                if (channel != source)
+                    await channel.SendPacket160GameSkillActivateAsync(casterUid, slot, "haste-peer", hasSlotEffect: false, relay: true);
+                foreach (var recipient in recipients)
+                    await channel.SendProfessionHasteAsync(casterUid, recipient, slot, level, channel == source && recipient == casterUid);
+            }
+            catch
+            {
+                UnregisterGameChannel(roomId, channel, out _);
+            }
+        }
+    }
+
+    internal async Task ApplyProfessionOverreactionAsync(int roomId, PracticeRoomChannelProtocol source, byte casterUid, byte slot, int skillLevel)
+    {
+        PracticeRoomChannelProtocol[] channels;
+        GameActorVitals vitals;
+        lock (_lock)
+        {
+            if (!_roomsById.TryGetValue(roomId, out var room) || room.Scores.Result is not null ||
+                !_gameChannelsByRoomId.TryGetValue(roomId, out var byChannel) ||
+                !byChannel.TryGetValue(source, out var sourceUid) || sourceUid != casterUid ||
+                !_gamePlayersByRoomId.TryGetValue(roomId, out var players) ||
+                !players.TryGetValue(casterUid, out var caster) || caster.CurrentHealth <= 0) return;
+
+            var now = Environment.TickCount64;
+            var previousMaxHealth = caster.MaxHealth;
+            caster.Profession.OverreactionBonusHealth = ProfessionCombatState.ResolveOverreactionBonus(caster.BaseMaxHealth, skillLevel);
+            caster.Profession.OverreactionUntil = now + 8_000;
+            caster.CurrentHealth = Math.Min(caster.MaxHealth, caster.CurrentHealth + caster.MaxHealth - previousMaxHealth);
+            vitals = CaptureGameActorVitals(caster, now);
+            channels = byChannel.Keys.ToArray();
+        }
+
+        foreach (var channel in channels)
+        {
+            try
+            {
+                if (channel != source)
+                    await channel.SendPacket160GameSkillActivateAsync(casterUid, slot, "overreaction-peer", hasSlotEffect: false, relay: true);
+                await channel.SendProfessionOverreactionAsync(casterUid, vitals, active: true);
+            }
+            catch
+            {
+                UnregisterGameChannel(roomId, channel, out _);
+            }
+        }
+        StartProfessionEffectLoopIfNeeded(roomId);
+    }
+
     private readonly HashSet<(int RoomId, long Generation)> _professionEffectLoops = [];
 
-    internal async Task ApplyLifeConductionAsync(int roomId, byte casterUid, float radius)
+    internal SamuraiCombatBatch? ApplyLifeConduction(int roomId, byte casterUid, float radius)
     {
         var batch = new SamuraiCombatBatch();
         lock (_lock)
         {
             if (!_roomsById.TryGetValue(roomId, out var room) || room.Scores.Result is not null ||
                 !_gamePlayersByRoomId.TryGetValue(roomId, out var players) || !players.TryGetValue(casterUid, out var caster) ||
-                caster.Profession.ConductionLevel <= 0 || !TryResolveProximityWorldPosition(caster, false, out var origin)) return;
+                caster.Profession.ConductionLevel <= 0 || !TryResolveProximityWorldPosition(caster, false, out var origin)) return null;
 
             var cost = Math.Max(1, caster.MaxHealth / 10);
             var team = ResolveGamePlayerTeamId(room, caster);
-            if (caster.CurrentHealth <= cost || team == GameTeamSpectator) return;
+            if (caster.CurrentHealth <= cost || team == GameTeamSpectator) return null;
 
             var ally = players.Values.Where(player => player != caster && player.CurrentHealth > 0 && player.CurrentHealth < player.MaxHealth &&
                     IsSameGameTeam(team, ResolveGamePlayerTeamId(room, player)) &&
                     TryResolveProximityWorldPosition(player, false, out var pos) &&
                     DistanceSquared(origin.X, origin.Y, origin.Z, pos.X, pos.Y, pos.Z) <= radius * radius)
                 .OrderBy(player => player.CurrentHealth).ThenBy(player => player.Uid).FirstOrDefault();
-            if (ally is null) return;
+            if (ally is null) return null;
 
             var now = Environment.TickCount64;
             batch.Generation = room.Scores.Generation;
@@ -103,7 +216,7 @@ internal sealed partial class PracticeRoomManager
             ApplyProfessionHealingNoLock(caster, ally, caster.Profession.ResolveConductionHeal(cost), batch, now);
         }
 
-        await BroadcastSamuraiCombatAsync(roomId, batch);
+        return batch;
     }
 
     private static void ApplyProfessionHealingNoLock(GamePlayerRuntime healer, GamePlayerRuntime target, int amount,
@@ -139,6 +252,7 @@ internal sealed partial class PracticeRoomManager
 
     private static bool HasPendingProfessionEffects(GamePlayerRuntime player) =>
         player.CurrentHealth > 0 && (player.Profession.NextRecoveryAt > 0 || player.Profession.Poison is not null ||
+            player.Profession.OverreactionUntil > 0 ||
             player.Profession.CanReleaseStoredDamage(player.MaxHealth) || HasPendingPetHealing(player) || HasPendingBossEffects(player) ||
             player.Profession.MedicineHeals.Count > 0 ||
             (player.PassiveRecoveryAmount > 0 && player.CurrentHealth < player.MaxHealth));
@@ -204,6 +318,15 @@ internal sealed partial class PracticeRoomManager
                 var now = Environment.TickCount64;
                 foreach (var player in players.Values)
                 {
+                    if (player.Profession.OverreactionUntil != 0 && player.Profession.OverreactionUntil <= now)
+                    {
+                        player.Profession.OverreactionUntil = 0;
+                        player.Profession.OverreactionBonusHealth = 0;
+                        player.CurrentHealth = Math.Min(player.CurrentHealth, player.MaxHealth);
+                        UpdateBossHealthNoLock(player, batch, now);
+                        batch.OverreactionExpired.Add((player.Uid, CaptureGameActorVitals(player, now)));
+                    }
+
                     if (player.Profession.Poison is { } poison && poison.NextTick <= now)
                     {
                         var hasSource = players.TryGetValue(poison.SourceUid, out var source) && source.CharacterId == poison.SourceCharacterId;
@@ -235,7 +358,7 @@ internal sealed partial class PracticeRoomManager
                 }
             }
 
-            if (batch.Healing.Count > 0 || batch.Damage.Count > 0 || batch.BossBuffs.Count > 0)
+            if (batch.Healing.Count > 0 || batch.Damage.Count > 0 || batch.BossBuffs.Count > 0 || batch.OverreactionExpired.Count > 0)
                 await BroadcastSamuraiCombatAsync(key.RoomId, batch);
         }
     }
@@ -270,7 +393,7 @@ internal sealed partial class PracticeRoomManager
             generation = initialRoom.Scores.Generation;
         }
 
-        await Task.Delay(1500);
+        await Task.WhenAll(Task.Delay(1500), device.WaitForLandingAsync());
         while (Environment.TickCount64 < deadline)
         {
             await Task.Delay(100);

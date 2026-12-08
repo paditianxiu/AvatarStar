@@ -90,14 +90,14 @@ internal sealed partial class PlayerStore
                     !oldStones.TryGetValue(pos, out var stone) ||
                     !TryLocateInventoryItem(card.Pid, out var storage, out var cardSlot, out _) ||
                     currency is not (1 or 2)) return InvalidGemAction;
-                if (!TrySpendCurrency(currency, currency == 1 ? GemRemovalGoldPrice : GemRemovalDiamondPrice))
-                    return MissingGemMaterial;
+                var cost = currency == 1 ? GemRemovalGoldPrice : GemRemovalDiamondPrice;
+                if ((currency == 1 ? Gp : Mb) < cost) return MissingGemMaterial;
 
                 if (!Storages.TryGetValue(GemStorage, out var bag))
                     Storages[GemStorage] = bag = new Dictionary<int, InventoryItem>();
-                var freeSlot = 1;
-                while (bag.ContainsKey(freeSlot)) freeSlot++;
-                bag.Add(freeSlot, stone with { Slot = freeSlot });
+                if (!TryAddPropToBag(bag, stone, out _)) return MissingGemMaterial;
+                if (currency == 1) Gp -= cost;
+                else Mb -= cost;
                 var stones = oldStones.ToDictionary();
                 stones.Remove(pos);
                 Storages[storage][cardSlot] = card with { SocketedGems = stones };
@@ -119,7 +119,7 @@ internal sealed partial class PlayerStore
                 var materials = bag.Where(x => SocketGemCatalog.Find(x.Value)?.Sid == inputSid)
                     .OrderBy(x => x.Key).ToArray();
                 var materialCount = count * SocketGemCatalog.SynthesisMaterialCount;
-                if (materials.Sum(x => (long)GetItemCountForConsume(x.Value)) < materialCount)
+                if (materials.Sum(x => Math.Min(GetItemCountForConsume(x.Value), materialCount)) < materialCount)
                     return "msgbox_common_blueprint_clew_03";
                 var goldPrice = count * SocketGemCatalog.SynthesisGoldPrice;
                 if (Gp < goldPrice) return MissingGemMaterial;
@@ -128,40 +128,37 @@ internal sealed partial class PlayerStore
                 // Stage the whole operation before writing either the inventory or the balance.
                 var remaining = materialCount;
                 var bound = false;
-                var consumed = new List<(int Slot, InventoryItem Item, int Count)>();
+                var consumed = new List<(int Slot, int Count)>();
                 foreach (var (slot, item) in materials)
                 {
-                    var take = Math.Min(remaining, GetItemCountForConsume(item));
+                    var take = (int)Math.Min(remaining, GetItemCountForConsume(item));
                     if (take <= 0) continue;
-                    consumed.Add((slot, item, take));
+                    consumed.Add((slot, take));
                     bound |= item.IsBind is "Y" or "true";
                     remaining -= take;
                     if (remaining == 0) break;
                 }
 
-                var resultStack = bag.OrderBy(x => x.Key).FirstOrDefault(x => x.Value.Sid == definition.Sid &&
-                    SocketGemCatalog.Find(x.Value)?.Sid == definition.Sid &&
-                    (x.Value.IsBind is "Y" or "true") == bound && GetItemCountForConsume(x.Value) <= int.MaxValue - count);
-                foreach (var (slot, item, take) in consumed) ConsumeGemStack(bag, slot, item, take);
+                var gem = new InventoryItem
+                {
+                    Resource = definition.Resource,
+                    Subtype = definition.Subtype,
+                    SubType = definition.Subtype,
+                    Grade = definition.Grade,
+                    Sid = definition.Sid,
+                    Type = GemStorage,
+                    Quantity = count,
+                    Unit = count,
+                    UnitType = 1,
+                    Display = definition.Display,
+                    Description = definition.Description,
+                    Attributes = SocketGemCatalog.GetAttributes(definition),
+                    IsBind = bound ? "Y" : "N"
+                };
+                if (!TryAddPropToBag(bag, gem, out var result)) return InvalidGemAction;
+                foreach (var (slot, take) in consumed) ConsumeGemStack(bag, slot, bag[slot], take);
                 Gp -= goldPrice;
-
-                if (resultStack.Value is { } existing)
-                {
-                    var newCount = GetItemCountForConsume(existing) + count;
-                    output = existing with { Quantity = newCount, Unit = newCount, UnitType = 1 };
-                    bag[resultStack.Key] = output;
-                }
-                else
-                {
-                    var slot = 1;
-                    while (bag.ContainsKey(slot)) slot++;
-                    AddItem(GemStorage, slot, definition.Resource, SocketGemCatalog.Gem, definition.Grade, definition.Sid,
-                        (int)ShopItemDatabase.ItemType.Item, count, subType: SocketGemCatalog.Gem,
-                        display: definition.Display, description: definition.Description,
-                        attributes: SocketGemCatalog.GetAttributes(definition));
-                    output = bag[slot] with { IsBind = bound ? "Y" : "N" };
-                    bag[slot] = output;
-                }
+                output = bag[result.Slot];
                 return null;
             }
         }

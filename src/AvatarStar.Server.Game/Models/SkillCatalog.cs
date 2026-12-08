@@ -81,6 +81,9 @@ internal static class SkillCatalog
     /// <summary>Highest number of points a single skill can hold.</summary>
     public const int MaxSkillLevel = 5;
 
+    // 76 is the Wolf King card's hero skill. Keep its definition for tooltip lookup.
+    internal static bool IsInvestable(int skillId) => skillId != 76;
+
     /// <summary>Constant `resetMaxLevel` reported to the client.</summary>
     public const int ResetMaxLevel = 3;
 
@@ -129,15 +132,15 @@ internal static class SkillCatalog
 
     private static readonly SkillDefinition[] BiochemicalSkills =
     [
-        new(38, "id_datalist_shengmingchuandao", "conduction", IsActive: true, MaxDisplayLevel: 1, Cooldowns: [20f], BuffId: 61),
+        new(38, "id_datalist_shengmingchuandao", "conduction", IsActive: true, MaxDisplayLevel: 1, Cooldowns: [10f, 8f, 6f, 4f, 2f], BuffId: 61),
         new(39, "id_datalist_shengmingchouqu", "suckblood", IsActive: false, MaxDisplayLevel: 1, BuffId: 72),
         new(40, "id_datalist_wenyichuanbo", "plague", IsActive: false, MaxDisplayLevel: 1, BuffId: 71),
         new(41, "id_datalist_duqidan", "gasbomb", IsActive: false, MaxDisplayLevel: 1, BuffId: 70),
-        new(42, "id_datalist_guojifanying", "overreaction", IsActive: true, MaxDisplayLevel: 1, Cooldowns: [20f], BuffId: 68)
+        new(42, "id_datalist_guojifanying", "overreaction", IsActive: true, MaxDisplayLevel: 1, Cooldowns: [30f, 28f, 26f, 23f, 20f], BuffId: 68)
     ];
 
-    // Ordered as observed: diamond (2), ticket (4), gold (1).
-    private static readonly SkillResetCost[] GuardianResetCosts = [new(2, 0), new(4, 0), new(1, 0)];
+    // Guardian's captured list displays gold, ticket, then diamond.
+    private static readonly SkillResetCost[] GuardianResetCosts = [new(1, 500), new(4, 0), new(2, 0)];
     private static readonly SkillResetCost[] HeavyResetCosts = [new(2, 1), new(4, 0), new(1, 500)];
     private static readonly SkillResetCost[] AssaultResetCosts = [new(2, 2), new(4, 0), new(1, 1000)];
     private static readonly SkillResetCost[] BiochemicalResetCosts = [new(2, 1), new(4, 0), new(1, 500)];

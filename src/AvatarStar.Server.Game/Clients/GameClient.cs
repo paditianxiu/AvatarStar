@@ -315,6 +315,7 @@ internal partial class GameClient : Client, IDisconnectAwareClient
 
     private void ResetLobbySessionContext()
     {
+        StopOnlinePrizeSession();
         _practiceRoomManager.UnregisterGameClient(_activeRoleId, this);
         _activeRoleId = 0;
         _activeRoleExtra = string.Empty;
@@ -761,6 +762,7 @@ internal partial class GameClient : Client, IDisconnectAwareClient
                 _activeRoleExtra = extra;
                 _lobbyRoomListReady = false;
                 _practiceRoomManager.RegisterGameClient(roleId, this);
+                if (_accountDataLoaded) StartOnlinePrizeSession(_playerStore.GetOrCreate((int)roleId));
 
                 using var writer = new PacketWriter();
                 writer.WriteByte(1);          // packetId
@@ -976,6 +978,7 @@ internal partial class GameClient : Client, IDisconnectAwareClient
 
     public void OnClientDisconnected()
     {
+        StopOnlinePrizeSession();
         if (_accountDataLoaded)
         {
             try

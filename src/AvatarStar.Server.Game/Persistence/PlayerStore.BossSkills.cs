@@ -37,14 +37,14 @@ internal sealed partial class PlayerStore
             }
         }
 
-        public (BossMastery Mastery, int CommonBooks, int MapBooks) GetBossMasteryPanel(BossSkillDefinition skill)
+        public (BossMastery Mastery, long CommonBooks, long MapBooks) GetBossMasteryPanel(BossSkillDefinition skill)
         {
             lock (_stateLock)
                 return (GetBossMastery(skill.MapId), CountMasteryBooks(BossSkillCatalog.CommonBookResource),
                     CountMasteryBooks(skill.BookResource));
         }
 
-        private int CountMasteryBooks(string resource) => GetStorageResourceCount(MasteryBookStorage, resource);
+        private long CountMasteryBooks(string resource) => GetStorageResourceCount(MasteryBookStorage, resource);
 
         public bool TryChangeBossMastery(BossSkillDefinition skill, int state)
         {

@@ -69,7 +69,11 @@ internal partial class PlayerStore
                         if (storageType is 5 or 6 && (item.SocketedGems ?? mirror?.SocketedGems) is { } sockets)
                         {
                             foreach (var stone in sockets.Values)
-                                ReturnSalvagedSocket(stone, grants);
+                            {
+                                if (TryReturnSalvagedSocket(stone, grants)) continue;
+                                RestoreRewardGrantSnapshot(snapshot);
+                                return new(0, distinct.Length, RewardFailed, []);
+                            }
                         }
                     }
                 }
@@ -77,10 +81,10 @@ internal partial class PlayerStore
                 foreach (var (slot, item, consumeOne, mirror) in selected)
                 {
                     var slots = Storages[storageType];
-                    var count = consumeOne ? GetItemCountForConsume(item) : 1;
+                    var count = consumeOne ? GetItemCountForConsume(slots[slot]) : 1;
                     if (count > 1)
                     {
-                        slots[slot] = WithConsumedCount(item, count - 1);
+                        slots[slot] = WithConsumedCount(slots[slot], count - 1);
                         continue;
                     }
 
@@ -179,14 +183,13 @@ internal partial class PlayerStore
             return true;
         }
 
-        private void ReturnSalvagedSocket(InventoryItem stone, List<DecompositionMaterial> grants)
+        private bool TryReturnSalvagedSocket(InventoryItem stone, List<DecompositionMaterial> grants)
         {
             if (!Storages.TryGetValue(3, out var props))
                 Storages[3] = props = new();
-            var slot = 1;
-            while (props.ContainsKey(slot)) slot++;
-            props.Add(slot, stone with { Pid = (NextPid++).ToString(System.Globalization.CultureInfo.InvariantCulture), Slot = slot });
+            if (!TryAddPropToBag(props, stone with { Pid = string.Empty }, out _)) return false;
             grants.Add(new(stone.Resource, stone.Sid, stone.Type, stone.Subtype, stone.Grade, 1));
+            return true;
         }
     }
 }

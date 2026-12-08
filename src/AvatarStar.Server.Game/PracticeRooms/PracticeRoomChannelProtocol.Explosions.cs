@@ -104,6 +104,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         // independently of the time it takes to send the animation to peers.
         var relay = _practiceRoomManager.BroadcastGameShootAsync(room.RoomId, this, shot);
         _ = RunDelayedExplosionAsync(pending);
+        await CloseOpenSkillAbilitiesAsync("packet106-projectile", 15);
         var sent = await relay;
         Log.Information("Channel packet106 <- {Remote}: armed projectile uid={Uid} slot={Slot} resource={Resource} peers={Peers}",
             _remoteLabel, shot.Uid, item.Slot, item.Resource, sent);
@@ -383,18 +384,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             false, blast.Impact, "push-only");
         await SendGameActorVitalsAsync(blast.VictimUid, vitals);
         if (vitals.ShieldSeconds > 0f)
-        {
-            using var shield = new PacketWriter();
-            shield.WriteShort(162);
-            shield.WriteShort(0x0001);
-            shield.WriteShort(0x0380);
-            shield.WriteByte(blast.VictimUid);
-            shield.WriteByte(blast.VictimUid);
-            shield.WriteByte(8); // Defense shield ability from the captured shield-open frame.
-            shield.WriteByte(0);
-            shield.WriteFloat(vitals.ShieldSeconds);
-            await SendPacketAsync(shield);
-        }
+            await SendProfessionShieldEffectAsync(blast.VictimUid, blast.VictimUid, vitals.ShieldSeconds);
     }
 
     private static short ToGameShieldWord(int shield) => unchecked((short)Math.Clamp(shield, 0, ushort.MaxValue));

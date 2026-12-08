@@ -1025,7 +1025,7 @@ internal partial class GameClient
             unit: prize.Unit);
     }
 
-    private static int GetBoxResourceCount(
+    private static long GetBoxResourceCount(
         PlayerStore.PlayerState player,
         BoxCategoryRule mainCategory,
         bool key)
@@ -1581,42 +1581,22 @@ internal partial class GameClient
             "gestures = {}";
     }
 
-    /// <summary>
-    /// Applies the client `skill_adjust` payload, e.g. "0,1;3,1;": one "&lt;skillId&gt;,&lt;delta&gt;;"
-    /// entry per changed skill (delta may be negative). Levels are clamped to the legal range
-    /// and the total invested points can never exceed the points the character has earned.
-    /// </summary>
-    private static void ApplySkillAdjustments(string? adjustSkills, PlayerStore.PlayerState player, int occupation)
+    internal static bool ApplySkillAdjustments(string? adjustSkills, PlayerStore.PlayerState player)
     {
-        if (string.IsNullOrWhiteSpace(adjustSkills))
-        {
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(adjustSkills)) return false;
 
-        var validSkillIds = new HashSet<int>();
-        foreach (var definition in SkillCatalog.GetSkills(occupation))
-        {
-            validSkillIds.Add(definition.Id);
-        }
-
+        // Confirm sends positive deltas. The minus button only undoes unconfirmed points.
+        var upgrades = new Dictionary<int, int>();
         foreach (var entry in adjustSkills.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = entry.Split(',', StringSplitOptions.TrimEntries);
             if (parts.Length != 2 ||
                 !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var skillId) ||
                 !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var delta) ||
-                !validSkillIds.Contains(skillId))
-            {
-                continue;
-            }
-
-            var current = player.GetSkillLevel(skillId);
-            var desired = Math.Clamp(current + delta, 0, SkillCatalog.MaxSkillLevel);
-
-            // Never let the total invested points exceed the points the character has earned.
-            var affordableDelta = Math.Min(desired - current, player.GetLeftSkillPoints());
-            player.SetSkillLevel(skillId, current + affordableDelta);
+                !upgrades.TryAdd(skillId, delta)) return false;
         }
+
+        return player.TryUpgradeProfessionSkills(upgrades);
     }
 
     /// <summary>
@@ -2011,9 +1991,9 @@ internal partial class GameClient
             {
                 var player = GetActivePlayerStateOrDefault();
                 if (player.Character.Occupation == 4) player.EnsureStarterInventory();
-                var occupation = Math.Clamp(player.Character.Occupation, 0, 4);
-                ApplySkillAdjustments(rpcArgs.GetValueOrDefault("adjustSkills"), player, occupation);
-                writer.WriteString("ok = 1");
+                var ok = ApplySkillAdjustments(rpcArgs.GetValueOrDefault("adjustSkills"), player);
+                if (ok) await SaveActiveAccountAsync();
+                writer.WriteString(ok ? "ok = 1" : "ok = 0");
                 await SendAsync(writer);
                 return;
             }
@@ -2025,10 +2005,25 @@ internal partial class GameClient
             case "boss_skill_activate":
                 await ActivateBossSkillAsync(writer, rpcArgs);
                 return;
-            case "tip_sys_skill" when ResolveBossSkillTipPayload(GetIntArg(rpcArgs, "sid", 0)) is { } bossTip:
-                writer.WriteString(bossTip);
+            case "tip_sys_skill":
+            {
+                var sid = GetIntArg(rpcArgs, "sid", -1);
+                var player = GetActivePlayerStateOrDefault();
+                var level = GetIntArg(rpcArgs, "level", player.GetSkillLevel(sid));
+                writer.WriteString(ResolveBossSkillTipPayload(sid) ?? BuildProfessionSkillTip(sid, level));
                 await SendAsync(writer);
                 return;
+            }
+            case "tip_player_skill":
+            {
+                var player = GetActivePlayerStateOrDefault();
+                var pid = rpcArgs.GetValueOrDefault("pid");
+                var item = player.GetGameLoadoutItems().FirstOrDefault(item => item.ItemType == (byte)ShopItemDatabase.ItemType.Skill &&
+                    (item.ItemId.ToString(CultureInfo.InvariantCulture) == pid || item.Resource.Equals(pid, StringComparison.OrdinalIgnoreCase)));
+                writer.WriteString(item is null ? "error=nil" : BuildProfessionSkillTip(item.SkillId, item.SkillLevel, isEquipped: true));
+                await SendAsync(writer);
+                return;
+            }
             case "proficient_local_info":
             case "rpc_get_area":
                 writer.WriteString(BuildMasteryArea(GetActivePlayerStateOrDefault()));
@@ -2053,12 +2048,12 @@ internal partial class GameClient
                 var player = GetActivePlayerStateOrDefault();
                 if (player.Character.Occupation == 4) player.EnsureStarterInventory();
                 var occupation = Math.Clamp(player.Character.Occupation, 0, 4);
-                var definitions = SkillCatalog.GetSkills(occupation);
+                var definitions = SkillCatalog.GetSkills(occupation).Where(skill => SkillCatalog.IsInvestable(skill.Id)).ToArray();
 
                 var bossSkills = GetUnlockedBossSkillEntries(player);
-                var skills = new object[definitions.Count + bossSkills.Length];
-                bossSkills.CopyTo(skills, definitions.Count);
-                for (var i = 0; i < definitions.Count; i++)
+                var skills = new object[definitions.Length + bossSkills.Length];
+                bossSkills.CopyTo(skills, definitions.Length);
+                for (var i = 0; i < definitions.Length; i++)
                 {
                     var definition = definitions[i];
                     var level = player.GetSkillLevel(definition.Id);
@@ -2475,13 +2470,29 @@ internal partial class GameClient
                 return;
             }
 
+            case "player_ol_prize":
+            {
+                var player = GetOnlinePrizePlayer();
+                writer.WriteString(BuildOnlinePrizeLua(player?.GetOnlinePrizeSnapshot(DateTimeOffset.UtcNow) ?? new()));
+                await SendAsync(writer);
+                return;
+            }
+
+            case "player_ol_get_prize":
+                await HandleOnlinePrizeClaimAsync(writer);
+                return;
+
             case "player_detail":
             {
                 var p = GetActivePlayerStateOrDefault();
                 var c = p.Character;
                 var now = DateTime.Now;
                 var isCheckinToday = p.HasCheckedInToday(now);
-                var nowSeconds = DateTimeOffset.Now.ToUnixTimeSeconds();
+                var utcNow = DateTimeOffset.UtcNow;
+                var nowSeconds = utcNow.ToUnixTimeSeconds();
+                var onlinePlayer = GetOnlinePrizePlayer();
+                var (onlineSeconds, onlinePrizeClaimed) = GetOnlinePrizeClientTime(onlinePlayer?.GetOnlinePrizeSnapshot(utcNow) ?? new());
+                var expBar = p.GetOnlinePrizeExpBar();
 
                 // Keep player_detail compatible with both lobbyMain_d.lua and personalInfo_d.lua.
                 // - lobbyMain needs money/vip/buffs/online/checkin/etc
@@ -2520,8 +2531,9 @@ internal partial class GameClient
                     $"  tb = {p.Tb},",
                     $"  tk = {p.Tb},",
                     "  tutorial = 0,",
-                    "  exp = 0,",
-                    "  expNextLevel = 100,",
+                    $"  exp = {expBar.Current},",
+                    $"  expNextLevel = {expBar.Next},",
+                    $"  totalExp = {p.TotalExp},",
                     "  newMail = false,",
                     "  isOpenPet = \"N\",",
                     "  isInGuild = \"N\",",
@@ -2561,9 +2573,9 @@ internal partial class GameClient
                     "  endNoSpeakTime = 0,",
                     "  silencedReason = \"\",",
                     "  leftpoints = nil,",
-                    "  onlineEndTime = nil,",
-                    "  timeOnline = 0,",
-                    "  isGetPrize = false,",
+                    $"  onlineEndTime = {{{string.Join(',', OnlinePrize.Thresholds)}}},",
+                    $"  timeOnline = {onlineSeconds},",
+                    $"  isGetPrize = {(onlinePrizeClaimed ? "true" : "false")},",
                     $"  avatarId = {avatarModelIdNum},",
                     $"  avatarPid = {avatarPidNum},",
                     $"  avatarSysId = {LuaEscape(avatarSysId)},",
@@ -2611,6 +2623,7 @@ internal partial class GameClient
                 }
 
                 var c = p.Character;
+                var expBar = p.GetOnlinePrizeExpBar();
                 var equippedAvatar = p.GetEquippedAvatarItem();
                 var equipAvatar = equippedAvatar?.Avatar ?? c.EquipAvatar;
                 var equipAvatarLua = LuaSerializer.Serialize(equipAvatar);
@@ -2656,8 +2669,9 @@ internal partial class GameClient
                     "  sword = 0,",
                     "  mvp = 0,",
                     "  rankPoint = 0,",
-                    "  expCurrentLevelOffset = 0,",
-                    "  expNextLevelOffset = 100,",
+                    $"  expCurrentLevelOffset = {expBar.Current},",
+                    $"  expNextLevelOffset = {expBar.Next},",
+                    $"  totalExp = {p.TotalExp},",
                     "  cureQuantity = 0,",
                     $"  cureQuantity_p = {Attribute("cureQuantity")},",
                     $"  cureQuantity_v = {Attribute("cureQuantity")},",
@@ -2907,24 +2921,9 @@ internal partial class GameClient
                 var player = GetActivePlayerStateOrDefault();
                 // The client sends the chosen currency id as `t`; older builds name it `currency`.
                 var currency = GetIntArg(rpcArgs, "currency", GetIntArg(rpcArgs, "t", 0));
-                var occupation = Math.Clamp(player.Character.Occupation, 0, 4);
-                var cost = SkillCatalog.GetResetCosts(occupation)
-                    .FirstOrDefault(entry => entry.Currency == currency)?.Cost ?? -1;
-                var spentPoints = player.GetSpentSkillPoints();
-                var ok = cost >= 0 &&
-                         spentPoints > 0 &&
-                         player.TrySpendCurrency(currency, cost);
-                if (ok)
-                {
-                    player.ResetSkillLevels();
-                }
-
-                Log.Debug(
-                    "skill_reset: currency={Currency} cost={Cost} spent={Spent} ok={Ok}",
-                    currency,
-                    cost,
-                    spentPoints,
-                    ok);
+                var ok = player.TryResetProfessionSkills(currency);
+                if (ok) await SaveActiveAccountAsync();
+                Log.Debug("skill_reset: currency={Currency} ok={Ok}", currency, ok);
                 writer.WriteString(ok
                     ? $"ok = 1\ngp = {player.Gp}\nmb = {player.Mb}\ntb = {player.Tb}"
                     : "ok = 0");
@@ -3049,7 +3048,7 @@ internal partial class GameClient
                 var player = GetActivePlayerStateOrDefault();
                 var rewards = new List<BoxPrizeRule>();
 
-                string ResolveBoxOpenMaterialErrorKey(int boxCount, int keyCount, int needCount)
+                string ResolveBoxOpenMaterialErrorKey(long boxCount, long keyCount, int needCount)
                 {
                     if (keyCount < needCount)
                     {

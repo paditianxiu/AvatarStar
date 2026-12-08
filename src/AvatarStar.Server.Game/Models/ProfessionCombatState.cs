@@ -7,6 +7,7 @@ internal sealed class ProfessionCombatState
     private static readonly int[] GasBombTick = [100, 140, 180, 220, 260];
     private static readonly int[] GasBombChance = [20, 25, 30, 35, 40];
     private static readonly int[] LifeDrainPercent = [18, 26, 34, 42, 50];
+    private static readonly int[] OverreactionHealthPercent = [32, 49, 66, 83, 100];
     private static readonly int[] ConductionHealPercent = [80, 98, 116, 134, 152];
     private static readonly int[] ConductionIncomingHealPercent = [45, 58, 71, 84, 100];
     private static readonly int[] ConverterDamagePercent = [11, 13, 15, 18, 21];
@@ -59,6 +60,8 @@ internal sealed class ProfessionCombatState
         var reduced = damage * (100 - AtLevel(PoisonPierceChance, PoisonPierceLevel)) / 100;
         return PoisonResistanceUntil > now ? reduced * 70 / 100 : reduced;
     }
+    internal int OverreactionBonusHealth { get; set; }
+    internal long OverreactionUntil { get; set; }
     internal int ConductionLevel { get; set; }
     internal long ConductionUntil { get; set; }
     internal long NextRecoveryAt { get; set; }
@@ -66,6 +69,10 @@ internal sealed class ProfessionCombatState
     internal int PetHealTicksLeft { get; set; }
     internal long NextPetHealAt { get; set; }
     internal long PetHealReadyAt { get; set; }
+
+    internal static int ResolveOverreactionBonus(int baseMaxHealth, int level) =>
+        (int)Math.Clamp((baseMaxHealth * (long)AtLevel(OverreactionHealthPercent, level) + 50) / 100,
+            0L, Math.Max(0, ushort.MaxValue - baseMaxHealth));
 
     internal int ResolveLifeDrain(int damage) => (int)((long)damage * AtLevel(LifeDrainPercent, LifeDrainLevel) / 100);
     internal int ResolveConductionHeal(int cost) => (int)((long)cost * AtLevel(ConductionHealPercent, ConductionLevel) / 100);
@@ -84,12 +91,13 @@ internal sealed class ProfessionCombatState
     internal static (float Interval, float Spread) TuneMachineGun(float interval, float spread, int level) =>
         (interval / (1 + AtLevel(MachineGunRateBonus, level)), spread * (1 + AtLevel(MachineGunSpreadPenalty, level)));
 
-    internal int ApplyCritical(int damage, float rate, float multiplier, double roll)
+    internal int ApplyCritical(int damage, float rate, float multiplier, double roll, byte weaponSubtype)
     {
-        rate = Math.Clamp(rate + AtLevel(CriticalRateBonus, FatalShotLevel), 0f, 1f);
+        var fatalShotLevel = weaponSubtype == 2 ? FatalShotLevel : 0;
+        rate = Math.Clamp(rate + AtLevel(CriticalRateBonus, fatalShotLevel), 0f, 1f);
         if (roll >= rate) return damage;
 
-        multiplier = Math.Clamp(multiplier + AtLevel(CriticalDamageBonus, FatalShotLevel), 1f, 10f);
+        multiplier = Math.Clamp(multiplier + AtLevel(CriticalDamageBonus, fatalShotLevel), 1f, 10f);
         return Math.Max(1, (int)MathF.Round(damage * multiplier, MidpointRounding.AwayFromZero));
     }
 
@@ -123,6 +131,8 @@ internal sealed class ProfessionCombatState
         ShieldMaxHealth = 0;
         ShieldUntil = 0;
         ConductionUntil = 0;
+        OverreactionBonusHealth = 0;
+        OverreactionUntil = 0;
         NextRecoveryAt = 0;
         PetHealTicksLeft = 0;
         NextPetHealAt = 0;

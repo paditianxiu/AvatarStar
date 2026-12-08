@@ -7,6 +7,7 @@ internal sealed partial class PracticeRoomManager
 {
     internal sealed class SamuraiCombatBatch
     {
+        public List<(byte Uid, GameActorVitals Vitals)> OverreactionExpired { get; } = [];
         internal long Generation { get; set; }
         internal GameMatchResult? MatchResult { get; set; }
         public List<GameDamageAction> Damage { get; } = [];
@@ -126,7 +127,7 @@ internal sealed partial class PracticeRoomManager
         {
             damage = attacker.Samurai.WeaponDamage(damage, now);
             if (hitRule is { } rule)
-                damage = attacker.Profession.ApplyCritical(damage, rule.CriticalRate, rule.CriticalMultiplier, Random.Shared.NextDouble());
+                damage = attacker.Profession.ApplyCritical(damage, rule.CriticalRate, rule.CriticalMultiplier, Random.Shared.NextDouble(), rule.WeaponSubtype);
             damage = PlayerStore.ApplyArmorToDamage(damage, victim.Armor, attacker.ArmorPenetration);
         }
         if (weapon && attacker != victim && attacker.Boss.SkillId == BossSkillCatalog.HellFire && IsBossLowHealth(attacker))
@@ -251,6 +252,8 @@ internal sealed partial class PracticeRoomManager
                 }
                 foreach (var push in batch.NativeBlastPushes.Where(p => p.VictimUid == uid))
                     await target.SendBlastPushOnlyAsync(roomId, push);
+                foreach (var (expiredUid, vitals) in batch.OverreactionExpired)
+                    await target.SendProfessionOverreactionAsync(expiredUid, vitals, active: false);
                 foreach (var heal in batch.Healing)
                     await target.SendGameActorVitalsAsync(heal.HealedUid, heal.Vitals);
                 foreach (var buff in batch.BossBuffs) await target.SendBossBuffAsync(buff);

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -50,7 +51,6 @@ internal sealed partial class PracticeRoomChannelProtocol
     // Relaying the Trap frame for every placement made the client spawn the beacon as a mine.
     private const short GameSkillCastRequestPacketId = 152;
     private const short GameSkillCastBroadcastPacketId = 185;
-    private const byte GameSkillCastBroadcastDefaultKind = 1;
     private const int GameSkillCastBroadcastTrailingBytes = 7;
     // In-game ability state. Packet 155 (`0x9B 00 <uid> 00 00 00 <abilityId> 00`) carries only the
     // ability ("buff") id, and it is the state CLOSE, not the state open. The retail capture pairs
@@ -1246,7 +1246,7 @@ internal sealed partial class PracticeRoomChannelProtocol
                 await HandlePacket136GameSkillActivateAsync(reader);
                 break;
             case ChannelState.InGame when packetId == 151:
-                _pendingProfessionDevice?.TryReport(reader.RemainingSpan, Environment.TickCount64);
+                HandlePlacedProfessionDeviceReport(reader.RemainingSpan);
                 break;
             case ChannelState.InGame when packetId == GameSkillCastRequestPacketId:
                 await HandlePacket152GameSkillCastAsync(reader);
@@ -2025,7 +2025,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         StopGameMatchTimerLoop();
         StopHealingBeaconLoops();
         _professionSkillCasts.Clear();
-        _pendingProfessionDevice = null;
+        _pendingProfessionDevices.Clear();
     }
 
     private async Task HandlePacket6RoomChangeOptionAsync(PacketReader reader)
@@ -2344,7 +2344,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         StopGameMatchTimerLoop();
         StopHealingBeaconLoops();
         _professionSkillCasts.Clear();
-        _pendingProfessionDevice = null;
+        _pendingProfessionDevices.Clear();
 
         if (!UseLegacyHotbarBootstrapSequence)
         {
@@ -3553,8 +3553,16 @@ internal sealed partial class PracticeRoomChannelProtocol
         var slotSummary = DescribeGameEquipmentSlot(room, slot);
         var definition = ResolveGameEquipmentSkillDefinition(room, slot);
         var skillLevel = ResolveGameEquipmentSkillLevel(room, slot);
-        if (definition is not { IsActive: true } || definition.Id == SamuraiSkills.Counter || skillLevel <= 0) return;
+        if (definition is null || definition.Id == SamuraiSkills.Counter || skillLevel <= 0) return;
         var skillId = definition.Id;
+        if (!definition.IsActive)
+        {
+            // The captured passive slot announcements initialize the owner's HUD.
+            if (skillId is not (5 or 6 or 8 or 39)) return;
+            await SendPacket160GameSkillActivateAsync(_localGameUid, slot, "packet136-passive");
+            await SendPacket162SkillEffectOpenAsync(skillId, slot, definition.BuffId, skillLevel, "packet136-passive");
+            return;
+        }
 
         if (SamuraiSkills.IsSamurai(skillId))
         {
@@ -3571,11 +3579,29 @@ internal sealed partial class PracticeRoomChannelProtocol
 
         if (!_professionSkillCasts.TryActivate(definition, skillLevel, slot, Environment.TickCount64)) return;
 
-        // Packet155 closes ability states, so whatever the previous quick slot left open is closed
-        // first, exactly like the retail server (its packet155 for the old ability id arrives right
-        // before the packet160 acknowledgement of the new slot).
-        var closedAbilityCount = await CloseOpenSkillAbilitiesAsync("packet136");
-        await SendPacket160GameSkillActivateAsync(_localGameUid, slot, "packet136-local");
+        var closedAbilityCount = skillId == 11 ? await CloseOpenSkillAbilitiesAsync("packet136-sprint", 15) : 0;
+        await SendPacket160GameSkillActivateAsync(_localGameUid, slot, "packet136-local",
+            hasSlotEffect: skillId is not (4 or 11 or 42));
+        if (skillId == 1)
+        {
+            var grants = _practiceRoomManager.ApplyProfessionShield(room.RoomId, _localGameUid, skillLevel,
+                definition.ResolveDistance(skillLevel));
+            await _practiceRoomManager.BroadcastProfessionShieldAsync(room.RoomId, this, _localGameUid, slot, skillLevel, grants);
+            return;
+        }
+        if (skillId == 4)
+        {
+            await _practiceRoomManager.BroadcastProfessionHasteAsync(room.RoomId, this, _localGameUid, slot, skillLevel,
+                definition.ResolveDistance(skillLevel));
+            return;
+        }
+        if (skillId == 42)
+        {
+            await _practiceRoomManager.ApplyProfessionOverreactionAsync(room.RoomId, this, _localGameUid, slot, skillLevel);
+            return;
+        }
+        var conduction = skillId == 38 ? _practiceRoomManager.ApplyLifeConduction(room.RoomId, _localGameUid, 8f) : null;
+        if (skillId == 38 && conduction is null) return;
         var buffId = definition.BuffId;
         var effectOpenSent = await SendPacket162SkillEffectOpenAsync(definition.Id, slot, buffId, skillLevel, "packet136-local");
         // The packet162 frame carries the ability parameters and is what opens the ability on the
@@ -3586,7 +3612,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         // until the match ends, so closing them on the next press would end an effect the retail
         // server keeps running.
         var abilityOpened = effectOpenSent && buffId >= 0;
-        if (abilityOpened && SkillAbilityReplacedOnNextActivation(definition.Id))
+        if (abilityOpened && SkillAbilityUsesExplicitClose(definition.Id))
         {
             _openSkillAbilityIds.Add((byte)buffId);
         }
@@ -3632,6 +3658,8 @@ internal sealed partial class PracticeRoomChannelProtocol
         if (definition is not null)
         {
             await ApplyGameSkillActivationEffectAsync(room, definition.Id, slot, skillLevel, "packet136-effect");
+            if (conduction is not null && room is not null)
+                await _practiceRoomManager.BroadcastSamuraiCombatAsync(room.RoomId, conduction);
         }
         else
         {
@@ -3673,16 +3701,14 @@ internal sealed partial class PracticeRoomChannelProtocol
             _ = reader.TryReadFixedBytes(payload.Length, out _);
         }
 
-        if (payload.Length == 0)
+        if (payload.Length != 14 || payload[0] != 1)
         {
-            Log.Warning(
-                "Channel packet152 <- {Remote}: malformed skill cast payloadBytes=0",
-                _remoteLabel);
+            Log.Debug("Channel packet152 <- {Remote}: malformed skill cast bytes={Bytes}", _remoteLabel, payload.Length);
             return;
         }
 
         var room = _currentGameRoom;
-        var castSlot = ResolveGameSkillCastSlot(payload);
+        var castSlot = payload[1];
         var slotSummary = room is null
             ? "no-active-room"
             : DescribeGameEquipmentSlot(room, castSlot);
@@ -3696,14 +3722,17 @@ internal sealed partial class PracticeRoomChannelProtocol
             !_practiceRoomManager.CanCastProfessionSkill(room.RoomId, _localGameUid) ||
             !_professionSkillCasts.TryRelease(definition.Id, castSlot, Environment.TickCount64)) return;
 
-        var device = new PlacedProfessionDevice(new System.Numerics.Vector3(position.X, position.Y, position.Z), Environment.TickCount64);
-        _pendingProfessionDevice = device;
+        var now = Environment.TickCount64;
+        foreach (var pending in _pendingProfessionDevices.Values.Where(device => device.IsReportExpired(now)).ToArray())
+            _pendingProfessionDevices.TryRemove(pending.Id, out _);
+        var device = new PlacedProfessionDevice(room.AllocateProfessionDeviceId(), new(position.X, position.Y, position.Z), now);
+        _pendingProfessionDevices[device.Id] = device;
 
         var castBuffId = definition.BuffId;
         var castSkillId = definition.Id;
         var castSkillLevel = ResolveGameEquipmentSkillLevel(room, castSlot);
         var broadcastCount = await _practiceRoomManager.BroadcastGameSkillCastAsync(
-            room.RoomId, _localGameUid, payload, castSkillId, castSkillLevel, "packet152");
+            room.RoomId, _localGameUid, device.Id, payload, castSkillId, castSkillLevel, "packet152");
         if (castSkillId == GuardianHealingBeaconSkillId)
         {
             // The device pulses where it landed, not where the caster stands, so the landing
@@ -3732,21 +3761,19 @@ internal sealed partial class PracticeRoomChannelProtocol
             broadcastCount);
     }
 
-    /// <summary>
-    /// The client packet152 cast payload starts with a marker byte followed by the quick-slot it
-    /// belongs to, so the slot can be logged (and resolved against the packet103 equipment block).
-    /// </summary>
-    private static byte ResolveGameSkillCastSlot(byte[] payload)
+    private void HandlePlacedProfessionDeviceReport(ReadOnlySpan<byte> payload)
     {
-        return payload.Length >= 2 ? payload[1] : payload[0];
+        if (payload.Length != 11 || !_pendingProfessionDevices.TryGetValue(payload[0], out var device)) return;
+        if (!device.TryReport(payload, Environment.TickCount64)) return;
+        _pendingProfessionDevices.TryRemove(device.Id, out _);
+        Log.Information("Profession device landed uid={Uid} deviceId={DeviceId} position={Position}",
+            _localGameUid, device.Id, device.Position);
     }
 
     /// <summary>
-    /// Whether the retail server closes the ability a packet162 frame opened as soon as another
-    /// quick slot is activated. The capture only shows that for Stealth and Deadly Sprint; every
-    /// other frame stays open until the player leaves the match.
+    /// Whether the ability takes an explicit SC155 when it is interrupted.
     /// </summary>
-    private static bool SkillAbilityReplacedOnNextActivation(int skillId)
+    private static bool SkillAbilityUsesExplicitClose(int skillId)
     {
         return CapturedSkillEffectFrames.TryGetValue(skillId, out var captured) && captured.ClosedOnReplace;
     }
@@ -3773,15 +3800,15 @@ internal sealed partial class PracticeRoomChannelProtocol
     /// retail server sends it when another quick slot is activated (and, at match end, for every
     /// ability still open), so this is what actually ends a self-buff such as Stealth or Sprint.
     /// </summary>
-    private async Task<int> CloseOpenSkillAbilitiesAsync(string trigger)
+    private async Task<int> CloseOpenSkillAbilitiesAsync(string trigger, byte? onlyAbilityId = null)
     {
         if (_openSkillAbilityIds.Count == 0)
         {
             return 0;
         }
 
-        var abilityIds = _openSkillAbilityIds.ToArray();
-        _openSkillAbilityIds.Clear();
+        var abilityIds = _openSkillAbilityIds.Where(id => onlyAbilityId is null || id == onlyAbilityId).ToArray();
+        foreach (var id in abilityIds) _openSkillAbilityIds.Remove(id);
         foreach (var abilityId in abilityIds)
         {
             await SendPacket155SkillCastStateAsync(_localGameUid, abilityId, trigger + "-close");
@@ -4527,6 +4554,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         }
 
         RecordAcceptedWeaponShot(_currentGameRoom, weaponItem);
+        await CloseOpenSkillAbilitiesAsync("packet106-shoot", 15);
         var weaponDamage = ResolveGameWeaponDamage(weaponItem);
         var hitRule = ResolveGameWeaponHitRule(weaponItem);
         var (broadcastCount, damageResult) = await _practiceRoomManager.BroadcastGameShotDamageAsync(
@@ -5982,15 +6010,16 @@ internal sealed partial class PracticeRoomChannelProtocol
     /// This acknowledges the receiving client's quick-slot request. It must never be replayed to
     /// peers: their local skill controller may activate the same slot. Peers receive 162/185 only.
     /// </summary>
-    internal Task SendPacket160GameSkillActivateAsync(byte actorUid, byte slot, string trigger)
+    internal Task SendPacket160GameSkillActivateAsync(byte actorUid, byte slot, string trigger,
+        bool hasSlotEffect = true, bool relay = false)
     {
-        if (actorUid != _localGameUid) return Task.CompletedTask;
+        if (!relay && actorUid != _localGameUid) return Task.CompletedTask;
         using var writer = new PacketWriter();
         writer.WriteShort(GameSkillActivateStatePacketId);
         writer.WriteByte(actorUid);
         writer.WriteByte(slot);
         writer.WriteByte(GameSkillActivateStateFlag);
-        writer.WriteByte(GameSkillActivateStateFlag);
+        writer.WriteByte(hasSlotEffect ? GameSkillActivateStateFlag : (byte)0);
 
         Log.Debug(
             "Channel packet160 -> {Remote}: uid={ActorUid} slot={Slot} trigger={Trigger}",
@@ -6006,8 +6035,7 @@ internal sealed partial class PracticeRoomChannelProtocol
     /// after the caster uid (the kind the client keys the spawned object on) plus the u32 parameter
     /// the trailing bytes carry. The Assault Trap (quick slot 6) relays `01 &lt;payload&gt; 00 00 00 00
     /// 00 00 00` and the Guardian Healing Beacon (quick slot 7) relays `02 &lt;payload&gt; B8 0B 00 00 00
-    /// 00 00`. Abilities without a capture fall back to the Trap layout, which is the frame the retail
-    /// server sends for an unparameterised placement.
+    /// 00 00`. The relayed payload starts with the device ID instead of the CS152 marker.
     /// </summary>
     /// <param name="Kind">Byte the client keys the placed object on (1 = trap/mine, 2 = device).</param>
     /// <param name="Parameters">
@@ -6045,14 +6073,13 @@ internal sealed partial class PracticeRoomChannelProtocol
     /// </summary>
     internal Task SendPacket185GameSkillCastAsync(
         byte actorUid,
+        byte deviceId,
         byte[] payload,
         int skillId,
         int skillLevel,
         string trigger)
     {
-        var captured = CapturedSkillCastFrames.TryGetValue(skillId, out var frame)
-            ? frame
-            : new CapturedSkillCastFrame(GameSkillCastBroadcastDefaultKind);
+        if (!CapturedSkillCastFrames.TryGetValue(skillId, out var captured)) return Task.CompletedTask;
         var parameter = ResolveSkillCastParameter(captured.Parameters, skillLevel);
 
         using var writer = new PacketWriter();
@@ -6060,7 +6087,9 @@ internal sealed partial class PracticeRoomChannelProtocol
         writer.WriteShort(GameSkillCastBroadcastPacketId);
         writer.WriteByte(actorUid);
         writer.WriteByte(captured.Kind);
-        writer.WriteRaw(payload);
+        // In CS152 byte 0 is a marker. SC185 gives the device its room ID here.
+        writer.WriteByte(deviceId);
+        writer.WriteRaw(payload[1..]);
         writer.WriteInt(parameter);
         for (var i = 0; i < GameSkillCastBroadcastTrailingBytes - sizeof(int); i++)
         {
@@ -6144,15 +6173,15 @@ internal sealed partial class PracticeRoomChannelProtocol
         int[]? VolleyCounts = null,
         CapturedSkillEffectFrame? Extra = null);
 
+    private static readonly float[] StealthDetectionMeters = [11f, 10f, 9f, 8f, 6f, 3f];
+
     private static readonly Dictionary<int, CapturedSkillEffectFrame> CapturedSkillEffectFrames = new()
     {
-        // Assault session (retail capture log-2026-10-13.txt): both self-buff frames carry ability
-        // parameters and the retail server replaces them on the next activation (the Sprint press
-        // closes Stealth, the Trap press closes Deadly Sprint).
+        // Sprint uses the 9511 local shape (#1099), with the actual slot and level.
         [2] = new(Convert.FromHexString("A2000101800B4040040F000000A0410000C040"), Slot: 4, BuffId: 15, ClosedOnReplace: true),
         [5] = new(Convert.FromHexString("A2000100000B40400E1000"), Slot: 14, BuffId: 16),
         [8] = new(Convert.FromHexString("A2000100000B40400D1100"), Slot: 13, BuffId: 17),
-        [11] = new(Convert.FromHexString("A200010080034040060000000040"), Slot: 5, BuffId: 6, ClosedOnReplace: true),
+        [11] = new(Convert.FromHexString("A2000100801B40400506030000004041"), Slot: 5, BuffId: 6, ClosedOnReplace: true),
         // Guardian session (retail capture log-2026-10-14.txt, quick slots 4/5/6/7/13): Battlefield
         // Heal, Achilles Heel and Arrow Shower are the only guardian slots the retail server answers
         // with a packet162 frame, and none of them is replaced on the next activation. Shockwave
@@ -6188,10 +6217,6 @@ internal sealed partial class PracticeRoomChannelProtocol
         // (`tips_abilities_Shield_mode1..6` differ only in the 600..2000 absorbed points, the
         // duration word is constant), and the absorbed points stay in the client tables.
         [1] = new(Convert.FromHexString("A2000100800B404004080000002041"), Slot: 4, BuffId: 8),
-        // Haste reuses the two-float layout of the Assault Stealth frame, filled with the mode 5
-        // numbers the shipped client text documents (`tips_abilities_Haste_mode5` = 7 seconds of
-        // movement at +5 speed).
-        [4] = new(Convert.FromHexString("A2000101800B40400509000000E0400000A040"), Slot: 5, BuffId: 9),
         // Biochemical session (retail capture log-2026-10-14.txt, quick slots 4/5/13): every
         // Biochemical activation answers the press with TWO packet162 frames instead of one, so each
         // entry carries the second one as Extra and the senders push them in the captured order. The
@@ -6228,11 +6253,6 @@ internal sealed partial class PracticeRoomChannelProtocol
             Slot: 13,
             BuffId: 72,
             Extra: new(Convert.FromHexString("A2000100000B40400D3F00"), Slot: 13, BuffId: 63)),
-        [42] = new(
-            Convert.FromHexString("A200010080034040430000000041"),
-            Slot: 5,
-            BuffId: 67,
-            Extra: new(Convert.FromHexString("A200010080034040440000000041"), Slot: 5, BuffId: 68)),
     };
 
     /// <summary>
@@ -6297,6 +6317,9 @@ internal sealed partial class PracticeRoomChannelProtocol
             frame[GameSkillEffectOpenSlotOffset] = slot;
         }
 
+        if (captured.BuffId == 6) frame[10] = (byte)Math.Clamp(level, 1, 6);
+        if (captured.BuffId == 15) BitConverter.GetBytes(StealthDetectionMeters[Math.Clamp(level, 1, 6) - 1]).CopyTo(frame, 15);
+
         var abilityOffset = GameSkillEffectOpenSlotOffset + 1;
         if (buffId is > 0 and <= byte.MaxValue && frame[abilityOffset] == captured.BuffId)
         {
@@ -6306,6 +6329,64 @@ internal sealed partial class PracticeRoomChannelProtocol
         return frame;
     }
 
+    private static readonly float[] HasteSeconds = [3f, 4f, 5f, 6f, 7f, 10f];
+
+    internal Task SendProfessionHasteAsync(byte casterUid, byte targetUid, byte slot, int level, bool localCaster)
+    {
+        // The owner receives a slotted activation. Observers receive 9511 #460–462.
+        using var writer = new PacketWriter();
+        writer.WriteRaw(localCaster ? [0xA2, 0, 1, 1, 0x80, 0x0B] : new byte[] { 0xA2, 0, 1, 1, 0x80, 0x03 });
+        writer.WriteByte(casterUid);
+        writer.WriteByte(targetUid);
+        if (localCaster) writer.WriteByte(slot);
+        writer.WriteByte(9);
+        writer.WriteByte(0);
+        writer.WriteFloat(HasteSeconds[Math.Clamp(level, 1, HasteSeconds.Length) - 1]);
+        writer.WriteFloat(5f);
+        return SendPacketAsync(writer);
+    }
+
+    internal async Task SendProfessionOverreactionAsync(byte uid, PracticeRoomManager.GameActorVitals vitals, bool active)
+    {
+        if (active) await SendTimedEffectAsync(162, 67, 8f);
+        else await SendTimedEffectAsync(163, 68, 0f);
+
+        // 9511 #3586 and #5632: ability 73 holds u16 max HP, duration, speed, i32 current HP.
+        using (var writer = new PacketWriter())
+        {
+            writer.WriteRaw([0xA2, 0, 1, 0x11, 0xC0, 3, uid, uid, 73, 0]);
+            writer.WriteShort(unchecked((short)Math.Clamp(vitals.MaxHealth, 0, ushort.MaxValue)));
+            writer.WriteShort(0);
+            writer.WriteFloat(active ? 8f : 0f);
+            writer.WriteFloat(active ? 7f : 4.4f);
+            writer.WriteInt(vitals.Health);
+            await SendPacketAsync(writer);
+        }
+        if (active) await SendTimedEffectAsync(162, 68, 8f);
+        await SendGameActorVitalsAsync(uid, vitals);
+
+        Task SendTimedEffectAsync(short opcode, byte ability, float seconds)
+        {
+            using var writer = new PacketWriter();
+            writer.WriteShort(opcode);
+            writer.WriteRaw([1, 0, 0x80, 3, uid, uid, ability, 0]);
+            writer.WriteFloat(seconds);
+            return SendPacketAsync(writer);
+        }
+    }
+
+    private byte[][]? BuildRuntimeSkillEffectFrames(int skillId, byte slot, int buffId, int level, byte actorUid)
+    {
+        var frames = BuildSkillEffectFrames(skillId, slot, buffId, level);
+        if (skillId == 38 && frames is { Length: > 0 } && _currentGameRoom is { } room &&
+            _practiceRoomManager.TryGetGameActorVitals(room.RoomId, actorUid, out var vitals))
+        {
+            // Ability 61 carries the caster's remaining HP, at offset 16 in the 20-byte frame.
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(frames[0].AsSpan(16), vitals.Health);
+        }
+        return frames;
+    }
+
     internal async Task<bool> SendPacket162SkillEffectOpenAsync(
         int skillId,
         byte slot,
@@ -6313,7 +6394,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         int level,
         string trigger)
     {
-        var frames = BuildSkillEffectFrames(skillId, slot, buffId, level);
+        var frames = BuildRuntimeSkillEffectFrames(skillId, slot, buffId, level, _localGameUid);
         if (frames is null)
         {
             return false;
@@ -6373,7 +6454,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         int level,
         string trigger)
     {
-        var frames = BuildSkillEffectFrames(skillId, slot, buffId, level);
+        var frames = BuildRuntimeSkillEffectFrames(skillId, slot, buffId, level, actorUid);
         if (frames is null)
         {
             return false;
@@ -6444,15 +6525,6 @@ internal sealed partial class PracticeRoomChannelProtocol
 
         switch (skillId)
         {
-            case 1:
-                _practiceRoomManager.ApplyProfessionShield(room.RoomId, _localGameUid, skillLevel,
-                    SkillCatalog.FindSkill(skillId)!.ResolveDistance(skillLevel));
-                break;
-
-            case 38:
-                await _practiceRoomManager.ApplyLifeConductionAsync(room.RoomId, _localGameUid, 8f);
-                break;
-
             case GuardianBattlefieldHealSkillId:
             {
                 var amount = ResolveSkillLevelValue(GuardianBattlefieldHealAmounts, skillLevel);
@@ -6587,7 +6659,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             var perPulse = ResolveSkillLevelValue(GuardianHealingBeaconPulseAmounts, skillLevel);
             var remaining = ResolveSkillLevelValue(GuardianHealingBeaconTotals, skillLevel);
             var pulses = 0;
-            await Task.Delay(GuardianHealingBeaconPulseInterval, cancellationToken);
+            await Task.WhenAll(Task.Delay(GuardianHealingBeaconPulseInterval, cancellationToken), device.WaitForLandingAsync(cancellationToken));
             while (!cancellationToken.IsCancellationRequested &&
                    remaining > 0 &&
                    pulses < GuardianHealingBeaconMaxPulses)
@@ -6760,6 +6832,19 @@ internal sealed partial class PracticeRoomChannelProtocol
         // Capture #1224 has 4c 02 | 06 02 after a 0x024c shield was partially consumed.
         writer.WriteShort(ToGameShieldWord(vitals.MaxShield));
         writer.WriteShort(ToGameShieldWord(vitals.Shield));
+        return SendPacketAsync(writer);
+    }
+
+    internal Task SendProfessionShieldEffectAsync(byte casterUid, byte targetUid, float seconds)
+    {
+        using var writer = new PacketWriter();
+        writer.WriteShort(162);
+        WriteGameObjectDeltaFlags(writer, 0x01008003);
+        writer.WriteByte(casterUid);
+        writer.WriteByte(targetUid);
+        writer.WriteByte(8);
+        writer.WriteByte(0);
+        writer.WriteFloat(seconds);
         return SendPacketAsync(writer);
     }
 
@@ -8033,7 +8118,7 @@ internal sealed partial class PracticeRoomChannelProtocol
     }
 
     private readonly ProfessionSkillCasts _professionSkillCasts = new();
-    private PlacedProfessionDevice? _pendingProfessionDevice;
+    private readonly ConcurrentDictionary<byte, PlacedProfessionDevice> _pendingProfessionDevices = [];
 
     private static ShopItemDatabase.ShopItem? ResolveWeaponDefinition(PlayerStore.PlayerState.GameLoadoutItem item) =>
         ShopItemDatabase.MatchWeapon(item.Sid, item.Resource, NormalizeGameEquipmentSubtype(item.Subtype));
