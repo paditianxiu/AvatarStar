@@ -112,7 +112,7 @@ internal partial class GameClient
             // 大厅仓库（pageBySlot=true）走槽位窗口，这里不做额外截断。
             .Skip(pageBySlot ? 0 : pageOffset)
             .Take(pageBySlot ? int.MaxValue : pageSize)
-            .Select(x =>
+            .Select((x, index) =>
             {
                 var weapon = x.Type == (int)ShopItemDatabase.ItemType.Equipment
                     ? ShopItemDatabase.MatchWeapon(x.Sid, x.Resource, x.Subtype)
@@ -147,7 +147,7 @@ internal partial class GameClient
                     pid = int.TryParse(x.Pid, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pidNum) ? pidNum : 0,
                     // 官方下发的 slot 是「绝对槽位 - 页偏移」（抓包：过滤列表第 2 页出现 -1/0/16），
                     // 仓库列表里它正好等于页内槽位 1..pageSize，Lua 侧用 dptDt[v.slot] 索引图标。
-                    slot = x.Slot - pageOffset,
+                    slot = !pageBySlot && storageType == 5 ? index + 1 : x.Slot - pageOffset,
                     storageSlot = x.Slot,
                     resource = clientResource,
                     subtype = payloadSubtype,
@@ -342,22 +342,26 @@ internal partial class GameClient
             sb.Append("battleForce = ").Append(player.GetCardGemBattleForce(invItem)).Append('\n');
             sb.Append("isLock = 0\n");
             sb.Append("lockExpireTime = 0\n");
-            sb.Append("level = ").Append(level).Append('\n');
+            sb.Append("level = ").Append(CardInheritanceLevel(invItem)).Append('\n');
             sb.Append("avatarLevel = ").Append(avatarLevel).Append('\n');
             sb.Append("cardVentureForce = 0\n");
         }
 
         // tip.lua 用 math.floor(x * 10000) / 100 计算百分比，nil 会直接抛错，所以必须给数值。
-        sb.Append("armor = 0\n");
-        sb.Append("recovery = 0\n");
-        sb.Append("cureQuantity = 0\n");
-        sb.Append("stamina = 0\n");
+        sb.Append(CardInheritancePropertyFields(invItem)).Append('\n');
         var bonuses = player.GetCardGemAttributes(invItem);
         foreach (var key in new[] { "armor", "recovery", "cureQuantity", "stamina" })
             sb.Append(key).Append("Gem = ").Append(bonuses.GetValueOrDefault(key).ToString(CultureInfo.InvariantCulture)).Append('\n');
         sb.Append("isRenew = ").Append(invItem?.IsRenew == true ? "true" : "false").Append('\n');
         sb.Append("now = ").Append(nowMs).Append('\n');
-        sb.Append("sysAvatarPlus = {}\n");
+        var inheritanceProperties = PlayerStore.PlayerState.GetCardInheritanceProperties(invItem);
+        sb.Append("sysAvatarPlus = ").Append(LuaSerializer.SerializeSequential(inheritanceProperties.Select(x =>
+            new { property = x.Key, value = x.Value }))).Append('\n');
+        if (PlayerStore.PlayerState.ResolveCardHeroSkill(invItem) is { } skill)
+        {
+            sb.Append("skillResource = ").Append(LuaEscape(skill.Resource)).Append('\n');
+            if (skill.Id > 0) sb.Append("skillId = ").Append(skill.Id).Append('\n');
+        }
         sb.Append("avatar = ").Append(avatar is null ? "{}" : LuaSerializer.Serialize(avatar)).Append('\n');
         sb.Append("slots = ").Append(LuaSerializer.Serialize(invItem is not null
             ? PlayerStore.PlayerState.BuildCardGemSlots(invItem)

@@ -92,6 +92,7 @@ internal sealed record InventoryItem
     public string Description { get; init; } = string.Empty;
     public IReadOnlyDictionary<string, double>? Attributes { get; init; }
 
+    public string? HeroSkillResource { get; init; }
     public int OpenGemSlotMask { get; init; }
     public IReadOnlyDictionary<int, InventoryItem>? SocketedGems { get; init; }
 

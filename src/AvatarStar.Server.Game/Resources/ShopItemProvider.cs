@@ -25,7 +25,9 @@ public static class ShopItemProvider
         string? Currency,
         int Page,
         int PageSize,
-        string? Keyword = null);
+        string? Keyword = null,
+        int? Sid = null,
+        int MaterialCategory = 0);
 
     public static List<Dictionary<string, object>> GetShopItemList(int itemType, int page = 1, int pageSize = DefaultPageSize)
     {
@@ -118,6 +120,21 @@ public static class ShopItemProvider
         {
             items = items.Where(x => stSet.Contains(x.Subtype));
         }
+
+        if (query.Sid is { } selectedSid) items = items.Where(x => x.Sid == selectedSid);
+        var material = (query.St, query.MaterialCategory) switch
+        {
+            ("301", 1) => SocketGemCatalog.DrillResource,
+            ("301", 3) => "intensify_luck",
+            ("301", 6) => PlayerStore.PlayerState.CardConverterResource,
+            ("301", 7) => "intensify_unchain",
+            ("300", 108) => "wim_steel",
+            ("300", 110) => "wim_composite",
+            ("300", 111) => "wim_abrasive",
+            _ => null
+        };
+        if (query.Type == (int)ShopItemDatabase.ItemType.Item && material is not null)
+            items = items.Where(x => string.Equals(x.Resource, material, StringComparison.OrdinalIgnoreCase));
 
         // The UI sends a zero-based profession index. Catalog occupation is a bit mask.
         if (query.Type == (int)ShopItemDatabase.ItemType.Equipment && query.Occupation is >= 0 and <= 4)

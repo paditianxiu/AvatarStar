@@ -1780,7 +1780,7 @@ internal partial class GameClient
         // update when they charge currency or grant rewards, including a batch
         // that spends money before a later entry is rejected.
         var walletOwner = rpcName is "shop_buy" or "shop_give" or "skill_reset" or "player_checkin" or "player_checkin_reward" or "player_avatar_save" or
-            "item_synthesize" or "avatar_slot_create" or "medal_extirpate" or "weapon_add_property"
+            "item_synthesize" or "avatar_slot_create" or "medal_extirpate" or "weapon_add_property" or "player_card_inherit"
             ? GetActivePlayerStateOrDefault()
             : null;
         var previousWallet = walletOwner is null ? default : GetWallet(walletOwner);
@@ -3217,7 +3217,8 @@ internal partial class GameClient
                     var storageType = GetIntArg(rpcArgs, "t", 3);
                     var page = GetIntArg(rpcArgs, "p", 1);
                     var pageSize = GetIntArg(rpcArgs, "s", 24);
-                    var result = GetStorageItems(storageType, page, pageSize);
+                    var result = GetStorageItems(storageType, page, pageSize,
+                        pageBySlot: rpcName != "storage_storage_list_no_empty" || storageType != 5);
                     var slotStats = result.Items
                         .Select(x =>
                         {
@@ -3339,6 +3340,14 @@ internal partial class GameClient
 
                 var sellState = GetIntArg(rpcArgs, "sellState", 0);
                 var st = (rpcArgs.GetValueOrDefault("st") ?? string.Empty).Trim();
+                var category = GetIntArg(rpcArgs, "category", 0);
+                var sid = GetIntArg(rpcArgs, "sid", 0);
+                if (t <= 0 && st.Length == 0 && category == SocketGemCatalog.Drill)
+                {
+                    t = (int)ShopItemDatabase.ItemType.Item;
+                    st = category.ToString(CultureInfo.InvariantCulture);
+                    category = 1;
+                }
                 var currency = (rpcArgs.GetValueOrDefault("currency") ?? string.Empty).Trim();
 
                 int? occupation = null;
@@ -3362,9 +3371,18 @@ internal partial class GameClient
                     Currency: currency,
                     Page: page,
                     PageSize: pageSize,
-                    Keyword: keyword);
+                    Keyword: keyword,
+                    Sid: sid > 0 ? sid : null,
+                    MaterialCategory: category);
 
                 var (items, totalPages, currentPage, total) = ShopItemProvider.GetShopPage(query, GetPurchasedCount);
+
+                if (pageSize == 1 && items.Count == 0 && (sid > 0 || category > 0))
+                {
+                    writer.WriteString("error=\"msgbox_common_conditionkey_010\"");
+                    await SendAsync(writer);
+                    return;
+                }
 
                 var respT = t > 0 ? t : 0;
                 if (respT == 0 && pageSize == 1 && items.Count > 0 && items[0].TryGetValue("type", out var typeObj))
@@ -3767,6 +3785,13 @@ internal partial class GameClient
                 await SendAsync(writer);
                 return;
             }
+
+            case "player_card_max":
+            case "player_card_inherit_material":
+            case "player_card_inherit":
+                writer.WriteString(HandleCardInheritanceRpc(rpcName, rpcArgs));
+                await SendAsync(writer);
+                return;
 
             case "player_item_count":
             {

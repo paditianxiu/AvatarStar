@@ -15,6 +15,7 @@ internal static class InventoryActionsTests
     internal static async Task Run(SysAvatarPayloadConfig config, Action<bool, string> check)
     {
         await CheckCharacterSelectionStatsAsync(config, check);
+        await CheckCardInheritanceAsync(config, check);
 
         var manager = new PracticeRoomManager();
         var store = new PlayerStore();
@@ -101,8 +102,15 @@ internal static class InventoryActionsTests
             player.Storages[3].Values.Count(x => x.Sid == 70312) == 1 && player.GetCombatAttributes().Armor == startingArmor + 20,
             "extracting a jewel charges once, restores the item and removes its stats");
         var drillDefinition = ShopItemDatabase.GetShopItem(20629)!;
-        check(player.TryPurchaseToInventory(drillDefinition, 1, drillDefinition.Prices![0]) &&
-              player.CountStorageItems(3, 0, 301, 1) == 1, "the drill is discoverable by the client's category query");
+        var quickBuyDrill = await sending.Rpc("shop_item_list", ("t", "3"), ("st", "301"), ("category", "1"),
+            ("p", "1"), ("pageSize", "1"), ("currency", "1,2,4"));
+        var legacyDrill = await sending.Rpc("shop_item_list", ("category", "301"), ("pageSize", "1"), ("currency", "1,2,4"));
+        check(quickBuyDrill.Contains("intensify_notch") && legacyDrill.Contains("intensify_notch") &&
+              quickBuyDrill.Contains("t = 3\n"), "the native quick-buy selectors return the drill offer");
+        var drillPurchase = await sending.Rpc("shop_buy", ("buy", $"3,301,{drillDefinition.Sid},{drillDefinition.Prices![0].PriceId};"));
+        var drillCount = await sending.Rpc("player_item_count", ("t", "3"), ("st", "301"), ("category", "1"));
+        check(drillPurchase.StartsWith("ok = 1") && drillCount.Contains("count = 1\n"),
+            "the quick-buy drill completes a shop purchase and refreshes the opening panel count");
         var drillGold = player.Gp;
         var drillReply = await sending.Rpc("avatar_slot_create", ("aid", socketCard.Pid), ("slotNum", "1"));
         check(drillReply == "isSuccess=\"Y\"" && player.Gp == drillGold - 5000 &&
@@ -383,6 +391,64 @@ internal static class InventoryActionsTests
                 throw new InvalidOperationException("Failed to prepare test inventory");
             return player.Storages[type].Values.Single(item => item.Resource == resource && item.Pid == (player.NextPid - 1).ToString());
         }
+    }
+
+    private static async Task CheckCardInheritanceAsync(SysAvatarPayloadConfig config, Action<bool, string> check)
+    {
+        var store = new PlayerStore();
+        var player = store.CreateCharacter(1, "Inheritance", 0, config);
+        using var lobby = await LobbySocket.Connect(store, new PracticeRoomManager(), player.Character.Id, 1);
+        player.Gp = 40_000;
+        var target = player.Storages[5][1];
+        var source = target with
+        {
+            Pid = "888801", Slot = 11, Sid = 100173, IsEquip = "N", Grade = 5, Subtype = 2, SubType = 2,
+            Attributes = new Dictionary<string, double> { ["stamina"] = 0.01 }, OpenGemSlotMask = 2
+        };
+        player.Storages[5][11] = source;
+        check(player.EquipAvatarCard(target.Pid), "inheritance test equips the target card");
+
+        void Grant(string resource, int count)
+        {
+            if (!ShopItemDatabase.TryGetShopItemByResource(resource, out var item) ||
+                !player.TryGrantInventoryItem(3, item.Subtype, item.Grade, item.Sid, item.Resource, count, 1, count))
+                throw new InvalidOperationException($"Unable to grant {resource} for inheritance.");
+        }
+
+        var list = await lobby.Rpc("storage_storage_list_no_empty", ("t", "5"), ("s", "5"), ("p", "1"), ("f", "1"));
+        var caps = await lobby.Rpc("player_card_max", ("tid", target.Pid));
+        check(list.Contains(source.Pid) && caps.Contains("MaxProperty={{level=1,[1]={") && caps.Contains("recovery"),
+            "the inheritance picker packs sparse cards and reads the target's property limits");
+        var quote = await lobby.Rpc("player_card_inherit_material", ("tid", target.Pid), ("mid", source.Pid));
+        check(quote.Contains("wim_abrasive") && quote.Contains("intensify_translation") && quote.Contains("skillId=\"76\"") &&
+              quote.Contains("jewelClonePrice=5000") && quote.Contains("skillCloneAvailable=true"),
+            "inheritance quote describes the actual source card and material recipe");
+        var converter = await lobby.Rpc("shop_item_list", ("t", "3"), ("sid", "20631"), ("pageSize", "1"), ("currency", "1,2,4"));
+        check(converter.Contains("intensify_translation") && !converter.Contains("intensify_notch"),
+            "the inheritance quick-buy request selects precisely the quoted item");
+
+        Grant("wim_steel", 5);
+        Grant("wim_composite", 5);
+        Task<string> Inherit(int mode) => lobby.Rpc("player_card_inherit", ("tid", target.Pid), ("sid", source.Pid),
+            ("cloneType", mode.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        check((await Inherit(0)).StartsWith("error=") && player.Gp == 40_000 &&
+              player.CountCardMaterial("wim_steel") == 5 && player.CountCardMaterial("wim_composite") == 5 &&
+              player.FindGemSocketCard(source.Pid) is not null, "a missing third material preserves earlier materials and both cards");
+        Grant("wim_abrasive", 2);
+        Grant("intensify_translation", 13);
+        check((await Inherit(7)).StartsWith("error=") && player.Gp == 40_000 &&
+              player.CountCardMaterial("intensify_translation") == 13,
+            "the full overwrite fails without the total quoted converter count");
+        Grant("intensify_translation", 1);
+        var reply = await Inherit(7);
+        var tip = await lobby.Rpc("tip_player_avatar", ("t", "5"), ("pid", target.Pid));
+        check(reply.Contains("stamina=0.01") && tip.Contains("skillId = 76") && tip.Contains("stamina=0.01") &&
+              player.FindGemSocketCard(target.Pid) is { OpenGemSlotMask: 2, HeroSkillResource: "feud", Subtype: 2, Grade: 5 } &&
+              player.EquippedAvatarPid == target.Pid && player.FindGemSocketCard(source.Pid) is null &&
+              player.CountCardMaterial("wim_steel") == 0 && player.CountCardMaterial("intensify_translation") == 0 && player.Gp == 25_000,
+            "combined inheritance transfers properties, sockets and skill, keeps the target equipped and charges the quoted price");
+        check((await Inherit(7)).StartsWith("error=") && player.Gp == 25_000,
+            "retrying the same inheritance cannot consume the source card twice");
     }
 
     private static async Task CheckCharacterSelectionStatsAsync(SysAvatarPayloadConfig config, Action<bool, string> check)
