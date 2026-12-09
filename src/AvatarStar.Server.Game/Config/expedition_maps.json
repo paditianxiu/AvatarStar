@@ -1,0 +1,75 @@
+{
+  "_note": "远征地图数值。普通 10001 取远征模式.txt 的 player_venture_info 实包。其余地图沿用现有临时门槛，待各自抓包确认。",
+  "10001": {
+    "name": "蓝魔前哨",
+    "mapInfoKey": "id_weapon_naimo_book_effect",
+    "level": 10,
+    "minCount": 1,
+    "maxCount": 4,
+    "venturePower": 0,
+    "fitnessConsumer": 20
+  },
+  "10002": {
+    "name": "炼狱谷",
+    "mapInfoKey": "UI_lobby_explore_details",
+    "level": 5,
+    "minCount": 1,
+    "maxCount": 4,
+    "venturePower": 1000,
+    "fitnessConsumer": 20
+  },
+  "10003": {
+    "name": "能源灌装中心",
+    "mapInfoKey": "UI_lobby_explore_details",
+    "level": 5,
+    "minCount": 1,
+    "maxCount": 4,
+    "venturePower": 1000,
+    "fitnessConsumer": 20
+  },
+  "10009": {
+    "name": "死亡之井",
+    "mapInfoKey": "UI_lobby_explore_details",
+    "level": 5,
+    "minCount": 1,
+    "maxCount": 4,
+    "venturePower": 1000,
+    "fitnessConsumer": 20
+  },
+  "20001": {
+    "name": "蓝魔前哨·精英",
+    "mapInfoKey": "UI_lobby_explore_details",
+    "level": 1,
+    "minCount": 1,
+    "maxCount": 4,
+    "venturePower": 0,
+    "fitnessConsumer": 20
+  },
+  "20002": {
+    "name": "炼狱谷·精英",
+    "mapInfoKey": "UI_lobby_explore_details",
+    "level": 1,
+    "minCount": 1,
+    "maxCount": 4,
+    "venturePower": 0,
+    "fitnessConsumer": 20
+  },
+  "20003": {
+    "name": "能源灌装中心·精英",
+    "mapInfoKey": "UI_lobby_explore_details",
+    "level": 1,
+    "minCount": 1,
+    "maxCount": 4,
+    "venturePower": 0,
+    "fitnessConsumer": 20
+  },
+  "20009": {
+    "name": "死亡之井·精英",
+    "mapInfoKey": "UI_lobby_explore_details",
+    "level": 1,
+    "minCount": 1,
+    "maxCount": 4,
+    "venturePower": 0,
+    "fitnessConsumer": 20
+  }
+}

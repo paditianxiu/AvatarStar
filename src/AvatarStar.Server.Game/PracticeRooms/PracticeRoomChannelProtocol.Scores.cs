@@ -50,6 +50,9 @@ internal sealed partial class PracticeRoomChannelProtocol
     {
         if (!ReferenceEquals(_currentGameRoom, room) || ReferenceEquals(_endedMatch, result)) return;
         _endedMatch = result;
+        if (room.IsBattlefieldMatch && ResolvePlayerState(_currentCharacterId) is { } player &&
+            player.CompleteLobbyQuest("1002"))
+            await _practiceRoomManager.SaveActivityProgressAsync(player.Character.Id);
         StopGameMatchTimerLoop();
         StopKnifeAutoRearmLoop();
         StopHealingBeaconLoops();

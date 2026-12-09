@@ -5,6 +5,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using AvatarStar.Server.Game.Resources;
+using AvatarStar.Server.Game.Config;
 using AvatarStar.Server.Utilities;
 using Serilog;
 
@@ -1164,6 +1165,13 @@ internal sealed partial class PracticeRoomChannelProtocol
             return;
         }
 
+        if (_state == ChannelState.InGame && _currentGameRoom?.GameType == LobbyLevelCatalog.ParkGameType &&
+            packetId == 4 && reader.Remaining == 0)
+        {
+            await CleanupRoomStateAsync(sendLeaveAck: true, trigger: "park-leave");
+            return;
+        }
+
         // Ended matches still accept ping and voluntary leave, but cannot replay
         // attacks, skills, spawn-ready or duplicate entry while the result is shown.
         if (_state == ChannelState.InGame && _currentGameRoom is { } activeRoom &&
@@ -1879,11 +1887,12 @@ internal sealed partial class PracticeRoomChannelProtocol
 
         _currentRoomId = room.RoomId;
         _currentCharacterId = enterRequest.CharacterId;
-        _practiceRoomManager.RegisterRoomChannel(room.RoomId, this, _currentCharacterId);
-
         await SendPacket16RoomEnterResultAsync(room, resultCode: 0);
-        await _practiceRoomManager.BroadcastRoomSnapshotAsync(room.RoomId);
         _state = ChannelState.InRoom;
+        _practiceRoomManager.RegisterRoomChannel(room.RoomId, this, _currentCharacterId);
+        await _practiceRoomManager.BroadcastRoomSnapshotAsync(room.RoomId);
+        if (_practiceRoomManager.ResolveAutoStartChannel(room) is { } hostChannel)
+            await hostChannel.StartRoomGameAsync();
     }
 
     private async Task HandlePacket3LeaveRoomAsync(PacketReader reader)
@@ -1937,6 +1946,13 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     private async Task CleanupGameStateAsync(bool resetMemberState, string trigger)
     {
+        var parkPlayer = Interlocked.Exchange(ref _activeParkVisitor, null);
+        if (parkPlayer is not null)
+        {
+            parkPlayer.SetParkPresence(this, false, DateTimeOffset.UtcNow);
+            await _practiceRoomManager.SaveActivityProgressAsync(parkPlayer.Character.Id);
+        }
+
         var roomId = _currentGameRoom?.RoomId ?? _currentRoomId;
         if (roomId != 0)
         {
@@ -2186,10 +2202,52 @@ internal sealed partial class PracticeRoomChannelProtocol
                 reader.Remaining);
         }
 
-        PracticeRoomManager.PracticeRoomSession? room = null;
-        var resultCode = 1;
-        if (_currentRoomId == 0 ||
-            !_practiceRoomManager.TryStartGame(_currentRoomId, out room, out resultCode))
+        await StartRoomGameAsync();
+    }
+
+    internal long RoomCharacterId => _currentCharacterId;
+    private PlayerStore.PlayerState? _activeParkVisitor;
+
+    internal async Task StartRoomGameAsync()
+    {
+        if (_state != ChannelState.InRoom || !_practiceRoomManager.TryGetByRoomId(_currentRoomId, out var pendingRoom) ||
+            pendingRoom.HostCharacterId != _currentCharacterId)
+        {
+            await SendPacket22GameStartResultAsync(1);
+            return;
+        }
+
+        List<PlayerStore.PlayerState> party = [];
+        var fitnessCost = 0;
+        if (pendingRoom.GameType == LobbyLevelCatalog.BossGameType)
+        {
+            if (!VentureMapCatalog.TryGet(pendingRoom.LevelId, out var map))
+            {
+                await SendPacket22GameStartResultAsync(1);
+                return;
+            }
+
+            foreach (var member in pendingRoom.Members.Where(member => member.CharacterId > 0))
+            {
+                if (!_playerStore.TryGetPlayer(member.CharacterId, out var player) ||
+                    player.Character.Level < map.Level || player.GetVentureForce() < map.VenturePower)
+                {
+                    await SendPacket22GameStartResultAsync(1);
+                    return;
+                }
+                party.Add(player);
+            }
+
+            fitnessCost = map.FitnessConsumer;
+            if (party.Count < map.MinCount || party.Count > map.MaxCount)
+            {
+                await SendPacket22GameStartResultAsync(1);
+                return;
+            }
+        }
+
+        if (!_practiceRoomManager.TryStartGame(pendingRoom.RoomId, out var room, out var resultCode,
+                fitnessCost == 0 ? null : () => PlayerStore.PlayerState.TryPayVentureFitness(party, fitnessCost)))
         {
             Log.Warning(
                 "Channel packet10 start failed from {Remote}: roomId={RoomId} resultCode={ResultCode}",
@@ -2207,15 +2265,24 @@ internal sealed partial class PracticeRoomChannelProtocol
             return;
         }
 
+        foreach (var member in party) await _practiceRoomManager.SaveActivityProgressAsync(member.Character.Id);
         await SendPacket22GameStartResultAsync(resultCode: 0);
-        await SendPacket2RoomInfoChangedAsync(room);
-        await SendPacket18RoomClientListSyncAsync(room);
-        await SendPacket8GameStartNotifyAsync();
+        if (room.GameType == LobbyLevelCatalog.ParkGameType)
+        {
+            // The original park opens directly from the room option and game-enter frames.
+            await SendPacket4RoomOptionChangedAsync(room);
+        }
+        else
+        {
+            await SendPacket2RoomInfoChangedAsync(room);
+            await SendPacket18RoomClientListSyncAsync(room);
+            await SendPacket8GameStartNotifyAsync();
+        }
         await _practiceRoomManager.BroadcastGameStartAsync(room.RoomId, this);
         ScheduleDeferredGameEnterSequence(
             room,
             "packet10-start",
-            DeferredGameEnterStartDelayMilliseconds);
+            room.GameType == LobbyLevelCatalog.ParkGameType ? 0 : DeferredGameEnterStartDelayMilliseconds);
 
         Log.Information(
             "Channel packet10 start accepted from {Remote}: roomId={RoomId}; deferredEnterDelayMs={DelayMs}",
@@ -2319,6 +2386,11 @@ internal sealed partial class PracticeRoomChannelProtocol
             localCharacterId,
             localCharacterName);
         _practiceRoomManager.ConfigureBattlePlayer(room.RoomId, _localGameUid, ResolveGameTeamId(localMember), localPlayerState);
+        if (room.GameType == LobbyLevelCatalog.ParkGameType)
+        {
+            _activeParkVisitor = localPlayerState;
+            localPlayerState.SetParkPresence(this, true, DateTimeOffset.UtcNow);
+        }
         UpdateLocalGameSpawnPosition(room, overwriteExisting: true, source);
         _localPlayerEnterPacketSent = false;
         _gameScoreSnapshotSent = false;
@@ -2359,7 +2431,8 @@ internal sealed partial class PracticeRoomChannelProtocol
             await SendPacket9GameClientEnterNotifyAsync(room);
         }
 
-        await SendPacket100GameEnterResultAsync(resultCode: 0);
+        await SendPacket100GameEnterResultAsync(resultCode: 0,
+            subCode: room.GameType == LobbyLevelCatalog.ParkGameType ? (byte)5 : (byte)0);
         await SendPacket102GameAuthenticationAsync(room);
         await SendPacket103GameCharacterCreateListAsync(room);
 
@@ -2377,6 +2450,14 @@ internal sealed partial class PracticeRoomChannelProtocol
         }
 
         await SendPacket105GameLoadingReadyAsync();
+        if (room.GameType == LobbyLevelCatalog.ParkGameType)
+        {
+            using var parkLoading = new PacketWriter();
+            parkLoading.WriteShort(197);
+            parkLoading.WriteByte(_localGameUid);
+            parkLoading.WriteByte(0);
+            await SendPacketAsync(parkLoading);
+        }
         if (UseLegacyHotbarBootstrapSequence)
         {
             if (TryBeginGameInitSpawnHandshake())
@@ -2987,6 +3068,9 @@ internal sealed partial class PracticeRoomChannelProtocol
         await SendPacket231GameTimerAsync(trigger);
         await SendCurrentGameTeamScoreAsync(trigger);
         StartGameMatchTimerLoop();
+
+        if (room.GameType == LobbyLevelCatalog.ParkGameType)
+            await SendPacket151PlayerEnteringCompleteAsync(trigger, 0);
 
         // 添加短暂延迟
         await Task.Delay(50);
@@ -5879,7 +5963,10 @@ internal sealed partial class PracticeRoomChannelProtocol
         writer.WriteString(levelCode);
         writer.WriteByte(room.GameType);
         writer.WriteByte(_localGameUid);
-        writer.WriteInt(mapId);
+        if (room.GameType == LobbyLevelCatalog.ParkGameType)
+            writer.WriteFloat(0.05f);
+        else
+            writer.WriteInt(mapId);
 
         Log.Information(
             "Channel packet102 -> {Remote}: levelCode={LevelCode} gameType={GameType} localUid={LocalUid} roomLevelId={RoomLevelId} mapId={MapId}",
@@ -7682,7 +7769,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             loadoutItems,
             equipmentItems,
             independentTrinketItems,
-            snapshot.LastPosition ?? _practiceRoomManager.GetAiRoomSpawn(room.RoomId, characterId));
+            snapshot.LastPosition ?? _practiceRoomManager.GetBattleRoomSpawn(room.RoomId, characterId));
     }
 
     private PlayerStore.PlayerState? ResolvePlayerState(long characterId)
@@ -9514,34 +9601,33 @@ internal sealed partial class PracticeRoomChannelProtocol
             return;
         }
 
-        var (x, y, z, _) = ResolveSpawnPoint(room);
-        var position = new PracticeRoomManager.GamePosition(
-            WorldToRawCoordinate(x),
-            WorldToRawCoordinate(y),
-            WorldToRawCoordinate(z),
-            null,
-            null,
-            null,
-            DateTimeOffset.UtcNow);
+        var position = _practiceRoomManager.GetBattleRoomSpawn(room.RoomId, _currentCharacterId);
+        if (position is null)
+        {
+            var (x, y, z, _) = ResolveSpawnPoint(room);
+            position = new PracticeRoomManager.GamePosition(
+                WorldToRawCoordinate(x), WorldToRawCoordinate(y), WorldToRawCoordinate(z),
+                null, null, null, DateTimeOffset.UtcNow);
+        }
 
-        position = _practiceRoomManager.GetAiRoomSpawn(room.RoomId, GetLocalGameMember(room)?.CharacterId ?? room.HostCharacterId) ?? position;
+        var spawn = position.Value;
         if (overwriteExisting)
         {
             _practiceRoomManager.ResetGameFallTracking(room.RoomId, _localGameUid);
-            _practiceRoomManager.UpdateGamePosition(room.RoomId, _localGameUid, position);
+            _practiceRoomManager.UpdateGamePosition(room.RoomId, _localGameUid, spawn);
         }
         else
         {
-            _practiceRoomManager.UpdateGamePositionIfMissing(room.RoomId, _localGameUid, position);
+            _practiceRoomManager.UpdateGamePositionIfMissing(room.RoomId, _localGameUid, spawn);
         }
 
         Log.Verbose(
             "Channel game position seed: trigger={Trigger} uid={Uid} position=({X},{Y},{Z}) overwrite={Overwrite}",
             trigger,
             _localGameUid,
-            FormatProtocolFloat(x),
-            FormatProtocolFloat(y),
-            FormatProtocolFloat(z),
+            FormatProtocolFloat(RawToWorldCoordinate(spawn.XRaw)),
+            FormatProtocolFloat(RawToWorldCoordinate(spawn.YRaw)),
+            FormatProtocolFloat(RawToWorldCoordinate(spawn.ZRaw)),
             overwriteExisting);
     }
 

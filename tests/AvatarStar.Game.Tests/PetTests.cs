@@ -49,7 +49,7 @@ internal static class PetTests
             player.UpdatePetShortcut(id, 2, 50, 12, true) == "error=nil" &&
             Table(Parse(player.BuildPetShortcuts(id))["playerPetCustomSkills"]).Count == 5,
             "pet shortcut data supports client unbinding and all action slots");
-        check(player.ExpandPetWarehouse(1) == "expandedSlot=10", "expansion unlocks a second warehouse page");
+        check(Number(Parse(player.ExpandPetWarehouse(1))["expandedSlot"]) == 10, "expansion unlocks a second warehouse page");
         var secondId = Text(Parse(player.BuyPet(31, 6, 17))["id"]);
         player.SetPetEquipped(secondId, true);
         player.SetPetEquipped(id, true);

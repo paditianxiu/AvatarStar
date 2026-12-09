@@ -38,7 +38,7 @@ internal static class ImportedMapTests
         }
         var canyonRoom = manager.CreateOrReplaceRoom(new(987653, "canyon-test", "canyon-test", "King Canyon", false, "",
             canyonId, 4, 16, 3, true, false, 0, false, 0, 30, 0, 0, 0, 0));
-        var canyonSpawn = manager.GetAiRoomSpawn(canyonRoom.RoomId, 987653);
+        var canyonSpawn = manager.GetBattleRoomSpawn(canyonRoom.RoomId, 987653);
         check(canyonSpawn is not null && Vector3.Distance(new Vector3(canyonSpawn.Value.XRaw / 256f,
             canyonSpawn.Value.YRaw / 256f, canyonSpawn.Value.ZRaw / 256f), canyon!.Points[canyon!.Spawn(0, 0)]) < .01f,
             "King Canyon spawns a human without bots at the red base");
@@ -61,7 +61,7 @@ internal static class ImportedMapTests
         }
         var halloweenRoom = manager.CreateOrReplaceRoom(new(987655, "halloween-test", "halloween-test", "Halloween Invasion",
             false, "", halloweenId, 4, 16, 3, true, false, 0, false, 0, 30, 0, 0, 0, 0));
-        var halloweenSpawn = manager.GetAiRoomSpawn(halloweenRoom.RoomId, 987655);
+        var halloweenSpawn = manager.GetBattleRoomSpawn(halloweenRoom.RoomId, 987655);
         check(halloweenSpawn is not null && Vector3.Distance(new Vector3(halloweenSpawn.Value.XRaw / 256f,
             halloweenSpawn.Value.YRaw / 256f, halloweenSpawn.Value.ZRaw / 256f), halloween!.Points[halloween.Spawn(0, 0)]) < .01f,
             "Halloween Invasion spawns a human without bots on the map collision floor");
@@ -97,7 +97,7 @@ internal static class ImportedMapTests
             }
             var room = manager.CreateOrReplaceRoom(new(987654, "import-test", "import-test", code, false, "", id, 4, 16, 3,
                 true, false, 0, false, 0, 30, 0, 0, 0, 0));
-            var spawn = manager.GetAiRoomSpawn(room.RoomId, 987654);
+            var spawn = manager.GetBattleRoomSpawn(room.RoomId, 987654);
             check(spawn is not null, $"{code}: human player gets map spawn without any bots");
             var position = new Vector3(spawn!.Value.XRaw / 256f, spawn.Value.YRaw / 256f, spawn.Value.ZRaw / 256f);
             check(Vector3.Distance(position, navigation.Points[red]) < .01f, $"{code}: human spawn uses collision floor");

@@ -57,14 +57,17 @@ export function editChunk(original, patches, { stripLineInfo = false } = {}) {
       else if (tag === 1) cursor++;
     }
     const constEnd = cursor;
+    const childCountAt = cursor;
     const childCount = u32();
     for (let i = 0; i < childCount; i++) prototype(`${path}/${i}`);
+    const childEnd = cursor;
     const upvalueCount = u32();
     cursor += 2 * upvalueCount;
     const linesAt = cursor;
     const lineCount = u32();
     cursor += lineCount * 4;
-    if (stripLineInfo && lineCount > 0) replace(linesAt, cursor, word(0));
+    const omitLines = typeof stripLineInfo === 'function' ? stripLineInfo(path) : stripLineInfo;
+    if (omitLines && lineCount > 0) replace(linesAt, cursor, word(0));
     const patch = patches[path];
     if (patch) {
       if (lineCount !== codeCount) throw new Error(`Unexpected debug lines in ${path}`);
@@ -77,7 +80,16 @@ export function editChunk(original, patches, { stripLineInfo = false } = {}) {
         pending.push(typeof value === 'number' ? luaNumber(value) : luaString(value));
         return constCount + pending.length;
       };
-      const { at = 0, added = [], stack = original[stackAt] } = patch({ code, expect, set, constant });
+      const subprototypes = [];
+      const appendPrototype = bytes => {
+        subprototypes.push(bytes);
+        return childCount + subprototypes.length - 1;
+      };
+      const { at = 0, added = [], stack = original[stackAt] } = patch({ code, expect, set, constant, appendPrototype });
+      if (subprototypes.length > 0) {
+        replace(childCountAt, childCountAt + 4, word(childCount + subprototypes.length));
+        replace(childEnd, childEnd, Buffer.concat(subprototypes));
+      }
       if (stack > original[stackAt]) replace(stackAt, stackAt + 1, Buffer.of(stack));
       // Preserve jump targets when inserting by default. A jump to the insertion point
       // runs the new instructions, which lets both paths through SetData add the new row.
@@ -92,7 +104,7 @@ export function editChunk(original, patches, { stripLineInfo = false } = {}) {
       replace(codeCountAt, constCountAt, Buffer.concat([word(code.length), ...code.map(word)]));
       replace(constCountAt, constCountAt + 4, word(constCount + pending.length));
       replace(constEnd, constEnd, Buffer.concat(pending));
-      if (!stripLineInfo) {
+      if (!omitLines) {
         const lineAt = linesAt + 4 + at * 4;
         replace(linesAt, linesAt + 4, word(lineCount + added.length));
         replace(lineAt, lineAt, Buffer.concat(added.map(() => original.subarray(lineAt, lineAt + 4))));

@@ -127,7 +127,7 @@ public static class ShopItemProvider
             ("301", 1) => SocketGemCatalog.DrillResource,
             ("301", 3) => "intensify_luck",
             ("301", 6) => PlayerStore.PlayerState.CardConverterResource,
-            ("301", 7) => "intensify_unchain",
+            ("301", 7) => PlayerStore.PlayerState.WeaponAdditionLock,
             ("300", 108) => "wim_steel",
             ("300", 110) => "wim_composite",
             ("300", 111) => "wim_abrasive",

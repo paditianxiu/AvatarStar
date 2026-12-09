@@ -14,6 +14,11 @@ internal sealed class PlayerStateSnapshot
     public int Mb { get; set; }
     public int Tb { get; set; }
     public long TotalExp { get; set; }
+    public int VentureFitness { get; set; } = PlayerStore.PlayerState.VentureFitnessMax;
+    public string ParkDay { get; set; } = string.Empty;
+    public long ParkTicks { get; set; }
+    public bool ParkClaimed { get; set; }
+    public Dictionary<string, int> LobbyQuests { get; set; } = new();
     public bool StarterEconomyUpdated { get; set; }
     public OnlinePrizeProgress? OnlinePrize { get; set; }
     public int NextPid { get; set; }
@@ -34,7 +39,8 @@ internal sealed class PlayerStateSnapshot
     public Dictionary<int, string> GestureSlots { get; set; } = new();
     public int ActiveBossSkillId { get; set; }
     public Dictionary<int, BossMastery> BossMastery { get; set; } = new();
-    public int PetUnlockedSlots { get; set; } = 5;
+    public int DepotPageCount { get; set; } = PlayerStore.PlayerState.InitialDepotPages;
+    public int PetUnlockedSlots { get; set; } = PlayerStore.PlayerState.PetPageSize;
     public List<PetSnapshot> Pets { get; set; } = new();
 }
 

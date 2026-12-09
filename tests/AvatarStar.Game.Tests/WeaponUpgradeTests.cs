@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using AvatarStar.Server;
 using AvatarStar.Server.Game;
 using AvatarStar.Server.Game.Config;
+using AvatarStar.Server.Game.Resources;
 
 internal static class WeaponUpgradeTests
 {
@@ -31,6 +32,8 @@ internal static class WeaponUpgradeTests
         var slot = bag.Single(entry => entry.Value.Pid == item.Pid).Key;
         Grant(3, 301, 458, "intensify_lock"); // Old lock SID with the same resource.
         player.Gp = 10000;
+        Grant(3, 300, 109, "wim_steel", 2);
+        Grant(3, 300, 111, "wim_composite", 2);
         var steel = player.GetStorageResourceCount(3, "wim_steel");
         var composite = player.GetStorageResourceCount(3, "wim_composite");
         var lockedWithoutProperty = await Modify("weapon_add_property", "1");
@@ -52,10 +55,24 @@ internal static class WeaponUpgradeTests
         check(failed.Contains("error =") && player.Gp == 8000 && (int)bag[slot].AdditionMap![WeaponUpgrades.Output] == bonus &&
             player.GetStorageResourceCount(3, "wim_steel") == steel - 2,
             "missing lock leaves the wallet, materials and previous roll intact");
-        Grant(3, 301, 20627, "intensify_lock");
+        var lockOffer = await lobby.Rpc("shop_item_list", ("t", "3"), ("st", "301"), ("category", "7"),
+            ("p", "1"), ("pageSize", "1"), ("currency", "1,2,4"));
+        var lockPrice = ShopItemDatabase.GetShopItem(20627)!.Prices!
+            .First(price => price.Currency == ShopItemDatabase.CurrencyType.Diamond);
+        check(lockOffer.Contains("sid=20627,") && lockOffer.Contains("display=\"属性锁\"") &&
+              lockOffer.Contains("resource=\"intensify_lock\"") && lockOffer.Contains($"priceId={lockPrice.PriceId},"),
+            "weapon modification quick-buy quotes the attribute lock and its price");
+        player.Mb = 1000;
+        var lockPurchase = await lobby.Rpc("shop_buy", ("buy", $"3,301,20627,{lockPrice.PriceId};"));
+        var purchasedLocks = player.GetStorageResourceCount(3, "intensify_lock");
+        var refreshedPanel = await Modify("weapon_addition_material");
+        check(lockPurchase.StartsWith("ok = 1") && purchasedLocks > 0 &&
+              refreshedPanel.Contains($"ownPropertyLockNum = {purchasedLocks}\n") &&
+              player.GetStorageResourceCount(3, "intensify_unchain") == 0,
+            "buying the quoted lock grants the material and refreshes the modification panel count");
         SetAddition(WeaponUpgrades.Output, 18);
         var capped = await Modify("weapon_add_property", "1");
-        check(capped.Contains("error =") && player.Gp == 8000 && player.GetStorageResourceCount(3, "intensify_lock") == 1,
+        check(capped.Contains("error =") && player.Gp == 8000 && player.GetStorageResourceCount(3, "intensify_lock") == purchasedLocks,
             "a locked, capped property spends nothing");
 
         SetAddition(WeaponUpgrades.Output, bonus);
@@ -119,9 +136,9 @@ internal static class WeaponUpgradeTests
 
         Task<string> Modify(string rpc, string useLock = "0") => lobby.Rpc(rpc, ("pid", item.Pid), ("usedPropertyLock", useLock));
         void SetAddition(string name, double value) => bag[slot] = bag[slot] with { AdditionMap = new Dictionary<string, double> { [name] = value } };
-        InventoryItem Grant(int type, int subtype, int sid, string resource)
+        InventoryItem Grant(int type, int subtype, int sid, string resource, int quantity = 1)
         {
-            if (!player.TryGrantInventoryItem(type, subtype, 5, sid, resource, 1, 1, 1)) throw new InvalidOperationException(resource);
+            if (!player.TryGrantInventoryItem(type, subtype, 5, sid, resource, quantity, 1, quantity)) throw new InvalidOperationException(resource);
             return player.Storages[type].Values.First(value => value.Resource == resource && value.Sid == sid);
         }
         PlayerStore.PlayerState.GameLoadoutItem Equipped() => player.GetGameLoadoutItems().Single(value => value.Slot == 1);

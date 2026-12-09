@@ -27,18 +27,25 @@ internal sealed partial class PracticeRoomManager
         lock (_lock) return _botPlayers.GetValueOrDefault(characterId);
     }
 
-    internal GamePosition? GetAiRoomSpawn(int roomId, long characterId)
+    internal GamePosition? GetBattleRoomSpawn(int roomId, long characterId)
     {
         lock (_lock)
         {
-            if (!_roomsById.TryGetValue(roomId, out var room)) return null;
-            if ((!_botsByRoom.TryGetValue(roomId, out var bots) || bots.Count == 0) &&
-                !LobbyLevelCatalog.IsImported(room.LevelId)) return null;
+            if (!_roomsById.TryGetValue(roomId, out var room) || room.GameType == LobbyLevelCatalog.BossGameType)
+                return null;
             var member = room.Members.FirstOrDefault(m => m.CharacterId == characterId);
-            var nav = AiNavigation.ForLevel(room.LevelId);
-            if (member is null || nav is null) return null;
-            var team = (byte)((member.SlotIndex - 1) / 8);
-            return BotPosition(nav.Points[nav.Spawn(team, (member.SlotIndex - 1) % 8)], team == 0 ? 0 : MathF.PI);
+            if (member is not { SlotIndex: >= 1 and <= 16 } || AiNavigation.ForLevel(room.LevelId) is not { } nav)
+                return null;
+
+            if (room.GameType == LobbyLevelCatalog.ParkGameType)
+            {
+                // The reference server uses (0,6,0). Snap to LEVEL52's walkable collision surface.
+                return BotPosition(nav.Points[nav.Nearest(new Vector3(0, 6, 0))], 0);
+            }
+
+            var team = ResolveGameTeamId(member);
+            var ordinal = (member.SlotIndex - 1) % 8;
+            return BotPosition(nav.Points[nav.Spawn(team, ordinal)], team == 0 ? 0 : MathF.PI);
         }
     }
 

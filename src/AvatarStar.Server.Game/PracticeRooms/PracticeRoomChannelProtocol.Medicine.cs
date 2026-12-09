@@ -32,6 +32,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         if (!_practiceRoomManager.TryApplyBattleMedicine(room, this, _localGameUid, player, item, medicine,
                 out var batch, out var lobbyClient, out var remaining)) return true;
 
+        player.CompleteLobbyQuest("3012");
         if (lobbyClient is not null) await lobbyClient.SaveBattleMedicineUseAsync(player.Character.Id);
         await SendPacket160GameSkillActivateAsync(_localGameUid, slot, "medicine");
         await CloseOpenSkillAbilitiesAsync("medicine");

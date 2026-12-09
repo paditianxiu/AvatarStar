@@ -207,6 +207,20 @@ internal partial class GameClient
         "player_pet_rename",
         "player_pet_skill",
         "player_pet_skill_upgrade",
+        "battlefield_queue_join",
+        "battlefield_queue_poll",
+        "battlefield_queue_cancel",
+        "park_list",
+        "park_refresh",
+        "park_auto",
+        "park_enter",
+        "park_claim",
+        "sys_quest_info",
+        "sys_quest_accept",
+        "player_quest_info",
+        "player_quest_giveup",
+        "player_quest_accompish_client",
+        "player_quest_deliver",
         "player_quest_list",
         "player_report",
         "player_unequip",
@@ -265,12 +279,6 @@ internal partial class GameClient
         "weapon_decomposition"
     };
 
-    /// <summary>
-    /// 远征模式的体力。官方抓包里 `player_venture_detail` 与 `get_room_player_info` 都报 100，
-    /// 客户端拿 fitnessValue 与关卡的 fitnessConsumer（各级都是 20）比对，不够就不让开局。
-    /// </summary>
-    private const int ExpeditionFitnessValue = 100;
-    private const int ExpeditionFitnessMaxValue = 100;
 
     private const string BoxRulesConfigFileName = "box_rules.json";
     private static readonly object BoxRulesLock = new();
@@ -1610,9 +1618,9 @@ internal partial class GameClient
         var extraList = new StringBuilder("playerExtraList = {");
         var first = true;
 
-        foreach (var characterId in ParsePlayerIdList(rpcArgs))
+        foreach (var characterId in ParsePlayerIdList(rpcArgs).Distinct().Take(16))
         {
-            var player = _playerStore.GetOrCreate((int)characterId);
+            if (!_playerStore.TryGetPlayer(characterId, out var player)) continue;
             var character = player.Character;
 
             if (!first)
@@ -1624,7 +1632,7 @@ internal partial class GameClient
             first = false;
 
             playerList
-                .Append("{id=").Append(character.Id)
+                .Append("{id=").Append(LuaEscape(character.Id.ToString(CultureInfo.InvariantCulture)))
                 .Append(",playerId=").Append(character.Id)
                 .Append(",name=").Append(LuaEscape(character.Name))
                 .Append(",level=").Append(character.Level)
@@ -1632,8 +1640,8 @@ internal partial class GameClient
                 .Append('}');
 
             extraList
-                .Append("{id=").Append(character.Id)
-                .Append(",fitness=").Append(ExpeditionFitnessValue)
+                .Append("{id=").Append(LuaEscape(character.Id.ToString(CultureInfo.InvariantCulture)))
+                .Append(",fitness=").Append(player.VentureFitness)
                 .Append('}');
         }
 
@@ -3211,6 +3219,38 @@ internal partial class GameClient
                 return;
             }
 
+            case "storage_expand_price":
+            {
+                var prices = new[] { 1, 2, 4 }.Select(currency => new
+                {
+                    currency,
+                    price = PlayerStore.PlayerState.DepotExpansionPrice(currency)
+                }).ToArray();
+                writer.WriteString("price=" + LuaSerializer.SerializeSequential(prices));
+                await SendAsync(writer);
+                return;
+            }
+
+            case "storage_expand":
+            {
+                if (!_accountDataLoaded || !_playerStore.OwnsCharacter(_accountId, _activeRoleId))
+                {
+                    writer.WriteString("error=\"msgbox_common_conditionkey_010\"");
+                    await SendAsync(writer);
+                    return;
+                }
+
+                var player = GetActivePlayerStateOrDefault();
+                // Desktop sends c (t is the storage tab); other clients may send currency.
+                var currency = GetIntArg(rpcArgs, "c", GetIntArg(rpcArgs, "currency", 1));
+                var payload = player.ExpandDepot(currency, out var expanded);
+                if (expanded) await SaveActiveAccountAsync();
+                writer.WriteString(payload);
+                await SendAsync(writer);
+                if (expanded) await SendPlayerWalletUpdateAsync(player);
+                return;
+            }
+
             case "storage_storage_list":
             case "storage_storage_list_no_empty":
                 {
@@ -3781,7 +3821,16 @@ internal partial class GameClient
             case "medal_extirpate_info":
             case "medal_extirpate":
             {
-                writer.WriteString(HandleAvatarGemRpc(rpcName, rpcArgs));
+                var gemReply = HandleAvatarGemRpc(rpcName, rpcArgs);
+                var completedQuest = rpcName switch
+                {
+                    "item_synthesize" when gemReply.StartsWith("ok=1", StringComparison.Ordinal) => "1017",
+                    "medal_enchase" when gemReply == "error=nil" => "1015",
+                    _ => null
+                };
+                if (completedQuest is not null && GetActivePlayerStateOrDefault().CompleteLobbyQuest(completedQuest))
+                    await SaveActiveAccountAsync();
+                writer.WriteString(gemReply);
                 await SendAsync(writer);
                 return;
             }
@@ -4293,38 +4342,28 @@ internal partial class GameClient
                 return;
             }
 
-            // 「冒险远征」模式（CreateRoom.lua: kGameTypeBoss = 9，界面在 lobby/expedition*.lua）。
-            // 打开远征界面时先问体力，选中地图后再按 mid 问关卡要求，两个都是纯 lua kv 文本；
-            // 字段名与取值照「远征模式.txt」抓包（fitnessConsumer 要 <= 体力，否则客户端不让开局）。
+            case "battlefield_queue_join":
+            case "battlefield_queue_poll":
+            case "battlefield_queue_cancel":
+            case "park_list":
+            case "park_refresh":
+            case "park_auto":
+            case "park_enter":
+            case "park_claim":
+            case "sys_quest_info":
+            case "sys_quest_accept":
+            case "player_quest_info":
+            case "player_quest_giveup":
+            case "player_quest_accompish_client":
+            case "player_quest_deliver":
+            case "sys_quest_list":
+            case "player_quest_list":
             case "player_venture_detail":
-            {
-                writer.WriteString(
-                    "ok = 1\n" +
-                    $"fitnessValue = {ExpeditionFitnessValue}\n" +
-                    $"fitnessMaxValue = {ExpeditionFitnessMaxValue}\n" +
-                    "ownNum = 0\n" +
-                    "needNum = 1\n" +
-                    "type = 0\n" +
-                    "subType = 0\n" +
-                    "category = 0\n" +
-                    "displayName = \"\"");
-                await SendAsync(writer);
-                return;
-            }
-
             case "player_venture_info":
-            {
-                writer.WriteString(
-                    "ok = 1\n" +
-                    "level = 10\n" +
-                    "minCount = 1\n" +
-                    "maxCount = 4\n" +
-                    "venturePower = 0\n" +
-                    "fitnessConsumer = 20\n" +
-                    "mapInfoKey = \"id_weapon_naimo_book_effect\"");
+            case "use_venture_property":
+                writer.WriteString(await HandleLobbyActivityRpcAsync(rpcName, rpcArgs));
                 await SendAsync(writer);
                 return;
-            }
 
             // 房间内玩家信息。远征模式的「开始游戏」完全依赖这条回包
             // （expedition.lua:SetLimitText 会逐个玩家比对 level / ventureForce / fitness），

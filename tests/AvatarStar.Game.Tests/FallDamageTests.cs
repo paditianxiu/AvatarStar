@@ -153,7 +153,18 @@ internal static class FallDamageTests
         }
         check(Health(fallUid) == 2000 && local.Any(p => Opcode(p) == 111) && remote.Any(p => Opcode(p) == 111),
             "a lethal fall uses the normal respawn for both clients");
+        var spawn = manager.GetBattleRoomSpawn(room.RoomId, faller.Character.Id)!.Value;
+        var opponentSpawn = manager.GetBattleRoomSpawn(room.RoomId, observer.Character.Id)!.Value;
+        var spawnFrame = local.Last(p => Opcode(p) == 111);
+        var remoteSpawnFrame = remote.Last(p => Opcode(p) == 111);
+        check((spawn.XRaw, spawn.YRaw, spawn.ZRaw) != (opponentSpawn.XRaw, opponentSpawn.YRaw, opponentSpawn.ZRaw) &&
+            BitConverter.ToSingle(spawnFrame, 13) == spawn.XRaw / 256f &&
+            BitConverter.ToSingle(spawnFrame, 17) == spawn.YRaw / 256f &&
+            BitConverter.ToSingle(spawnFrame, 21) == spawn.ZRaw / 256f && spawnFrame.SequenceEqual(remoteSpawnFrame),
+            "a stock map without AI uses separate team spawns and sends the same respawn position to both clients");
         await CheckNormalJumpAsync();
+        // The jump test teleports via /set. Keep the scripted blast outside its 400ms landing grace.
+        await Task.Delay(425);
         await CheckExplosionFallAsync();
         await CheckBackDeviceFallAsync();
         manager.UnregisterGameChannel(room.RoomId, fallChannel, out _);
@@ -372,6 +383,7 @@ internal static class FallDamageTests
             var uid = manager.RegisterGameChannel(room.RoomId, channel, player.Character.Id, player.Character.Name);
             typeof(PracticeRoomChannelProtocol).GetField("_currentGameRoom", Private)!.SetValue(channel, room);
             typeof(PracticeRoomChannelProtocol).GetField("_localGameUid", Private)!.SetValue(channel, uid);
+            typeof(PracticeRoomChannelProtocol).GetField("_currentCharacterId", Private)!.SetValue(channel, (long)player.Character.Id);
             manager.UpdateGamePlayerState(room.RoomId, uid, team, 2000);
             manager.UpdateGamePosition(room.RoomId, uid, new(x, 0, 256, null, null, null, DateTimeOffset.UtcNow));
             return (channel, uid, packets);

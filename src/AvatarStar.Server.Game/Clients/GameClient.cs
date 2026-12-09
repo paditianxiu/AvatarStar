@@ -789,13 +789,19 @@ internal partial class GameClient : Client, IDisconnectAwareClient
                 break;
             }
             case 4:
-                await HandleNativeWhisperAsync(reader);
+                if (reader.RemainingSpan.Length == 2 && reader.RemainingSpan[0] == LobbyLevelCatalog.ParkGameType)
+                    await HandleParkEnterAsync();
+                else
+                    await HandleNativeWhisperAsync(reader);
                 break;
             case 3:
             {
                 await HandlePacket3RequestChannelAsync(reader);
                 break;
             }
+            case 10:
+                await HandleLobbyVentureStartAsync(reader);
+                break;
             case 38:
             {
                 await HandlePacket38CreateRoomAsync(reader);

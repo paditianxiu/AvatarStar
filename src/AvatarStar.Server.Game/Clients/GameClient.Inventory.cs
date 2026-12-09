@@ -8,9 +8,6 @@ internal partial class GameClient
 {
     private sealed record StorageListResult(object[] Items, int CurrentPage, int TotalPages);
 
-    // 仓库每个页签固定 5 页（官方抓包 t=2 s=24 pages=5）。
-    private const int DepotPageCount = 5;
-
     private StorageListResult GetStorageItems(
         int storageType,
         int page,
@@ -23,13 +20,11 @@ internal partial class GameClient
         var player = GetActivePlayerStateOrDefault();
         player.EnsureStarterInventory();
 
+        var depotPages = player.DepotPageCount;
         if (!player.Storages.TryGetValue(storageType, out var slots) || slots.Count == 0)
         {
-            // 空仓库同样要把 5 页报给客户端的翻页条（槽位网格）；过滤列表按件数分页，空即 1 页。
-            return new StorageListResult(
-                Array.Empty<object>(),
-                CurrentPage: 1,
-                TotalPages: pageBySlot ? DepotPageCount : 1);
+            var pages = pageBySlot ? depotPages : 1;
+            return new StorageListResult(Array.Empty<object>(), Math.Clamp(page, 1, pages), pages);
         }
 
         pageSize = pageSize <= 0 ? 24 : pageSize;
@@ -76,13 +71,9 @@ internal partial class GameClient
 
         if (pageBySlot)
         {
-            // 仓库是「槽位网格」：客户端 DealDepotList 用 dptDt[v.slot] 索引页内图标
-            // （weapon_p_1..weapon_p_{pageSize}），页数直接取服务端下发的 pages，所以页数由槽位
-            // 容量决定。官方抓包（t=2, s=24）是 pages=5，即每个仓库固定 5 页；槽位超出容量
-            // （发放/扩容）时再按已用槽位扩容。
-            var maxUsedSlot = filtered.Count == 0 ? 0 : filtered.Max(x => x.Slot);
-            var capacity = Math.Max(Math.Max(pageSize * DepotPageCount, pageSize), maxUsedSlot);
-            totalPages = Math.Max(1, (int)Math.Ceiling(capacity / (double)pageSize));
+            // Keep already stored items visible even if a legacy slot exceeds the purchased pages.
+            var maxUsedSlot = slots.Keys.Max();
+            totalPages = Math.Max(depotPages, (int)Math.Ceiling(maxUsedSlot / (double)pageSize));
             currentPage = Math.Clamp(page <= 0 ? 1 : page, 1, totalPages);
             pageSlotStart = (currentPage - 1) * pageSize + 1;
             pageSlotEnd = pageSlotStart + pageSize - 1;

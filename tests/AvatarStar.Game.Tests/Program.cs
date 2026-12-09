@@ -267,6 +267,8 @@ await GameScoreTests.Run(config, Check);
 await KillStreakTests.Run(config, Check);
 await OnlinePrizeTests.Run(config, Check);
 await InventoryActionsTests.Run(config, Check);
+await LobbyActivityTests.Run(config, Check);
+await DepotExpansionTests.Run(config, Check);
 await BattleChatTests.Run(Check);
 await ShopTabsTests.Run(config, Check);
 await GemBattleTests.Run(config, Check);

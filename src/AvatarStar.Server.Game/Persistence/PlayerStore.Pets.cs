@@ -57,7 +57,7 @@ internal sealed partial class PlayerStore
                 var entries = _pets.Where(pet => pet.Equipped || pet.Seq >= first && pet.Seq < first + PetPageSize)
                     .OrderBy(pet => pet.Seq).Select(PetEntry);
                 return $"page={page}\npages={pages}\nunlockedSlot={_petSlots}\npets={PetTable(entries)}\nfoodCost=1\n" +
-                    $"renamePrice={PetPrice(PetRenamePrice)}\nexpandSlotPrice={PetPrice(PetSlotPrice)}";
+                    $"renamePrice={PetPrice(PetRenamePrice)}\nexpandSlotPrice={PetPrice(PetSlotPrice)}\nMaxPetSlotNum={PetMaxSlots}";
             }
         }
 
@@ -81,10 +81,11 @@ internal sealed partial class PlayerStore
         {
             lock (_stateLock)
             {
-                if (currency != 1 || _petSlots >= PetMaxSlots) return PetError;
-                if (!TrySpendCurrency(1, PetSlotPrice)) return PetMoneyError;
-                _petSlots += PetPageSize;
-                return $"expandedSlot={_petSlots}";
+                if (_petSlots >= PetMaxSlots || currency != 1) return $"{PetError}\nexpandedSlot={_petSlots}";
+                if (!TrySpendCurrency(1, PetSlotPrice))
+                    return $"error=\"msgbox_common_conditionkey_128\"\nexpandedSlot={_petSlots}";
+                _petSlots = Math.Min(_petSlots + PetPageSize, PetMaxSlots);
+                return $"expandedSlot={_petSlots}\ngp={Gp}";
             }
         }
 

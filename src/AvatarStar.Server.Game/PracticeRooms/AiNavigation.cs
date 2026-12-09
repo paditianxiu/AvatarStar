@@ -73,7 +73,11 @@ internal sealed class AiNavigation
             using var zip = new GZipStream(input, CompressionMode.Decompress);
             var data = JsonSerializer.Deserialize<NavigationFile>(zip, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
             if (data?.Version != 1) throw new InvalidDataException("Unsupported navigation version");
-            return new AiNavigation(data.Nodes, data.Triangles, data.SpawnAnchors);
+            // LEVEL13 has a captured pair with team attribution in the reference server.
+            var anchors = data.SpawnAnchors ?? (name == "LEVEL13"
+                ? [[15.48f, -.12f, 35.09f], [-34.99f, .01f, -16.88f]]
+                : (float[][]?)null);
+            return new AiNavigation(data.Nodes, data.Triangles, anchors);
         })).Value;
     }
 

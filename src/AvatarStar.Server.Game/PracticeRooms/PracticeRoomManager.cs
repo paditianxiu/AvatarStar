@@ -101,6 +101,7 @@ internal sealed partial class PracticeRoomManager
             if (_gameClientsByCharacterId.TryGetValue(characterId, out var existing) &&
                 ReferenceEquals(existing, client))
             {
+                CancelBattlefieldQueueNoLock(characterId);
                 _gameClientsByCharacterId.Remove(characterId);
                 _gameClientRpcActivityByCharacterId.Remove(characterId);
             }
@@ -389,7 +390,8 @@ internal sealed partial class PracticeRoomManager
                 return false;
             }
 
-            if (room.UsePassword && !string.Equals(room.Password, password, StringComparison.Ordinal))
+            if (!TryAuthorizeBattlefieldRoom(room, request.CharacterId) ||
+                room.UsePassword && !string.Equals(room.Password, password, StringComparison.Ordinal))
             {
                 resultCode = 2;
                 return false;
@@ -534,7 +536,7 @@ internal sealed partial class PracticeRoomManager
         }
     }
 
-    public bool TryStartGame(int roomId, out PracticeRoomSession room, out int resultCode)
+    public bool TryStartGame(int roomId, out PracticeRoomSession room, out int resultCode, Func<bool>? authorizeStart = null)
     {
         lock (_lock)
         {
@@ -547,7 +549,7 @@ internal sealed partial class PracticeRoomManager
 
             room.EnsureHostMember(room.GetHostSlotIndexOrDefault(DefaultHostSlotIndex));
             AssignRandomBattleLevelNoLock(room);
-            if (!PrepareBotsNoLock(room))
+            if (!PrepareBotsNoLock(room) || authorizeStart?.Invoke() == false)
             {
                 resultCode = 1;
                 return false;
@@ -3419,6 +3421,8 @@ internal sealed partial class PracticeRoomManager
         }
 
         internal GameMatchScores Scores { get; } = new();
+        internal bool AutoStartOnHostJoin { get; set; }
+        internal bool IsBattlefieldMatch { get; set; }
 
         public PracticeRoomSession(
             int roomId,

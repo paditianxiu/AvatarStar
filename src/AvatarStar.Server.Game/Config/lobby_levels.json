@@ -633,6 +633,15 @@
       "group": 0
     },
     {
+      "id": 201,
+      "name": "LEVEL52",
+      "gameType": 15,
+      "showName": "id_datalist_Island_Resort_level52",
+      "description": "id_datalist_Island_Resort_level52",
+      "difficulty": 0,
+      "group": 0
+    },
+    {
       "id": 400021,
       "name": "LEVEL52",
       "gameType": 4,

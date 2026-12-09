@@ -1,3 +1,4 @@
+using AvatarStar.Server.Game.Config;
 using Serilog;
 
 namespace AvatarStar.Server.Game;
@@ -9,6 +10,14 @@ internal partial class GameClient
         if (!AvatarStarClientProtocol.TryReadLobbyCreateRoom(reader, out var createRoom))
         {
             Log.Warning("PacketId=38 CreateRoom parse failed (remaining={Remaining})", reader.Remaining);
+            await SendPacket54RoomCreatedAsync(null, resultCode: 1);
+            return;
+        }
+
+        if (createRoom.GameType == LobbyLevelCatalog.BossGameType &&
+            (!VentureMapCatalog.TryGet(createRoom.LevelId, out var venture) ||
+             createRoom.MaxClientNum < venture.MinCount || createRoom.MaxClientNum > venture.MaxCount))
+        {
             await SendPacket54RoomCreatedAsync(null, resultCode: 1);
             return;
         }
@@ -67,7 +76,8 @@ internal partial class GameClient
             return;
         }
 
-        if (!_practiceRoomManager.TryGetByChannelToken(channelToken, out var room))
+        if (!_practiceRoomManager.TryGetByChannelToken(channelToken, out var room) &&
+            !_practiceRoomManager.TryGetByRoomUid(channelToken, out room))
         {
             Log.Warning("PacketId=3 RequestChannel unknown token={ChannelToken}", channelToken);
             await SendPacket3ChannelConnectResultAsync(resultCode: 1, host: string.Empty, port: 0);
@@ -75,8 +85,13 @@ internal partial class GameClient
         }
 
         var character = GetActivePlayerStateOrDefault().Character;
+        if (!_practiceRoomManager.TryAuthorizeBattlefieldRoom(room, character.Id))
+        {
+            await SendPacket3ChannelConnectResultAsync(1, string.Empty, 0);
+            return;
+        }
         _practiceRoomManager.RegisterPendingChannelJoin(
-            channelToken,
+            room.ChannelToken,
             RemoteEndPoint.Address,
             new PracticeRoomManager.PracticeRoomEnterRequest(
                 CharacterId: character.Id,
@@ -99,6 +114,27 @@ internal partial class GameClient
             _practiceRoomManager.ChannelPort,
             character.Id);
     }
+
+    private async Task HandleParkEnterAsync()
+    {
+        var host = GetActivePlayerStateOrDefault().Character;
+        var room = _practiceRoomManager.CreateOrReplaceRoom(new(
+            host.Id, host.Name, "创想乐园", "id_datalist_Island_Resort_level52", false, string.Empty,
+            LobbyLevelCatalog.ParkLevelId, LobbyLevelCatalog.ParkGameType, 8, 0, true, false, 0, false, 0,
+            host.Level, host.Occupation, 0, 0, 0));
+        room.AutoStartOnHostJoin = true;
+        await SendPacket54RoomCreatedAsync(room, resultCode: 0);
+    }
+
+    private async Task HandleLobbyVentureStartAsync(PacketReader reader)
+    {
+        if (!reader.TryReadByte(out var gameType) || gameType != LobbyLevelCatalog.BossGameType ||
+            !reader.TryReadInt(out var roomId)) return;
+        await _practiceRoomManager.StartVentureFromLobbyAsync(roomId, _activeRoleId);
+    }
+
+    internal Task SaveActivityProgressAsync(long characterId) => characterId == _activeRoleId
+        ? SaveActiveAccountAsync() : Task.CompletedTask;
 
     private async Task SendPacket54RoomCreatedAsync(PracticeRoomManager.PracticeRoomSession? room, int resultCode)
     {

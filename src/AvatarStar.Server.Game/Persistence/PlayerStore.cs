@@ -594,6 +594,8 @@ internal sealed partial class PlayerStore
         {
             lock (_stateLock)
             {
+                var now = DateTimeOffset.UtcNow;
+                EnsureParkDayNoLock(now);
                 return new PlayerStateSnapshot
                 {
                     Character = Character,
@@ -602,7 +604,7 @@ internal sealed partial class PlayerStore
                     Tb = Tb,
                     TotalExp = TotalExp,
                     StarterEconomyUpdated = true,
-                    OnlinePrize = GetOnlinePrizeSnapshot(DateTimeOffset.UtcNow),
+                    OnlinePrize = GetOnlinePrizeSnapshot(now),
                     NextPid = NextPid,
                     EquippedAvatarPid = EquippedAvatarPid,
                     BoxPoints = new Dictionary<int, int>(BoxPoints),
@@ -625,6 +627,12 @@ internal sealed partial class PlayerStore
                     GestureSlots = new(_gestureSlots),
                     ActiveBossSkillId = _activeBossSkillId,
                     BossMastery = new(_bossMastery),
+                    VentureFitness = _ventureFitness,
+                    ParkDay = _parkDay,
+                    ParkTicks = GetParkTicksNoLock(now),
+                    ParkClaimed = _parkClaimed,
+                    LobbyQuests = new(_lobbyQuests),
+                    DepotPageCount = _depotPageCount,
                     PetUnlockedSlots = _petSlots,
                     Pets = [.._pets]
                 };
@@ -685,7 +693,13 @@ internal sealed partial class PlayerStore
                 Tb = snapshot.Tb,
                 TotalExp = Math.Max(0, snapshot.TotalExp),
                 _onlinePrize = snapshot.OnlinePrize ?? new(),
+                _ventureFitness = Math.Clamp(snapshot.VentureFitness, 0, VentureFitnessMax),
+                _parkDay = snapshot.ParkDay ?? string.Empty,
+                _parkTicks = Math.Clamp(snapshot.ParkTicks, 0, ParkRewardTime.Ticks),
+                _parkClaimed = snapshot.ParkClaimed,
+                _lobbyQuests = snapshot.LobbyQuests ?? new(),
                 NextPid = Math.Max(1, snapshot.NextPid),
+                _depotPageCount = Math.Clamp(snapshot.DepotPageCount, InitialDepotPages, MaxDepotPages),
                 EquippedAvatarPid = snapshot.EquippedAvatarPid
             };
 

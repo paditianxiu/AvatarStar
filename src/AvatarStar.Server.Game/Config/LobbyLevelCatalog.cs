@@ -15,6 +15,8 @@ internal static class LobbyLevelCatalog
 {
     /// <summary>CreateRoom.lua: kGameTypeBoss = 9。</summary>
     internal const byte BossGameType = 9;
+    internal const byte ParkGameType = 15;
+    internal const int ParkLevelId = 201;
 
     internal readonly record struct Entry(
         long Id,
