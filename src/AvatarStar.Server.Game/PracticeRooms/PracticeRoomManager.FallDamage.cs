@@ -348,6 +348,7 @@ internal sealed partial class PracticeRoomManager
         var incoming = Math.Min(damage, player.MaxHealth);
         if (player.Boss.SkillId == BossSkillCatalog.IronWall && IsBossLowHealth(player))
             incoming = Math.Max(1, (int)MathF.Round(incoming * .75f));
+        var hadShield = player.Profession.ShieldHealth > 0;
         var afterShield = player.Profession.AbsorbWithShield(incoming, now);
         // Environmental damage can consume a barrier without targeting other actors.
         var applied = ApplyBossBarrierNoLock(player, afterShield, batch, out _);
@@ -357,11 +358,12 @@ internal sealed partial class PracticeRoomManager
         {
             RecordGameDeathNoLock(room, player, player);
             ClearSamuraiEffects(player, batch);
-            player.Profession.ClearLifeEffects();
+            ClearProfessionLifeEffectsNoLock(player, batch);
             ClearBossLifeNoLock(player, batch, now);
         }
         else
         {
+            if (hadShield && player.Profession.ShieldHealth == 0) CloseProfessionShieldNoLock(player, batch, now);
             if (player.Profession.PerseveranceLevel > 0 && player.CurrentHealth * 2L < player.MaxHealth &&
                 player.Profession.NextRecoveryAt == 0)
                 player.Profession.NextRecoveryAt = now + 2000;

@@ -16,6 +16,8 @@ internal sealed partial class PracticeRoomManager
         public List<GameBlastPush> NativeBlastPushes { get; } = [];
         public List<GameHealAction> Healing { get; } = [];
         public List<BossBuffChange> BossBuffs { get; } = [];
+        public List<GameStatusEffect> StatusEffects { get; } = [];
+        public List<GameRecoveryEffect> RecoveryEffects { get; } = [];
         public List<SamuraiBuffChange> Buffs { get; } = [];
         public List<SamuraiMove> Moves { get; } = [];
     }
@@ -151,23 +153,36 @@ internal sealed partial class PracticeRoomManager
         var health = victim.CurrentHealth;
         if (victim.Boss.SkillId == BossSkillCatalog.IronWall && IsBossLowHealth(victim))
             damage = Math.Max(1, (int)MathF.Round(damage * .75f));
+        var shieldBeforeHit = victim.Profession.ShieldHealth;
         damage = victim.Profession.Mitigate(damage, now);
         damage = Math.Min(victim.MaxHealth, ApplyBossBarrierNoLock(victim, damage, batch, out var barrierBurst));
         victim.CurrentHealth = Math.Max(0, health - damage);
         var killed = health > 0 && victim.CurrentHealth == 0;
+        if (!killed && victim.Profession.ShieldHealth < shieldBeforeHit)
+        {
+            if (victim.Profession.ShieldHealth == 0) CloseProfessionShieldNoLock(victim, batch, now);
+            else batch.Healing.Add(new(victim.Uid, 0, CaptureGameActorVitals(victim, now)));
+        }
         if (!killed && attacker != victim) victim.Profession.StoreDamage(incomingDamage, victim.MaxHealth);
-        if (weapon && hitRule is { WeaponSubtype: 16 } && attacker.CurrentHealth > 0)
-            ApplyProfessionHealingNoLock(attacker, attacker, attacker.Profession.ResolveLifeDrain(health - victim.CurrentHealth), batch, now);
+        var healthLost = health - victim.CurrentHealth;
+        if (attacker != victim && healthLost > 0)
+        {
+            if (victim.Profession.LifePuppet is { } puppet && puppet.EndsAt > now &&
+                roomPlayers.TryGetValue(puppet.SourceUid, out var owner) && owner.CharacterId == puppet.SourceCharacterId &&
+                IsEnemyTeam(ResolveGamePlayerTeamId(room, owner), ResolveGamePlayerTeamId(room, victim)))
+                ApplyProfessionHealingNoLock(owner, owner, (int)((long)healthLost * puppet.RecoveryPercent / 100), batch, now);
+
+            if (weapon && hitRule is { WeaponSubtype: 16 } && attacker.CurrentHealth > 0 && attacker.Profession.LifeDrainLevel > 0)
+            {
+                ApplyProfessionHealingNoLock(attacker, attacker, attacker.Profession.ResolveLifeDrain(healthLost), batch, now);
+                if (!killed) ApplyLifePuppetNoLock(attacker, victim, Random.Shared.Next(100), batch, now);
+            }
+        }
         if (!killed && victim.Profession.PerseveranceLevel > 0 && victim.CurrentHealth * 2 < victim.MaxHealth &&
             victim.Profession.NextRecoveryAt == 0)
             victim.Profession.NextRecoveryAt = now + 2000;
-        if (weapon && hitRule is { } appliedWeapon && !killed && victim.CurrentHealth < health)
-        {
-            var poison = attacker.Profession.RollPoison(appliedWeapon.Knife, appliedWeapon.WeaponSubtype is 10 or 14,
-                Random.Shared.Next(100));
-            if (poison > 0)
-                victim.Profession.Poison = new(attacker.Uid, attacker.CharacterId, poison, now + 2000, 6);
-        }
+        if (weapon && attacker != victim && hitRule is { } appliedWeapon && !killed && victim.CurrentHealth < health)
+            ApplyProfessionWeaponPoisonNoLock(attacker, victim, appliedWeapon, Random.Shared.Next(100), batch, now);
         if (attacker != victim && health > victim.CurrentHealth)
         {
             var damageDealt = room.Scores.DamageDealt.GetValueOrDefault(attacker.CharacterId);
@@ -201,7 +216,7 @@ internal sealed partial class PracticeRoomManager
         if (killed)
         {
             ClearSamuraiEffects(victim, batch);
-            victim.Profession.ClearLifeEffects();
+            ClearProfessionLifeEffectsNoLock(victim, batch);
             ClearBossLifeNoLock(victim, batch, now);
             if (attacker.Samurai.OnKill(now))
                 batch.Buffs.Add(new(attacker.Uid, SamuraiSkills.BushidoBuff, attacker.Samurai.BushidoUntil, attacker.Samurai));
@@ -268,8 +283,11 @@ internal sealed partial class PracticeRoomManager
                     await target.SendBlastPushOnlyAsync(roomId, push);
                 foreach (var (expiredUid, vitals) in batch.OverreactionExpired)
                     await target.SendProfessionOverreactionAsync(expiredUid, vitals, active: false);
+                foreach (var status in batch.StatusEffects.Where(status => status.Open)) await target.SendStatusEffectAsync(status);
+                foreach (var effect in batch.RecoveryEffects) await target.SendRecoveryEffectAsync(effect);
                 foreach (var heal in batch.Healing)
                     await target.SendGameActorVitalsAsync(heal.HealedUid, heal.Vitals);
+                foreach (var status in batch.StatusEffects.Where(status => !status.Open)) await target.SendStatusEffectAsync(status);
                 foreach (var buff in batch.BossBuffs) await target.SendBossBuffAsync(buff);
                 foreach (var buff in batch.Buffs)
                 {

@@ -26,16 +26,23 @@ internal sealed partial class PracticeRoomManager
             state.MedicineReadyAt[item.Resource] = now + medicine.CooldownSeconds * 1000L;
             batch.Generation = room.Scores.Generation;
             lobbyClient = _gameClientsByCharacterId.GetValueOrDefault(actor.CharacterId);
-            if (medicine.ClearsPoison) state.Poison = null;
+            if (medicine.ClearsPoison) ClearProfessionPoisonNoLock(actor, batch);
+            if (medicine.DurationSeconds > 0)
+            {
+                state.MedicineBuffs[medicine.BuffId] = now + medicine.DurationSeconds * 1000L;
+                batch.StatusEffects.Add(new(actor.Uid, actor.Uid, medicine.BuffId, true, medicine.DurationSeconds));
+            }
             if (medicine.ResistsPoison) state.PoisonResistanceUntil = now + medicine.DurationSeconds * 1000L;
             if (medicine.TickSeconds > 0)
             {
                 var interval = medicine.TickSeconds * 1000L;
-                state.MedicineHeals.Add(new(medicine.Heal, interval, now + interval, medicine.DurationSeconds / medicine.TickSeconds));
+                state.MedicineHeals.Add(new(medicine.BuffId, medicine.Heal, interval, now + interval, medicine.DurationSeconds / medicine.TickSeconds));
             }
             else
             {
                 ApplyProfessionHealingNoLock(actor, actor, medicine.Heal, batch, now);
+                if (medicine.Heal > 0)
+                    batch.RecoveryEffects.Add(new(actor.Uid, actor.Uid, medicine.BuffId, actor.CurrentHealth));
             }
             return true;
         }
@@ -50,8 +57,17 @@ internal sealed partial class PracticeRoomManager
             var heal = heals[index];
             if (heal.NextTick > now) continue;
             ApplyProfessionHealingNoLock(player, player, heal.Amount, batch, now);
+            batch.RecoveryEffects.Add(new(player.Uid, player.Uid, heal.BuffId, player.CurrentHealth, Periodic: true));
             if (heal.TicksLeft == 1) heals.RemoveAt(index);
             else heals[index] = heal with { NextTick = heal.NextTick + heal.Interval, TicksLeft = heal.TicksLeft - 1 };
         }
+
+        foreach (var (buffId, endsAt) in player.Profession.MedicineBuffs)
+        {
+            if (endsAt > now) continue;
+            player.Profession.MedicineBuffs.Remove(buffId);
+            batch.StatusEffects.Add(new(player.Uid, player.Uid, buffId, false, 0f));
+        }
+        if (player.Profession.PoisonResistanceUntil <= now) player.Profession.PoisonResistanceUntil = 0;
     }
 }

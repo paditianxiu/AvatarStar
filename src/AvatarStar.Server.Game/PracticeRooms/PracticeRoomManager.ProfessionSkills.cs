@@ -4,6 +4,75 @@ namespace AvatarStar.Server.Game;
 
 internal sealed partial class PracticeRoomManager
 {
+    internal readonly record struct GameStatusEffect(byte SourceUid, byte TargetUid, byte BuffId, bool Open, float? Seconds = null);
+    internal readonly record struct GameRecoveryEffect(byte SourceUid, byte TargetUid, byte BuffId, int Health, bool Periodic = false);
+
+    private static void ApplyProfessionWeaponPoisonNoLock(GamePlayerRuntime source, GamePlayerRuntime target,
+        GameDamageHitRule weapon, int roll, SamuraiCombatBatch batch, long now)
+    {
+        // Gas Bomb is bound to the grenade launcher (subtype 14). Hand grenades are subtype 10.
+        var damage = source.Profession.RollPoison(weapon.Knife, weapon.WeaponSubtype == 14, roll);
+        if (damage <= 0 || target.Profession.ResistPoison(damage, now) <= 0) return;
+
+        var current = target.Profession.Poison;
+        target.Profession.Poison = new(source.Uid, source.CharacterId, damage,
+            current?.NextTick ?? now + ProfessionCombatState.PoisonTickMs, ProfessionCombatState.PoisonTicks);
+        if (current is null)
+            batch.StatusEffects.Add(new(target.Uid, target.Uid, ProfessionCombatState.PoisonBuffId, true));
+    }
+
+    private static void ApplyLifePuppetNoLock(GamePlayerRuntime source, GamePlayerRuntime target, int roll,
+        SamuraiCombatBatch batch, long now)
+    {
+        var recoveryPercent = source.Profession.RollLifePuppet(roll);
+        if (recoveryPercent == 0) return;
+
+        target.Profession.LifePuppet = new(source.Uid, source.CharacterId, recoveryPercent,
+            now + ProfessionCombatState.LifePuppetSeconds * 1000);
+        batch.StatusEffects.Add(new(source.Uid, target.Uid, ProfessionCombatState.LifePuppetBuffId, true,
+            ProfessionCombatState.LifePuppetSeconds));
+    }
+
+    private static void ClearLifePuppetNoLock(GamePlayerRuntime target, SamuraiCombatBatch batch)
+    {
+        if (target.Profession.LifePuppet is null) return;
+        target.Profession.LifePuppet = null;
+        batch.StatusEffects.Add(new(target.Uid, target.Uid, ProfessionCombatState.LifePuppetBuffId, false));
+    }
+
+    private static void ClearProfessionPoisonNoLock(GamePlayerRuntime player, SamuraiCombatBatch batch)
+    {
+        if (player.Profession.Poison is null) return;
+        player.Profession.Poison = null;
+        batch.StatusEffects.Add(new(player.Uid, player.Uid, ProfessionCombatState.PoisonBuffId, false));
+    }
+
+    private static void CloseProfessionShieldNoLock(GamePlayerRuntime player, SamuraiCombatBatch batch, long now)
+    {
+        player.Profession.ClearShield();
+        batch.Healing.Add(new(player.Uid, 0, CaptureGameActorVitals(player, now)));
+        batch.StatusEffects.Add(new(player.Uid, player.Uid, 8, false, 0f));
+    }
+
+    private static void ClearProfessionLifeEffectsNoLock(GamePlayerRuntime player, SamuraiCombatBatch batch)
+    {
+        ClearProfessionPoisonNoLock(player, batch);
+        ClearLifePuppetNoLock(player, batch);
+        foreach (var buffId in player.Profession.MedicineBuffs.Keys)
+            batch.StatusEffects.Add(new(player.Uid, player.Uid, buffId, false, 0f));
+        if (player.Profession.ShieldUntil != 0)
+            batch.StatusEffects.Add(new(player.Uid, player.Uid, 8, false, 0f));
+        if (player.Profession.ConductionUntil != 0)
+            batch.StatusEffects.Add(new(player.Uid, player.Uid, 60, false, 0f));
+        if (player.Profession.OverreactionUntil != 0)
+        {
+            batch.StatusEffects.Add(new(player.Uid, player.Uid, 67, false, 0f));
+            batch.StatusEffects.Add(new(player.Uid, player.Uid, 68, false, 0f));
+            batch.StatusEffects.Add(new(player.Uid, player.Uid, 73, false, 0f));
+        }
+        player.Profession.ClearLifeEffects();
+    }
+
     internal void ConfigureBattlePlayer(int roomId, byte uid, byte team, PlayerStore.PlayerState? state)
     {
         lock (_lock)
@@ -12,7 +81,8 @@ internal sealed partial class PracticeRoomManager
             if (state is null || !_gamePlayersByRoomId.TryGetValue(roomId, out var players) ||
                 !players.TryGetValue(uid, out var actor) || actor.CharacterId != state.Character.Id) return;
 
-            UpdateGamePlayerState(roomId, uid, team, state.GetBattleMaxHealth());
+            // Readiness messages also refresh stats. Only a real respawn revives an initialized actor.
+            UpdateGamePlayerState(roomId, uid, team, state.GetBattleMaxHealth(), reviveIfDead: false);
             ConfigureSamurai(roomId, uid, state);
             ConfigureProfessionSkills(roomId, uid, state);
         }
@@ -85,6 +155,7 @@ internal sealed partial class PracticeRoomManager
             targets = channels.Keys.ToArray();
         }
 
+        StartProfessionEffectLoopIfNeeded(roomId);
         foreach (var target in targets)
         {
             try
@@ -213,6 +284,8 @@ internal sealed partial class PracticeRoomManager
             caster.Profession.ConductionUntil = now + 10_000;
             batch.Healing.Add(new(casterUid, -cost, CaptureGameActorVitals(caster, now)));
             ApplyProfessionHealingNoLock(caster, ally, caster.Profession.ResolveConductionHeal(cost), batch, now);
+            if (batch.Healing.Count > 1)
+                batch.RecoveryEffects.Add(new(casterUid, ally.Uid, 62, ally.CurrentHealth));
         }
 
         return batch;
@@ -253,7 +326,8 @@ internal sealed partial class PracticeRoomManager
         player.CurrentHealth > 0 && (player.Profession.NextRecoveryAt > 0 || player.Profession.Poison is not null ||
             player.Profession.OverreactionUntil > 0 ||
             player.Profession.CanReleaseStoredDamage(player.MaxHealth) || HasPendingPetHealing(player) || HasPendingBossEffects(player) ||
-            player.Profession.MedicineHeals.Count > 0 ||
+            player.Profession.MedicineHeals.Count > 0 || player.Profession.MedicineBuffs.Count > 0 ||
+            player.Profession.ShieldUntil != 0 || player.Profession.ConductionUntil != 0 || player.Profession.LifePuppet is not null ||
             (player.PassiveRecoveryAmount > 0 && player.CurrentHealth < player.MaxHealth));
 
     private static bool HasPendingPetHealing(GamePlayerRuntime player) => player.Profession.PetSkillLevel > 0 &&
@@ -326,17 +400,31 @@ internal sealed partial class PracticeRoomManager
                         batch.OverreactionExpired.Add((player.Uid, CaptureGameActorVitals(player, now)));
                     }
 
+                    if (player.Profession.ShieldUntil != 0 && player.Profession.ShieldUntil <= now)
+                        CloseProfessionShieldNoLock(player, batch, now);
+                    if (player.Profession.ConductionUntil != 0 && player.Profession.ConductionUntil <= now)
+                    {
+                        player.Profession.ConductionUntil = 0;
+                        batch.StatusEffects.Add(new(player.Uid, player.Uid, 60, false, 0f));
+                    }
+                    if (player.Profession.LifePuppet is { } puppet && (puppet.EndsAt <= now ||
+                        !players.TryGetValue(puppet.SourceUid, out var puppetSource) || puppetSource.CharacterId != puppet.SourceCharacterId ||
+                        !IsEnemyTeam(ResolveGamePlayerTeamId(room, puppetSource), ResolveGamePlayerTeamId(room, player))))
+                        ClearLifePuppetNoLock(player, batch);
                     if (player.Profession.Poison is { } poison && poison.NextTick <= now)
                     {
-                        var hasSource = players.TryGetValue(poison.SourceUid, out var source) && source.CharacterId == poison.SourceCharacterId;
-                        player.Profession.Poison = hasSource && player.CurrentHealth > 0 && poison.TicksLeft > 1
-                            ? poison with { NextTick = now + 2000, TicksLeft = poison.TicksLeft - 1 }
-                            : null;
-                        if (hasSource && player.CurrentHealth > 0 &&
-                            IsEnemyTeam(ResolveGamePlayerTeamId(room, source!), ResolveGamePlayerTeamId(room, player)))
+                        if (player.CurrentHealth <= 0 || !players.TryGetValue(poison.SourceUid, out var source) ||
+                            source.CharacterId != poison.SourceCharacterId ||
+                            !IsEnemyTeam(ResolveGamePlayerTeamId(room, source), ResolveGamePlayerTeamId(room, player)))
                         {
-                            ApplyCombatDamageNoLock(room, source!, player, player.Profession.ResistPoison(poison.Damage, now),
-                                false, null, batch, now, players);
+                            ClearProfessionPoisonNoLock(player, batch);
+                        }
+                        else
+                        {
+                            if (poison.TicksLeft <= 1) ClearProfessionPoisonNoLock(player, batch);
+                            else player.Profession.Poison = poison with { NextTick = now + ProfessionCombatState.PoisonTickMs, TicksLeft = poison.TicksLeft - 1 };
+                            var damage = player.Profession.ResistPoison(poison.Damage, now);
+                            if (damage > 0) ApplyCombatDamageNoLock(room, source, player, damage, false, null, batch, now, players);
                             if (room.Scores.Result is not null) break;
                         }
                     }
@@ -357,7 +445,8 @@ internal sealed partial class PracticeRoomManager
                 }
             }
 
-            if (batch.Healing.Count > 0 || batch.Damage.Count > 0 || batch.BossBuffs.Count > 0 || batch.OverreactionExpired.Count > 0)
+            if (batch.Healing.Count > 0 || batch.Damage.Count > 0 || batch.BossBuffs.Count > 0 ||
+                batch.StatusEffects.Count > 0 || batch.RecoveryEffects.Count > 0 || batch.OverreactionExpired.Count > 0)
                 await BroadcastSamuraiCombatAsync(key.RoomId, batch);
         }
     }

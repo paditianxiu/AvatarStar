@@ -7,6 +7,8 @@ internal sealed class ProfessionCombatState
     private static readonly int[] GasBombTick = [100, 140, 180, 220, 260];
     private static readonly int[] GasBombChance = [20, 25, 30, 35, 40];
     private static readonly int[] LifeDrainPercent = [18, 26, 34, 42, 50];
+    private static readonly int[] LifePuppetChance = [26, 32, 38, 44, 50];
+    private static readonly int[] LifePuppetRecoveryPercent = [10, 15, 20, 25, 30];
     private static readonly int[] OverreactionHealthPercent = [32, 49, 66, 83, 100];
     private static readonly int[] ConductionHealPercent = [80, 98, 116, 134, 152];
     private static readonly int[] ConductionIncomingHealPercent = [45, 58, 71, 84, 100];
@@ -38,6 +40,14 @@ internal sealed class ProfessionCombatState
         return maxHealth * AtLevel(ConverterDamagePercent, DamageConverterLevel) / 100;
     }
     internal int LifeDrainLevel { get; set; }
+    internal const byte LifePuppetBuffId = 66;
+    internal const int LifePuppetSeconds = 10;
+    internal LifePuppetEffect? LifePuppet { get; set; }
+    internal sealed record LifePuppetEffect(byte SourceUid, long SourceCharacterId, int RecoveryPercent, long EndsAt);
+
+    internal int RollLifePuppet(int roll) => roll < AtLevel(LifePuppetChance, LifeDrainLevel)
+        ? AtLevel(LifePuppetRecoveryPercent, LifeDrainLevel)
+        : 0;
     internal int PoisonPierceLevel { get; set; }
     internal int GasBombLevel { get; set; }
     internal PoisonEffect? Poison { get; set; }
@@ -52,8 +62,13 @@ internal sealed class ProfessionCombatState
 
     internal Dictionary<string, long> MedicineReadyAt { get; } = new(StringComparer.OrdinalIgnoreCase);
     internal List<MedicineHeal> MedicineHeals { get; } = [];
+    internal Dictionary<byte, long> MedicineBuffs { get; } = [];
     internal long PoisonResistanceUntil { get; set; }
-    internal sealed record MedicineHeal(int Amount, long Interval, long NextTick, int TicksLeft);
+    internal sealed record MedicineHeal(byte BuffId, int Amount, long Interval, long NextTick, int TicksLeft);
+
+    internal const byte PoisonBuffId = 7;
+    internal const int PoisonTickMs = 2000;
+    internal const int PoisonTicks = 6;
 
     internal int ResistPoison(int damage, long now)
     {
@@ -88,8 +103,14 @@ internal sealed class ProfessionCombatState
 
     internal static int ResolvePerseveranceHealing(int level) => AtLevel(PerseveranceHealing, level);
 
-    internal static (float Interval, float Spread) TuneMachineGun(float interval, float spread, int level) =>
-        (interval / (1 + AtLevel(MachineGunRateBonus, level)), spread * (1 + AtLevel(MachineGunSpreadPenalty, level)));
+    internal static (float RateBonus, float SpreadPenalty) MachineGunBonuses(int level) =>
+        (AtLevel(MachineGunRateBonus, level), AtLevel(MachineGunSpreadPenalty, level));
+
+    internal static (float Interval, float Spread) TuneMachineGun(float interval, float spread, int level)
+    {
+        var (rateBonus, spreadPenalty) = MachineGunBonuses(level);
+        return (interval / (1 + rateBonus), spread * (1 + spreadPenalty));
+    }
 
     internal int ApplyCritical(int damage, float rate, float multiplier, double roll, byte weaponSubtype)
     {
@@ -125,11 +146,23 @@ internal sealed class ProfessionCombatState
         return damage - absorbed;
     }
 
-    internal void ClearLifeEffects()
+    internal void ClearShield()
     {
         ShieldHealth = 0;
         ShieldMaxHealth = 0;
         ShieldUntil = 0;
+    }
+
+    internal void ResetForRespawn()
+    {
+        ClearLifeEffects();
+        foreach (var resource in MedicineReadyAt.Keys)
+            if (BattleMedicine.Find(resource)?.IsFood == true) MedicineReadyAt.Remove(resource);
+    }
+
+    internal void ClearLifeEffects()
+    {
+        ClearShield();
         ConductionUntil = 0;
         OverreactionBonusHealth = 0;
         OverreactionUntil = 0;
@@ -138,8 +171,10 @@ internal sealed class ProfessionCombatState
         NextPetHealAt = 0;
         PetHealReadyAt = 0;
         Poison = null;
+        LifePuppet = null;
         PoisonResistanceUntil = 0;
         MedicineHeals.Clear();
+        MedicineBuffs.Clear();
         _storedDamage = 0;
     }
 

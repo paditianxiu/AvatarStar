@@ -23,8 +23,8 @@ internal static class ProfessionCaptureTests
         check(GameClient.ApplySkillAdjustments("1,1;4,2;", heavy) &&
               GameClient.ApplySkillAdjustments("6,3;14,4;0,2;", guardian) &&
               GameClient.ApplySkillAdjustments("14,4;", otherGuardian) &&
-              GameClient.ApplySkillAdjustments("2,2;11,3;13,1;", enemy) &&
-              GameClient.ApplySkillAdjustments("42,3;38,3;", biochemical),
+              GameClient.ApplySkillAdjustments("2,2;8,5;11,3;13,1;", enemy) &&
+              GameClient.ApplySkillAdjustments("42,3;38,3;39,3;41,2;", biochemical),
             "all four professions enter the room with ranks acquired through the lobby upgrade path");
         var manager = new PracticeRoomManager();
         var room = manager.CreateOrReplaceRoom(new(heavy.Character.Id, heavy.Character.Name, "profession capture", "LEVEL53",
@@ -97,7 +97,8 @@ internal static class ProfessionCaptureTests
         await Dispatch(excite, [136, 0, conductionSlot]);
         var conduction = excite.Frames.Single(frame => Opcode(frame) == 162 && frame.Length == 20);
         check(conduction[10] == 61 && BitConverter.ToInt32(conduction, 16) == 1242 &&
-              Vitals(excite).Health == 1242 && Vitals(opponent).Health == 1266,
+              Vitals(excite).Health == 1242 && Vitals(opponent).Health == 1266 &&
+              opponent.Frames.Any(frame => IsRecoveryEffect(frame, excite.Uid, opponent.Uid, 62, 1266)),
             "rank 3 life conduction heals 116% of HP cost and sends the caster's real remaining HP");
         var framesAfterConduction = excite.Frames.Count;
         await Dispatch(excite, [136, 0, conductionSlot]);
@@ -140,8 +141,11 @@ internal static class ProfessionCaptureTests
         await Dispatch(outOfRange, landing);
         await Dispatch(outOfRange, [151, 0, 2, ..new byte[10]]);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(4));
-        while (Vitals(caster).Health < 1600 && !timeout.IsCancellationRequested) await Task.Delay(25);
-        check(Vitals(caster).Health == 1600 && Vitals(opponent).Health == 1000 && Vitals(outOfRange).Health == 1000,
+        while (!caster.Frames.Any(frame => IsBeaconHeal(frame) && BitConverter.ToInt32(frame, 12) == 1600) &&
+               !timeout.IsCancellationRequested) await Task.Delay(25);
+        check(Vitals(caster).Health == 1600 && Vitals(opponent).Health == 1000 && Vitals(outOfRange).Health == 1000 &&
+              caster.Frames.Any(frame => IsBeaconHeal(frame) && frame[6] == ally.Uid) &&
+              caster.Frames.Any(frame => IsBeaconHeal(frame) && frame[6] == outOfRange.Uid),
             "both beacon pulses use their numbered landing points, exclude enemies and leave the distant caster unhealed");
         using var expiry = new CancellationTokenSource(TimeSpan.FromSeconds(9));
         while (!excite.Frames.Any(frame => Opcode(frame) == 162 && frame.Length == 26 && frame[8] == 73 &&
@@ -150,7 +154,109 @@ internal static class ProfessionCaptureTests
               excite.Frames.Any(frame => Opcode(frame) == 162 && frame.Length == 26 && frame[8] == 73 &&
                   BitConverter.ToUInt16(frame, 10) == 2300 && BitConverter.ToSingle(frame, 14) == 0f),
             "overreaction expires back to base max HP and publishes the reset frame");
+        var shieldExpireAt = Environment.TickCount64 + 3000;
+        while (!ally.Frames.Any(IsAllyShieldClose) && Environment.TickCount64 < shieldExpireAt)
+            await Task.Delay(25);
+        check(ally.Frames.Any(IsAllyShieldClose) && Vitals(ally).Shield == 0 && Vitals(ally).MaxShield == 0,
+            "shield expiry removes the icon and the empty shield bar together");
+        // Use the same poison proc as weapon damage, with a fixed successful roll.
+        manager.TrySetGamePlayerHealth(room.RoomId, ally.Uid, 2000, out _);
+        manager.TrySetGamePlayerHealth(room.RoomId, outOfRange.Uid, 2000, out _);
+        var runtimes = (Dictionary<int, Dictionary<byte, PracticeRoomManager.GamePlayerRuntime>>)
+            typeof(PracticeRoomManager).GetField("_gamePlayersByRoomId", Private)!.GetValue(manager)!;
+        var gate = typeof(PracticeRoomManager).GetField("_lock", Private)!.GetValue(manager)!;
+        var applyPoison = typeof(PracticeRoomManager).GetMethod("ApplyProfessionWeaponPoisonNoLock", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var batch = new PracticeRoomManager.SamuraiCombatBatch { Generation = room.Scores.Generation };
+        bool ignoredHandGrenade;
+        bool retainedTick;
+        lock (gate)
+        {
+            var actors = runtimes[room.RoomId];
+            var now = Environment.TickCount64;
+            var weapon = new PracticeRoomManager.GameDamageHitRule(false, false, 0, 0, 0, 0, false, WeaponSubtype: 10);
+            applyPoison.Invoke(null, [actors[excite.Uid], actors[outOfRange.Uid], weapon, 0, batch, now]);
+            ignoredHandGrenade = actors[outOfRange.Uid].Profession.Poison is null;
+            applyPoison.Invoke(null, [actors[excite.Uid], actors[outOfRange.Uid], weapon with { WeaponSubtype = 14 }, 0, batch, now]);
+            weapon = weapon with { WeaponSubtype = 9, Knife = true };
+            var poisoned = actors[ally.Uid];
+            applyPoison.Invoke(null, [actors[opponent.Uid], poisoned, weapon, 0, batch, now]);
+            var first = poisoned.Profession.Poison!;
+            applyPoison.Invoke(null, [actors[opponent.Uid], poisoned, weapon, 0, batch, now + 250]);
+            retainedTick = poisoned.Profession.Poison!.NextTick == first.NextTick && batch.StatusEffects.Count == 2;
+            poisoned.Profession.Poison = first with { TicksLeft = 1 };
+        }
+        await manager.BroadcastSamuraiCombatAsync(room.RoomId, batch);
+        check(ignoredHandGrenade && retainedTick && ally.Frames.Any(frame => IsPoisonStatus(frame, ally.Uid, 162)) &&
+              outOfRange.Frames.Any(frame => IsPoisonStatus(frame, outOfRange.Uid, 162)) &&
+              opponent.Frames.All(frame => !IsPoisonStatus(frame, opponent.Uid, 162)),
+            "knife and grenade launcher open poison on the victim only, without applying from hand grenades or delaying a refreshed tick");
+        var poisonDeadline = Environment.TickCount64 + 4000;
+        while ((!ally.Frames.Any(frame => IsStatusClose(frame, ally.Uid, 7)) || Vitals(outOfRange).Health == 2000) &&
+               Environment.TickCount64 < poisonDeadline) await Task.Delay(25);
+        check(Vitals(ally).Health == 1740 && Vitals(outOfRange).Health == 1860 &&
+              ally.Frames.Any(frame => IsStatusClose(frame, ally.Uid, 7)),
+            "the scheduled poison tick subtracts skill-rank damage and the final tick closes the poisoned icon");
+        var markBatch = new PracticeRoomManager.SamuraiCombatBatch { Generation = room.Scores.Generation };
+        manager.TrySetGamePlayerHealth(room.RoomId, excite.Uid, 1000, out _);
+        var applyPuppet = typeof(PracticeRoomManager).GetMethod("ApplyLifePuppetNoLock", BindingFlags.Static | BindingFlags.NonPublic)!;
+        lock (gate)
+        {
+            var actors = runtimes[room.RoomId];
+            applyPuppet.Invoke(null, [actors[excite.Uid], actors[ally.Uid], 0, markBatch, Environment.TickCount64]);
+        }
+        await manager.BroadcastSamuraiCombatAsync(room.RoomId, markBatch);
+        var markedHit = await manager.BroadcastGameDamageAsync(room.RoomId, opponent.Channel, opponent.Uid, 200, clientTargetUid: ally.Uid);
+        check(markedHit.Damage == 200 && Vitals(excite).Health == 1040 &&
+            ally.Frames.Any(frame => frame.Length == 14 && Opcode(frame) == 162 &&
+                frame[6] == excite.Uid && frame[7] == ally.Uid && frame[8] == 66 && BitConverter.ToSingle(frame, 10) == 10f),
+            "rank three life puppet opens the captured target effect and returns 20 percent of HP lost to its caster");
+        lock (gate)
+        {
+            var state = runtimes[room.RoomId][ally.Uid].Profession;
+            state.LifePuppet = state.LifePuppet! with { EndsAt = Environment.TickCount64 };
+        }
+        var markDeadline = Environment.TickCount64 + 2000;
+        while (!ally.Frames.Any(frame => IsStatusClose(frame, ally.Uid, 66)) && Environment.TickCount64 < markDeadline)
+            await Task.Delay(25);
+        await manager.BroadcastGameDamageAsync(room.RoomId, opponent.Channel, opponent.Uid, 200, clientTargetUid: ally.Uid);
+        check(ally.Frames.Any(frame => IsStatusClose(frame, ally.Uid, 66)) && Vitals(excite).Health == 1040,
+            "the expired puppet closes the victim's status and stops returning health");
+        var healSlot = SkillSlot(ally, 0);
+        int HealAcks() => ally.Frames.Count(frame => Opcode(frame) == 160 && frame[2] == ally.Uid && frame[3] == healSlot);
+        var healAcks = HealAcks();
+        await Dispatch(ally, [136, 0, healSlot]);
+        check(healAcks == HealAcks() && await manager.RespawnGamePlayerAsync(room.RoomId, ally.Uid, "alive-test") == 0,
+            "an alive actor cannot clear the profession cooldown through the respawn entry point");
+        var lethal = await manager.BroadcastGameDamageAsync(room.RoomId, opponent.Channel, opponent.Uid, 3000, clientTargetUid: ally.Uid);
+        manager.ConfigureBattlePlayer(room.RoomId, ally.Uid, 0, ally.Character);
+        check(Vitals(ally).Health == 0, "refreshing actor attributes while dead does not bypass the normal respawn");
+        ally.Frames.Clear();
+        opponent.Frames.Clear();
+        check(lethal.Killed && await manager.RespawnGamePlayerAsync(room.RoomId, ally.Uid, "skill-respawn-test") > 0 &&
+              ally.Frames.Any(IsRestoredPassive) && opponent.Frames.Any(IsRestoredPassive),
+            "respawn restores the learned guardian passive icon for the owner and observers");
+        await Dispatch(ally, [136, 0, healSlot]);
+        check(HealAcks() == 1, "the same profession skill can be cast immediately after respawn");
         manager.RemoveRoom(room.RoomId);
+
+        bool IsRestoredPassive(byte[] frame) =>
+            frame.SequenceEqual(new byte[] { 162, 0, 1, 0, 0, 3, ally.Uid, ally.Uid, 13, 0 });
+
+        static bool IsPoisonStatus(byte[] frame, byte uid, byte opcode) =>
+            frame.SequenceEqual(new byte[] { opcode, 0, 1, 0, 0, 3, uid, uid, 7, 0 });
+
+        bool IsBeaconHeal(byte[] frame) => frame.Length == 16 &&
+            IsRecoveryEffect(frame, frame[6], caster.Uid, 1, BitConverter.ToInt32(frame, 12));
+
+        bool IsAllyShieldClose(byte[] frame) => IsStatusClose(frame, ally.Uid, 8);
+
+        static bool IsStatusClose(byte[] frame, byte uid, byte id) =>
+            frame.SequenceEqual(new byte[] { 155, 0, uid, 0, 0, 0, id, 0 });
+
+        static bool IsRecoveryEffect(byte[] frame, byte sourceUid, byte targetUid, byte buff, int health) =>
+            frame.Length == 16 && Opcode(frame) == 162 &&
+            frame.AsSpan(2, 10).SequenceEqual(new byte[] { 1, 0x10, 2, 3, sourceUid, targetUid, 0, 0, buff, 0 }) &&
+            BitConverter.ToInt32(frame, 12) == health;
 
         Actor Join(PlayerStore.PlayerState player, byte slot)
         {
@@ -175,7 +281,7 @@ internal static class ProfessionCaptureTests
             var state = typeof(PracticeRoomChannelProtocol).GetField("_state", Private)!;
             state.SetValue(channel, Enum.Parse(state.FieldType, "InGame"));
             manager.UpdateGamePlayerState(room.RoomId, uid, 0, player == heavy ? 2800 : 2300);
-            if (player == biochemical) manager.ConfigureProfessionSkills(room.RoomId, uid, player);
+            manager.ConfigureProfessionSkills(room.RoomId, uid, player);
             return new Actor(channel, uid, player, frames);
 
             void Set(string field, object value) => typeof(PracticeRoomChannelProtocol).GetField(field, Private)!.SetValue(channel, value);

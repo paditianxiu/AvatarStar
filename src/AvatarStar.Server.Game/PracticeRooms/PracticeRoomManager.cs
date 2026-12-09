@@ -1058,7 +1058,7 @@ internal sealed partial class PracticeRoomManager
         }
     }
 
-    public void UpdateGamePlayerState(int roomId, byte uid, byte teamId, int maxHealth)
+    internal void UpdateGamePlayerState(int roomId, byte uid, byte teamId, int maxHealth, bool reviveIfDead = true)
     {
         lock (_lock)
         {
@@ -1076,8 +1076,8 @@ internal sealed partial class PracticeRoomManager
 
             player.TeamId = teamId;
             player.BaseMaxHealth = Math.Max(1, maxHealth);
-            if (player.CurrentHealth <= 0) player.Profession.ClearLifeEffects();
-            if (!player.HealthInitialized || player.CurrentHealth <= 0 || player.CurrentHealth > player.MaxHealth)
+            if (reviveIfDead && player.CurrentHealth <= 0) player.Profession.ClearLifeEffects();
+            if (!player.HealthInitialized || (reviveIfDead && player.CurrentHealth <= 0) || player.CurrentHealth > player.MaxHealth)
             {
                 player.CurrentHealth = player.MaxHealth;
                 player.NextPassiveRecoveryAt = 0;
@@ -1209,7 +1209,8 @@ internal sealed partial class PracticeRoomManager
         int healAmount,
         float radius,
         bool includeSelf,
-        string trigger)
+        string trigger,
+        byte? recoveryBuff = null)
     {
         var batch = new SamuraiCombatBatch();
         KeyValuePair<PracticeRoomChannelProtocol, byte>[] targets;
@@ -1262,7 +1263,10 @@ internal sealed partial class PracticeRoomManager
                      DistanceSquared(originPosition.X, originPosition.Y, originPosition.Z,
                          playerPosition.X, playerPosition.Y, playerPosition.Z) > radiusSquared)) continue;
 
+                var previousHealth = player.CurrentHealth;
                 ApplyProfessionHealingNoLock(healer, player, healAmount, batch, now);
+                if (recoveryBuff is { } buff && player.CurrentHealth > previousHealth)
+                    batch.RecoveryEffects.Add(new(healerUid, player.Uid, buff, player.CurrentHealth));
             }
 
             if (batch.Healing.Count == 0)
@@ -1290,6 +1294,7 @@ internal sealed partial class PracticeRoomManager
         {
             try
             {
+                foreach (var effect in batch.RecoveryEffects) await target.Key.SendRecoveryEffectAsync(effect);
                 foreach (var heal in batch.Healing)
                     await target.Key.SendGameActorVitalsAsync(heal.HealedUid, heal.Vitals);
                 foreach (var buff in batch.BossBuffs) await target.Key.SendBossBuffAsync(buff);
@@ -1918,7 +1923,7 @@ internal sealed partial class PracticeRoomManager
         }
     }
 
-    private Task<int> RespawnGamePlayerAsync(int roomId, byte actorUid, string trigger) =>
+    internal Task<int> RespawnGamePlayerAsync(int roomId, byte actorUid, string trigger) =>
         RespawnGamePlayerForMatchAsync(roomId, actorUid, trigger, null);
 
     private async Task<int> RespawnGamePlayerForMatchAsync(
@@ -1947,11 +1952,11 @@ internal sealed partial class PracticeRoomManager
                 return 0;
             }
 
+            player.Profession.ResetForRespawn();
+            player.Samurai.Clear();
             player.CurrentHealth = Math.Max(1, player.MaxHealth);
             player.NextPassiveRecoveryAt = 0;
             player.Fall.GraceAfterServerMove(Environment.TickCount64);
-            player.Samurai.Clear();
-            player.Profession.ClearLifeEffects();
             var bot = _botsByRoom.GetValueOrDefault(roomId)?.FirstOrDefault(b => b.Uid == actorUid);
             if (bot is not null && AiNavigation.ForLevel(room.LevelId) is { } navigation)
                 ResetBotNoLock(bot, player, navigation, bot.SpawnOrdinal, playersByUid.Values
@@ -1963,7 +1968,8 @@ internal sealed partial class PracticeRoomManager
                 return 0;
             }
 
-            targets = channels.ToArray();
+            // Let the owner reset the cast state and publish the spawn position before its peers.
+            targets = channels.OrderByDescending(channel => channel.Value == actorUid).ToArray();
         }
 
         var sent = 0;
@@ -1973,7 +1979,7 @@ internal sealed partial class PracticeRoomManager
             {
                 if (targetUid == actorUid)
                 {
-                    await target.SendLocalGamePlayerRespawnAsync(room, trigger);
+                    await target.SendLocalGamePlayerRespawnAsync(room, characterId, trigger);
                 }
                 else
                 {
@@ -1981,7 +1987,8 @@ internal sealed partial class PracticeRoomManager
                         room,
                         characterId,
                         actorUid,
-                        trigger);
+                        trigger,
+                        refreshProfessionPassives: true);
                 }
 
                 sent++;

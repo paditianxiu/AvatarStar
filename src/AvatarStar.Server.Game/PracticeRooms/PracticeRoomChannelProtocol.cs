@@ -2021,7 +2021,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         _previousWeaponSlot = 0;
         ClearWeaponReloads();
         _knownGamePlayerUids.Clear();
-        _openSkillAbilityIds.Clear();
+        lock (_openSkillAbilityIds) _openSkillAbilityIds.Clear();
         Volatile.Write(ref _bossStageEntitiesSent, 0);
         Volatile.Write(ref _bossSpawnPreludeSent, 0);
         StopBossStateLoop();
@@ -2429,7 +2429,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         _previousWeaponSlot = 0;
         ClearWeaponReloads();
         _knownGamePlayerUids.Clear();
-        _openSkillAbilityIds.Clear();
+        lock (_openSkillAbilityIds) _openSkillAbilityIds.Clear();
         Volatile.Write(ref _bossStageEntitiesSent, 0);
         Volatile.Write(ref _bossSpawnPreludeSent, 0);
         StopBossStateLoop();
@@ -3736,7 +3736,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         if (skillId == GuardianArrowShowerSkillId && abilityOpened) ArmArrowShower(room, skillLevel);
         if (abilityOpened && SkillAbilityUsesExplicitClose(definition.Id))
         {
-            _openSkillAbilityIds.Add((byte)buffId);
+            lock (_openSkillAbilityIds) _openSkillAbilityIds.Add((byte)buffId);
         }
         // The retail server never answers an activation with packet155: the capture presses
         // Battlefield Heal, Shockwave, Arrow Shower, Healing Beacon and Achilles Heel back to back
@@ -3924,13 +3924,12 @@ internal sealed partial class PracticeRoomChannelProtocol
     /// </summary>
     private async Task<int> CloseOpenSkillAbilitiesAsync(string trigger, byte? onlyAbilityId = null)
     {
-        if (_openSkillAbilityIds.Count == 0)
+        byte[] abilityIds;
+        lock (_openSkillAbilityIds)
         {
-            return 0;
+            abilityIds = _openSkillAbilityIds.Where(id => onlyAbilityId is null || id == onlyAbilityId).ToArray();
+            foreach (var id in abilityIds) _openSkillAbilityIds.Remove(id);
         }
-
-        var abilityIds = _openSkillAbilityIds.Where(id => onlyAbilityId is null || id == onlyAbilityId).ToArray();
-        foreach (var id in abilityIds) _openSkillAbilityIds.Remove(id);
         foreach (var abilityId in abilityIds)
         {
             await SendPacket155SkillCastStateAsync(_localGameUid, abilityId, trigger + "-close");
@@ -3977,6 +3976,7 @@ internal sealed partial class PracticeRoomChannelProtocol
     private async Task RunSkillAbilityOpenAsync(byte abilityId, TimeSpan delay, string trigger)
     {
         var generation = _gameInitSpawnHandshakeGeneration;
+        var skillGeneration = _professionSkillCasts.Generation;
         try
         {
             if (delay > TimeSpan.Zero)
@@ -3986,7 +3986,8 @@ internal sealed partial class PracticeRoomChannelProtocol
 
             // The reply can be scheduled seconds into the future, so the room may already be gone
             // by the time it fires: drop it instead of writing to a disposed socket.
-            if (_clientDisconnected || generation != _gameInitSpawnHandshakeGeneration || _endedMatch is not null ||
+            if (_clientDisconnected || generation != _gameInitSpawnHandshakeGeneration ||
+                skillGeneration != _professionSkillCasts.Generation || _endedMatch is not null ||
                 _currentGameRoom is { } room && _practiceRoomManager.IsGameFinished(room.RoomId))
             {
                 return;
@@ -4349,6 +4350,12 @@ internal sealed partial class PracticeRoomChannelProtocol
                 _remoteLabel,
                 payload.Length,
                 Convert.ToHexString(payload));
+            return;
+        }
+
+        if (_practiceRoomManager.TryGetGamePlayerHealth(_currentGameRoom.RoomId, _localGameUid, out var health, out _) && health <= 0)
+        {
+            await _practiceRoomManager.RespawnGamePlayerAsync(_currentGameRoom.RoomId, _localGameUid, "packet162");
             return;
         }
 
@@ -6824,7 +6831,7 @@ internal sealed partial class PracticeRoomChannelProtocol
                     amount,
                     GuardianHealingBeaconRadius,
                     includeSelf: true,
-                    $"{trigger}-beacon-pulse");
+                    $"{trigger}-beacon-pulse", recoveryBuff: 1);
 
                 Log.Information(
                     "Channel skill effect -> {Remote}: trigger={Trigger} skillId={SkillId} level={Level} beacon-pulse pulse={Pulse} amount={Amount} radius={Radius} applied={Applied} healCount={HealCount} broadcastCount={BroadcastCount} remaining={Remaining} reason={Reason}",
@@ -7348,11 +7355,12 @@ internal sealed partial class PracticeRoomChannelProtocol
         await SendPacket112GameScoreAsync(actorUid, _practiceRoomManager.GetGamePlayerScore(room.RoomId, characterId));
     }
 
-    internal Task SendRemoteGamePlayerRespawnAsync(
+    internal async Task SendRemoteGamePlayerRespawnAsync(
         PracticeRoomManager.PracticeRoomSession room,
         long characterId,
         byte actorUid,
-        string trigger)
+        string trigger,
+        bool refreshProfessionPassives = false)
     {
         var member = room.Members.FirstOrDefault(candidate => candidate.CharacterId == characterId);
         var player = CreateGamePacketPlayer(
@@ -7364,17 +7372,47 @@ internal sealed partial class PracticeRoomChannelProtocol
                 _practiceRoomManager.ListGamePlayers(room.RoomId).FirstOrDefault(p => p.Uid == actorUid).LastPosition));
 
         _knownGamePlayerUids.Add(actorUid);
-        return SendPacket111GameSpawnAsync(room, player, trigger);
+        await SendPacket111GameSpawnAsync(room, player, trigger);
+        if (refreshProfessionPassives) await SendRespawnProfessionPassivesAsync(player);
     }
 
-    internal Task SendLocalGamePlayerRespawnAsync(
+    internal async Task SendLocalGamePlayerRespawnAsync(
         PracticeRoomManager.PracticeRoomSession room,
+        long characterId,
         string trigger)
     {
-        _knownGamePlayerUids.Add(_localGameUid);
+        _professionSkillCasts.Clear();
+        lock (_explosionLock) _arrowShower = null;
+        await CloseOpenSkillAbilitiesAsync(trigger);
         ClearWeaponReloads();
         UpdateLocalGameSpawnPosition(room, overwriteExisting: true, trigger);
-        return SendPacket111GameSpawnAsync(room, trigger);
+        await SendRemoteGamePlayerRespawnAsync(room, characterId, _localGameUid, trigger, refreshProfessionPassives: true);
+    }
+
+    private async Task SendRespawnProfessionPassivesAsync(GamePacketPlayer player)
+    {
+        // 9511 #2004/#2444–2446/#4824/#6847 refresh the learned passive icon after the actor spawns.
+        foreach (var item in player.LoadoutItems)
+        {
+            if (item.ItemType != 1 || item.SkillLevel <= 0 || SkillCatalog.FindSkill(item.SkillId) is not { IsActive: false } skill)
+                continue;
+            if (skill.Id is 5 or 6 or 7 or 8 or 12 or 39 or 40 or 41)
+                await SendStatusEffectAsync(new(player.Uid, player.Uid, (byte)skill.BuffId, true));
+            else if (skill.Id == 10)
+            {
+                // 9511 #85 includes the machine gun spread and fire rate modifiers with the icon.
+                var (rateBonus, spreadPenalty) = ProfessionCombatState.MachineGunBonuses(item.SkillLevel);
+                using var writer = new PacketWriter();
+                writer.WriteShort(162);
+                WriteGameObjectDeltaFlags(writer, 0x01030003);
+                writer.WriteByte(player.Uid);
+                writer.WriteByte(player.Uid);
+                writer.WriteShort((short)skill.BuffId);
+                writer.WriteFloat(spreadPenalty);
+                writer.WriteFloat(rateBonus);
+                await SendPacketAsync(writer);
+            }
+        }
     }
 
     /// <summary>
