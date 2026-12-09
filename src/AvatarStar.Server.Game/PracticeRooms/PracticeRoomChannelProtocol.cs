@@ -80,6 +80,7 @@ internal sealed partial class PracticeRoomChannelProtocol
     private const int GuardianBattlefieldHealSkillId = 0;
     private const int GuardianShockwaveSkillId = 3;
     private const int GuardianHealingBeaconSkillId = 14;
+    private const int GuardianArrowShowerSkillId = 9;
     private const float GuardianBattlefieldHealRadius = 8f;
     private const float GuardianShockwaveRadius = 6f;
     private const float GuardianShockwaveKnockbackDistance = 6f;
@@ -2298,18 +2299,25 @@ internal sealed partial class PracticeRoomChannelProtocol
             return;
         }
 
+        var localMember = room.Members.FirstOrDefault(member => member.CharacterId == _currentCharacterId);
+        if (localMember is null || ResolvePlayerState(localMember.CharacterId) is not { } localPlayerState)
+        {
+            Log.Warning("Channel game enter rejected from {Remote}: source={Source} roomId={RoomId} characterId={CharacterId}",
+                _remoteLabel, source, room.RoomId, _currentCharacterId);
+            await SendPacket100GameEnterResultAsync(resultCode: 1);
+            return;
+        }
+
         _state = ChannelState.InGame;
         _currentGameRoom = room;
         _endedMatch = null;
-        var localMember = GetLocalGameMember(room);
-        var localCharacterId = localMember?.CharacterId ?? room.HostCharacterId;
-        var localCharacterName = localMember?.CharacterName ?? room.HostName;
+        var localCharacterId = localMember.CharacterId;
+        var localCharacterName = localMember.CharacterName;
         _localGameUid = _practiceRoomManager.RegisterGameChannel(
             room.RoomId,
             this,
             localCharacterId,
             localCharacterName);
-        var localPlayerState = ResolvePlayerState(localCharacterId);
         _practiceRoomManager.ConfigureBattlePlayer(room.RoomId, _localGameUid, ResolveGameTeamId(localMember), localPlayerState);
         UpdateLocalGameSpawnPosition(room, overwriteExisting: true, source);
         _localPlayerEnterPacketSent = false;
@@ -2997,6 +3005,14 @@ internal sealed partial class PracticeRoomChannelProtocol
         {
             await SendPacket111GameSpawnAsync(room, trigger);
         }
+
+        // Seed the health and shield baseline before the first damage event for each actor.
+        // The character and spawn records can be replayed during the active-client handshake.
+        foreach (var player in _practiceRoomManager.ListGamePlayers(room.RoomId))
+        {
+            if (_practiceRoomManager.TryGetGameActorVitals(room.RoomId, player.Uid, out var vitals))
+                await SendGameActorVitalsAsync(player.Uid, vitals);
+        }
     }
 
     /// <summary>
@@ -3612,6 +3628,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         // until the match ends, so closing them on the next press would end an effect the retail
         // server keeps running.
         var abilityOpened = effectOpenSent && buffId >= 0;
+        if (skillId == GuardianArrowShowerSkillId && abilityOpened) ArmArrowShower(room, skillLevel);
         if (abilityOpened && SkillAbilityUsesExplicitClose(definition.Id))
         {
             _openSkillAbilityIds.Add((byte)buffId);
@@ -4052,10 +4069,8 @@ internal sealed partial class PracticeRoomChannelProtocol
         if (_currentGameRoom is not null)
         {
             var localMember = GetLocalGameMember(_currentGameRoom);
-            var localCharacterId = localMember?.CharacterId ?? _currentGameRoom.HostCharacterId;
-            var localPlayerState = ResolvePlayerState(localCharacterId);
             _practiceRoomManager.ConfigureBattlePlayer(_currentGameRoom.RoomId, _localGameUid,
-                ResolveGameTeamId(localMember), localPlayerState);
+                ResolveGameTeamId(localMember), GetLocalPlayerState(_currentGameRoom));
             UpdateLocalGameSpawnPosition(_currentGameRoom, overwriteExisting: true, "packet141");
         }
 
@@ -4134,7 +4149,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             reason = "payload-not-hit";
             damageResult = PracticeRoomManager.GameDamageBroadcastResult.NotApplied;
         }
-        else if (attackerUid == _localGameUid && await TryHandleExplosionNotifyAsync(payload, slotOneBased))
+        else if (await TryHandleExplosionNotifyAsync(payload, attackerUid, slotOneBased))
         {
             return;
         }
@@ -4233,10 +4248,8 @@ internal sealed partial class PracticeRoomChannelProtocol
         }
 
         var localMember = GetLocalGameMember(_currentGameRoom);
-        var localCharacterId = localMember?.CharacterId ?? _currentGameRoom.HostCharacterId;
-        var localPlayerState = ResolvePlayerState(localCharacterId);
         _practiceRoomManager.ConfigureBattlePlayer(_currentGameRoom.RoomId, _localGameUid,
-            ResolveGameTeamId(localMember), localPlayerState);
+            ResolveGameTeamId(localMember), GetLocalPlayerState(_currentGameRoom));
         _professionSkillCasts.ClearPending();
         ClearWeaponReloads();
         UpdateLocalGameSpawnPosition(_currentGameRoom, overwriteExisting: true, "packet162");
@@ -4522,11 +4535,16 @@ internal sealed partial class PracticeRoomChannelProtocol
             return;
         }
 
+        // The local client sends launcher position updates with an out-of-range pose slot.
+        // Consume them before slot fallback, ammo accounting and player position updates.
+        if (action == 0 && poseState == 6 && TryRecordLauncherPosition(_currentGameRoom,
+            new(originX, originY, originZ), new(vectorX, vectorY, vectorZ))) return;
+
         // In the 9511 capture this byte matches the preceding zero-based CS120 slot + 1.
         var slotOneBased = ResolveShootSlotOneBased(poseState);
         var weaponItem = ResolveLocalLoadoutItem(slotOneBased);
         if (weaponItem is not { ItemType: (byte)ShopItemDatabase.ItemType.Equipment }) return;
-        if (TryBlockShotDuringReload(weaponItem))
+        if (!IsArrowShowerContinuation(_currentGameRoom, weaponItem) && TryBlockShotDuringReload(weaponItem))
         {
             Log.Information("Shot blocked during reload uid={Uid} slot={Slot} weapon={Weapon}",
                 _localGameUid, slotOneBased, weaponItem.Resource);
@@ -7178,6 +7196,8 @@ internal sealed partial class PracticeRoomChannelProtocol
         await SendPacket103GameCharacterCreateAsync(player);
         await SendPacket111GameSpawnAsync(room, player, trigger);
         await SendPacket107GamePlayerEnterAsync(actorUid, teamId, trigger);
+        if (_practiceRoomManager.TryGetGameActorVitals(room.RoomId, actorUid, out var vitals))
+            await SendGameActorVitalsAsync(actorUid, vitals);
         await SendPacket112GameScoreAsync(actorUid, _practiceRoomManager.GetGamePlayerScore(room.RoomId, characterId));
     }
 
@@ -7603,13 +7623,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     private PlayerStore.PlayerState? GetLocalPlayerState(PracticeRoomManager.PracticeRoomSession room)
     {
-        var characterId = GetLocalGameMember(room)?.CharacterId ?? room.HostCharacterId;
-        if (characterId <= 0 || characterId > int.MaxValue)
-        {
-            return null;
-        }
-
-        return _playerStore.GetOrCreate((int)characterId);
+        return GetLocalGameMember(room) is { } member ? ResolvePlayerState(member.CharacterId) : null;
     }
 
     private IReadOnlyList<GamePacketPlayer> ResolveGamePlayersForPacket(PracticeRoomManager.PracticeRoomSession room)
@@ -9560,11 +9574,7 @@ internal sealed partial class PracticeRoomChannelProtocol
     {
         if (_currentCharacterId > 0)
         {
-            var localMember = room.Members.FirstOrDefault(member => member.CharacterId == _currentCharacterId);
-            if (localMember is not null)
-            {
-                return localMember;
-            }
+            return room.Members.FirstOrDefault(member => member.CharacterId == _currentCharacterId);
         }
 
         return room.Members.FirstOrDefault(member => member.Host) ??

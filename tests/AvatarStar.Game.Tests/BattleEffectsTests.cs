@@ -71,6 +71,40 @@ internal static class BattleEffectsTests
         check(ground.Y > overhead.Y && ground.X < overhead.X,
             "rocket blast height trades horizontal impulse for lift independently of the damage falloff");
 
+        var calibratedShot = new PracticeRoomManager.GameShootAction(uid, 0, 3, 0, 0, 0,
+            -4096, 11742, 0f, 0f, 0f, DateTimeOffset.UtcNow);
+        var bowDirection = PracticeRoomManager.ResolveExplosiveShotDirection(calibratedShot, BlastKind.Bow);
+        var rocketDirection = PracticeRoomManager.ResolveExplosiveShotDirection(calibratedShot, BlastKind.Rocket);
+        check(bowDirection.X > .87f && bowDirection.Y < -.47f && MathF.Abs(bowDirection.Z) < .01f &&
+              rocketDirection.Y > .47f, "vectorless CS106 uses signed f0 pitch and f1 yaw with projectile-specific vertical sign");
+
+        var launcherBlast = groundRocket with { Kind = BlastKind.Launcher };
+        var launcherEnemyImpulse = launcherBlast.ResolvePush(null, Vector3.Zero, new(.75f, 0, 0), .75f, 1f,
+            self: false, enemy: true, out _);
+        var launcherAllyImpulse = launcherBlast.ResolvePush(null, Vector3.Zero, new(.75f, 0, 0), .75f, 1f,
+            self: false, enemy: false, out _);
+        check(MathF.Abs(launcherEnemyImpulse.Y / launcherAllyImpulse.Y - .5f) < .01f &&
+              MathF.Abs(launcherEnemyImpulse.X / launcherAllyImpulse.X - .7f) < .01f,
+            "launcher enemy lift and horizontal response use the reference scales rather than self-launch strength");
+
+        var ledge = new AiNavigation([[0f, 4f, 0f]],
+            [[-2f, 4f, -2f, 1f, 4f, 2f, 1f, 4f, -2f], [1f, 0f, -20f, 30f, 0f, 20f, 30f, 0f, -20f],
+             [1f, 0f, -20f, 1f, 0f, 20f, 30f, 0f, 20f]]);
+        var thrownFromLedge = PracticeRoomChannelProtocol.PredictGrenadeContact(ledge, new(0f, 5f, 0f),
+            new(6f, 0f, 0f), 4f, 2.5f, out var collisionTime);
+        check(thrownFromLedge.X > 8f && MathF.Abs(thrownFromLedge.Y) < .01f && collisionTime is > 1.4f and < 1.5f,
+            "grenade thrown over a ledge reaches the lower floor on its ballistic path");
+
+        var wall = new AiNavigation([[0f, 0f, 0f]],
+            [[0f, -1f, -4f, 0f, 4f, -4f, 0f, 4f, 4f], [0f, -1f, -4f, 0f, 4f, 4f, 0f, -1f, 4f]]);
+        var grenadeNearWall = groundRocket with { Kind = BlastKind.Grenade };
+        var awayFromWall = grenadeNearWall.ResolvePush(wall, Vector3.Zero, new(.5f, 0f, 0f), .5f, 1f,
+            self: false, enemy: true, out _);
+        var intoWall = grenadeNearWall.ResolvePush(wall, new(1f, 0f, 0f), new(.5f, 0f, 0f), .5f, 1f,
+            self: false, enemy: true, out _);
+        check(awayFromWall.X > 0f && MathF.Abs(intoWall.X) < .01f && intoWall.Y > 0f,
+            "a nearby wall removes only inward horizontal push without suppressing outward movement or lift");
+
         var beforeRocketPackets = sent.Count;
         await FireSlotThree();
         check(Health(enemyUid) == 2300 && enemyPackets.Any(p => Opcode(p) == 113),
@@ -97,8 +131,11 @@ internal static class BattleEffectsTests
               BitConverter.ToInt16(allyLaunch, 32) > 0 && !rocketPackets.Any(p => IsBlastFor(p, allyUid, 3)),
             "ally receives the push-only frame without sending a hit for that ally to the shooter");
         check(enemyHit[6] == uid && BitConverter.ToInt32(enemyHit, 20) == rocketHealth &&
-              BitConverter.ToInt16(enemyHit, 24) == -512 && BitConverter.ToInt16(enemyHit, 32) > 0,
-            "enemy receives its single damage frame with the report and the calculated launch vector");
+              enemyHit.AsSpan(24, 6).SequenceEqual(new byte[6]) && BitConverter.ToInt16(enemyHit, 32) > 0,
+            "enemy receives one damage frame without inheriting the shooter's report vector");
+        check(rocketPackets.SkipWhile(p => !IsBlastFor(p, enemyUid, 3)).Skip(1).FirstOrDefault() is { Length: 16 } remoteHp &&
+              Opcode(remoteHp) == 158 && remoteHp[2] == enemyUid && BitConverter.ToInt32(remoteHp, 8) == rocketHealth,
+            "shooter receives the victim's authoritative HP after the native impact frame");
         check(rocketPackets.SkipWhile(p => p != selfLaunch).Skip(1).First() is { Length: 16 } hp &&
               Opcode(hp) == 158 && hp[2] == uid && BitConverter.ToInt32(hp, 4) == 2300 &&
               BitConverter.ToInt32(hp, 8) == 1777 && rocketPackets.All(p => Opcode(p) is not (110 or 162 or 184)),
@@ -138,8 +175,19 @@ internal static class BattleEffectsTests
         check(Health(enemyUid) == rocketHealth && !sent.Skip(priorPackets).Any(p => Opcode(p) == 121),
             "predicted grenade landing does not deal damage or launch the thrower before the client explosion");
         await ReportImpact(source, uid, 2, -10);
+        check(ExplosiveHits(2) == 0, "grenade owner report leaves a window for the victim's local explosion");
+        await ReportImpact(enemyChannel, uid, 2, 5.75f, -1f);
+        await ReportImpact(enemyChannel, uid, 2, 1f);
+        await ReportImpact(source, uid, 2, -10);
+        await WaitForAsync(() => sent.Skip(priorPackets).Any(p => IsBlastFor(p, uid, 2)) &&
+                                 enemyPackets.Any(p => IsBlastFor(p, enemyUid, 2)));
         await SyncMovement(source, 3, x: 9);
         var grenadePackets = sent.Skip(priorPackets).ToArray();
+        var grenadeEnemyFrame = enemyPackets.Single(p => IsBlastFor(p, enemyUid, 2));
+        check(BitConverter.ToInt16(grenadeEnemyFrame, 24) == 5.75f * 256 &&
+              BitConverter.ToInt16(grenadeEnemyFrame, 26) == -256 &&
+              BitConverter.ToInt32(grenadeEnemyFrame, 20) == Health(enemyUid),
+            "grenade uses the victim's first 114 vector and sends the authoritative remaining health once");
         check(Health(enemyUid) < rocketHealth && Health(allyUid) == 2300 && Health(uid) == 1777 &&
               ExplosiveHits(2) == 1 &&
               grenadePackets.Single(p => IsBlastFor(p, uid, 2)) is { } grenadeLaunch &&
@@ -202,17 +250,37 @@ internal static class BattleEffectsTests
             enemyPackets.Count(p => Opcode(p) == 114 && p.Length == 6) == peerEchoes + 1,
             "one click echoes to the room and one launcher shell detonates without a report; a late report leaves the next shell queued");
         await Invoke(source, "HandleGrenadeLauncherDetonationAsync", [0x40, 0, 0, 0]);
-        await ReportImpact(source, uid, 0, -3f);
+        await ReportImpact(source, uid, 1, -4.5f);
         check(ExplosiveHits(3) == queuedShellHits + 2,
-            "a second click detonates the next shell and accepts its slotless impact report");
+            "a second click detonates the next shell and accepts its report after the selected slot changes");
+
+        // Reproduce the switch in the match log: the new slot already has an armed shell
+        // when the 114 for the oldest shell arrives carrying that new slot number.
+        Equip(1, 14, 20352, "grenadelauncher_01");
+        manager.TrySetGamePlayerHealth(room.RoomId, enemyUid, 2300, out _);
+        SetPosition(uid, 100);
+        SetPosition(enemyUid, 102);
+        var beforeSwitchHits = ExplosiveHits(3);
+        var beforeNextSlotHits = ExplosiveHits(1);
+        await FireSlotThree(x: 100, directionX: 1f);
+        await Invoke(source, "HandleGrenadeLauncherDetonationAsync", [0x40, 0, 0, 0]);
+        await FireSlotThree(x: 100, directionX: 1f, slot: 1);
+        await ReportImpact(source, uid, 1, -2);
+        check(ExplosiveHits(3) == beforeSwitchHits + 1 && ExplosiveHits(1) == beforeNextSlotHits,
+            "a new slot's launcher does not take the old slot's requested detonation report");
+        await Invoke(source, "HandleGrenadeLauncherDetonationAsync", [0x40, 0, 0, 0]);
+        await ReportImpact(source, uid, 1, -2);
+        check(ExplosiveHits(1) == beforeNextSlotHits + 1,
+            "the new slot launcher shell remains available for its own right-click");
 
         // A short report can describe the push axis of a shell that rolled well away from the muzzle.
         manager.TrySetGamePlayerHealth(room.RoomId, enemyUid, 2300, out _);
         SetPosition(enemyUid, 110, 0, .9f);
         SetPosition(allyUid, 120);
         var beforeRolledShell = sent.Count;
-        await FireSlotThree(x: 100, y: 1f, directionX: 1f);
+        await FireSlotThree(x: 100, y: 1f, directionX: -1f);
         await Task.Delay(330);
+        await FireSlotThree(x: 109, y: .9f, directionX: 28f, slot: 6);
         SetPosition(uid, 108);
         await Invoke(source, "HandleGrenadeLauncherDetonationAsync", [0x40, 0, 0, 0]);
         await ReportImpact(source, uid, 3, -.75f);
@@ -222,7 +290,7 @@ internal static class BattleEffectsTests
         check(rolledPackets.Count(p => IsBlastFor(p, enemyUid, 3)) == 1 && Health(enemyUid) < 2300 &&
               rolledPackets.Single(p => IsBlastFor(p, uid, 3)) is { } rolledPush &&
               BitConverter.ToInt16(rolledPush, 24) == -192 && BitConverter.ToInt16(rolledPush, 32) > 0 && Health(uid) == 1777,
-            "a travelled launcher shell uses its own center for damage and self-push and preserves the raw 114 axis");
+            "launcher sync drives splash and self-push even when the estimated flight disagrees with a short 114 axis");
 
         Equip(3, 11, 20237, "rpg_21");
         var beforeFallback = ExplosiveHits(3);
@@ -240,6 +308,34 @@ internal static class BattleEffectsTests
         await ReportImpact(source, uid, 3, -3f);
         check(ExplosiveHits(3) == beforeFallback, "an impact after the projectile expires cannot settle a blast");
 
+        Equip(3, 11, 20238, "rpg_22");
+        SetPosition(enemyUid, 104, 0f, .5f);
+        SetPosition(allyUid, 120);
+        var predictedRocketHits = ExplosiveHits(3);
+        await FireSlotThree(x: 100, y: .9f, directionX: 1f);
+        await WaitForAsync(() => ExplosiveHits(3) > predictedRocketHits);
+        var predictedHealth = Health(enemyUid);
+        await ReportImpact(source, uid, 3, -4f);
+        check(ExplosiveHits(3) == predictedRocketHits + 1 && predictedHealth < 2300 && Health(enemyUid) == predictedHealth,
+            "rocket intercepted by the target resolves its computed impact once without a 114 report");
+
+        manager.TrySetGamePlayerHealth(room.RoomId, enemyUid, 2300, out _);
+        Equip(3, 11, 20238, "rpg_22");
+        SetPosition(enemyUid, 104, 0f, .5f);
+        SetPosition(allyUid, 120);
+        var rocketPeerHits = ExplosiveHits(3);
+        await FireSlotThree(x: 100, directionX: 1f);
+        await ReportImpact(enemyChannel, uid, 3, 0f, 0f, .5f);
+        check(ExplosiveHits(3) == rocketPeerHits, "an unreachably early peer rocket report cannot detonate the shot");
+        await Task.Delay(175);
+        await ReportImpact(enemyChannel, uid, 3, 0f, 0f, .5f);
+        await WaitForAsync(() => ExplosiveHits(3) > rocketPeerHits);
+        var peerRocketFrame = enemyPackets.Last(p => IsBlastFor(p, enemyUid, 3));
+        await ReportImpact(source, uid, 3, -4f);
+        check(ExplosiveHits(3) == rocketPeerHits + 1 && Health(enemyUid) < 2300 &&
+              BitConverter.ToInt16(peerRocketFrame, 28) == 128 && BitConverter.ToInt16(peerRocketFrame, 32) > 0,
+            "a reachable peer rocket impact resolves once, writes the recipient vector and rejects the late duplicate");
+
         manager.TrySetGamePlayerHealth(room.RoomId, enemyUid, 2300, out _);
         SetPosition(enemyUid, 108);
         SetPosition(allyUid, 120);
@@ -255,6 +351,23 @@ internal static class BattleEffectsTests
         check(ExplosiveHits(3) == beforeBow + 1 && Health(enemyUid) < 2300 &&
               BitConverter.ToInt16(stuckArrow, 32) > 0 && BitConverter.ToInt16(stuckArrow, 30) != 0,
             "a stuck bow arrow damages the moved target once and supplies a usable launch axis");
+
+        // The recipient sits outside the arrow's 1m snap sphere, but inside splash
+        // range of the reported contact. The unconfirmed ray misses by over 4m.
+        SetPosition(enemyUid, 107, 0f, 1.25f);
+        SetPosition(allyUid, 120, 0f, 5f);
+        manager.TrySetGamePlayerHealth(room.RoomId, enemyUid, 2300, out _);
+        var bowPeerHits = ExplosiveHits(3);
+        await FireSlotThree(x: 100, y: .9f, directionX: 1f);
+        await Task.Delay(2300);
+        await ReportImpact(enemyChannel, uid, 3, 0f, -.9f, 1.25f);
+        check(ExplosiveHits(3) == bowPeerHits, "a peer bow report waits for the arrow fuse");
+        await WaitForAsync(() => ExplosiveHits(3) > bowPeerHits);
+        var peerBowFrame = enemyPackets.Last(p => IsBlastFor(p, enemyUid, 3));
+        check(ExplosiveHits(3) == bowPeerHits + 1 && Health(enemyUid) < 2300 &&
+              BitConverter.ToInt16(peerBowFrame, 28) == 320 && BitConverter.ToInt16(peerBowFrame, 32) > 0 &&
+              BitConverter.ToInt16(peerBowFrame, 34) > 0,
+            "a peer bow impact near the aimed flight recovers a missed ray, pushes away and applies damage once");
 
         manager.TrySetGamePlayerHealth(room.RoomId, enemyUid, 2300, out _);
         SetPosition(enemyUid, 106);
@@ -275,7 +388,7 @@ internal static class BattleEffectsTests
         SetPosition(allyUid, 120);
         var beforeShortArrow = sent.Count;
         var beforeArrowHealth = Health(uid);
-        await FireSlotThree(x: 0, y: 2.8f, directionX: 1f, directionY: -.6f);
+        await FireSlotThree(x: 0, y: 2.8f, directionX: 1f, directionY: .6f);
         SetPosition(uid, 0, .152f);
         await ReportImpact(source, uid, 3, -.4f); // Stale report from an earlier arrow.
         await Task.Delay(2300);
@@ -309,7 +422,86 @@ internal static class BattleEffectsTests
             BitConverter.ToSingle(shieldFrames[2], 10) > 0f && BitConverter.ToSingle(shieldFrames[2], 10) <= shieldBefore.ShieldSeconds,
             "self-blast preserves the active shield and resends its bar and effect using its remaining duration");
         await CheckReloadAsync();
+        player.Character = player.Character with { Occupation = 0 };
+        player.SetSkillLevel(9, 5);
+        check(player.TrySetSkillHotKeySlot(5, 9), "learned guardian arrow shower is available on the hotbar");
+        Equip(3, 12, 20152, "bow_01");
+        manager.TrySetGamePlayerHealth(room.RoomId, enemyUid, 2300, out _);
+        SetPosition(uid, 0, 2.8f);
+        SetPosition(enemyUid, -1.5f, .152f);
+        SetPosition(allyUid, 120);
+        var beforeVolley = enemyPackets.Count(p => Opcode(p) == 113);
+        var beforeVolleyHits = ExplosiveHits(3);
+        await Invoke(source, "HandlePacket136GameSkillActivateAsync", [5]);
+        for (var i = 0; i < 7; i++)
+            await FireSlotThree(x: 0, y: 2.8f, directionX: .4f, directionY: -1f);
+        check(enemyPackets.Count(p => Opcode(p) == 113) == beforeVolley + 6,
+            "arrow shower relays exactly six individual arrows while a single-shot bow reloads");
+        await WaitForAsync(() => ExplosiveHits(3) >= beforeVolleyHits + 6);
+        check(ExplosiveHits(3) == beforeVolleyHits + 6 && Health(enemyUid) is > 0 and < 2300 &&
+              BitConverter.ToInt16(enemyPackets.Last(p => IsBlastFor(p, enemyUid, 3)), 32) > 0,
+            "every arrow in the volley calculates its own ground impact, splash damage and push without a client report");
+        await CheckAttachedArrowAttributesAsync();
         manager.RemoveRoom(room.RoomId);
+
+        async Task CheckAttachedArrowAttributesAsync()
+        {
+            enemyMember.SlotIndex = 9;
+            allyMember.SlotIndex = 10;
+            SetCardAttributes(player, new() { ["arp"] = 100, ["armor"] = 1800, ["stamina"] = 160 });
+            SetCardAttributes(opponent, new() { ["arp"] = 300, ["armor"] = 600, ["stamina"] = 80 });
+            SetCardAttributes(ally, new() { ["armor"] = 180 });
+            manager.ConfigureBattlePlayer(room.RoomId, uid, 0, player);
+            manager.ConfigureBattlePlayer(room.RoomId, enemyUid, 1, opponent);
+            manager.ConfigureBattlePlayer(room.RoomId, allyUid, 1, ally);
+            manager.ConfigureBattlePlayer(room.RoomId, enemyUid, 0, player);
+            manager.ConfigureProfessionSkills(room.RoomId, allyUid, player);
+            var opponentMax = Refill(enemyUid, opponent);
+            var nearbyMax = Refill(allyUid, ally);
+            var shooterMax = Refill(uid, player);
+            check(shooterMax > opponentMax && opponentMax > nearbyMax,
+                "actors keep their own stamina and reject another character's combat setup");
+
+            SetPosition(uid, 20f);
+            SetPosition(enemyUid, 25f);
+            SetPosition(allyUid, 27f);
+            check(manager.TryGetExplosionOwner(room, source, uid, out var owner, out _), "shooter has an active battle identity");
+            var arrow = new WeaponExplosion(BlastKind.Bow, 3, new(25f, .9f, 0f), 4f, Vector3.UnitX,
+                null, enemyUid, false);
+            const int baseDamage = 400;
+            var penetration = player.GetCombatAttributes().ArmorPenetration;
+            var opponentArmor = opponent.GetCombatAttributes().Armor;
+            var nearbyArmor = ally.GetCombatAttributes().Armor;
+            var expectedAttached = PlayerStore.ApplyArmorToDamage(baseDamage, opponentArmor, penetration);
+            var falloff = 1f - Vector3.Distance(new(25f, .9f, 0f), new(27f, 0f, 0f)) / arrow.Radius;
+            var expectedNearby = PlayerStore.ApplyArmorToDamage((int)MathF.Round(baseDamage * falloff), nearbyArmor, penetration);
+            var result = await manager.ApplyWeaponExplosionAsync(owner, source, arrow, baseDamage, default);
+            check(result.EnemyHits == 2 && Health(enemyUid) == opponentMax - expectedAttached &&
+                  Health(allyUid) == nearbyMax - expectedNearby && Health(uid) == shooterMax,
+                "a stuck arrow applies full base damage and each enemy's own armor exactly once, with falloff only for splash");
+
+            Refill(allyUid, ally);
+            SetPosition(enemyUid, 35f);
+            var second = await manager.ApplyWeaponExplosionAsync(owner, source, arrow with { AttachedUid = allyUid }, baseDamage, default);
+            var expectedSecond = PlayerStore.ApplyArmorToDamage(baseDamage, nearbyArmor, penetration);
+            check(second.EnemyHits == 1 && expectedSecond > expectedAttached && Health(allyUid) == nearbyMax - expectedSecond,
+                "the same attached shot deals different damage to a target with different armor");
+
+            int Refill(byte targetUid, PlayerStore.PlayerState state)
+            {
+                var max = state.GetBattleMaxHealth();
+                manager.TrySetGamePlayerHealth(room.RoomId, targetUid, max, out var vitals);
+                return vitals.MaxHealth;
+            }
+
+            static void SetCardAttributes(PlayerStore.PlayerState state, Dictionary<string, double> attributes)
+            {
+                var card = state.GetEquippedAvatarItem()!;
+                if (!state.TryLocateInventoryItem(card.Pid, out var storage, out var slot, out _))
+                    throw new InvalidOperationException("Missing equipped card");
+                state.Storages[storage][slot] = card with { Attributes = attributes };
+            }
+        }
 
         async Task CheckReloadAsync()
         {
@@ -522,14 +714,14 @@ internal static class BattleEffectsTests
     private static short Opcode(byte[] packet) => BitConverter.ToInt16(packet);
 
     private static async Task ReportImpact(PracticeRoomChannelProtocol channel, byte uid, byte slot, float displacementX,
-        float displacementY = 0f)
+        float displacementY = 0f, float displacementZ = 0f)
     {
         using var writer = new PacketWriter();
         writer.WriteInt(uid);
         writer.WriteByte(slot);
         writer.WriteFloat(displacementX);
         writer.WriteFloat(displacementY);
-        writer.WriteFloat(0);
+        writer.WriteFloat(displacementZ);
         writer.WriteByte(0);
         await Invoke(channel, "HandlePacket114GameProjectileNotifyAsync", writer.ToBuffer());
     }

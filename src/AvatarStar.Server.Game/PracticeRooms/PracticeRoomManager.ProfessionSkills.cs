@@ -6,10 +6,13 @@ internal sealed partial class PracticeRoomManager
 {
     internal void ConfigureBattlePlayer(int roomId, byte uid, byte team, PlayerStore.PlayerState? state)
     {
-        var maxHealth = state?.GetBattleMaxHealth() ?? DefaultGamePlayerHealth;
         lock (_lock)
         {
-            UpdateGamePlayerState(roomId, uid, team, maxHealth);
+            // A stale spawn or a mismatched character must not overwrite this actor's stats.
+            if (state is null || !_gamePlayersByRoomId.TryGetValue(roomId, out var players) ||
+                !players.TryGetValue(uid, out var actor) || actor.CharacterId != state.Character.Id) return;
+
+            UpdateGamePlayerState(roomId, uid, team, state.GetBattleMaxHealth());
             ConfigureSamurai(roomId, uid, state);
             ConfigureProfessionSkills(roomId, uid, state);
         }
@@ -17,31 +20,27 @@ internal sealed partial class PracticeRoomManager
 
     internal void ConfigureProfessionSkills(int roomId, byte uid, PlayerStore.PlayerState? state)
     {
-        var attributes = state?.GetEquippedAttributeTotals();
         lock (_lock)
         {
-            if (!_gamePlayersByRoomId.TryGetValue(roomId, out var players) || !players.TryGetValue(uid, out var actor))
-                return;
+            if (state is null || !_gamePlayersByRoomId.TryGetValue(roomId, out var players) ||
+                !players.TryGetValue(uid, out var actor) || actor.CharacterId != state.Character.Id) return;
 
-            var character = state?.Character;
-            var occupation = character?.Id == actor.CharacterId ? character.Occupation : -1;
-            var matchesActor = character?.Id == actor.CharacterId;
-            actor.CombatAttributesInitialized = matchesActor;
-            actor.Boss.SkillId = matchesActor ? state!.ActiveBossSkillId : 0;
-            actor.Armor = matchesActor ? (float)(attributes?.GetValueOrDefault("armor") ?? 0d) : 0f;
-            actor.ArmorPenetration = matchesActor ? (float)(attributes?.GetValueOrDefault("arp") ?? 0d) : 0f;
-            actor.CureQuantity = matchesActor ? attributes?.GetValueOrDefault("cureQuantity") ?? 0d : 0d;
-            actor.PassiveRecoveryAmount = matchesActor
-                ? PlayerStore.PassiveRecoveryAmount(attributes?.GetValueOrDefault("recoveryCapacity") ?? 0d)
-                : 0;
-            actor.Profession.PerseveranceLevel = occupation == 1 ? state!.GetSkillLevel(7) : 0;
-            actor.Profession.DamageConverterLevel = occupation == 1 ? state!.GetSkillLevel(12) : 0;
-            actor.Profession.FatalShotLevel = occupation == 2 ? state!.GetSkillLevel(5) : 0;
-            actor.Profession.ConductionLevel = occupation == 3 ? state!.GetSkillLevel(38) : 0;
-            actor.Profession.LifeDrainLevel = occupation == 3 ? state!.GetSkillLevel(39) : 0;
-            actor.Profession.PoisonPierceLevel = occupation == 2 ? state!.GetSkillLevel(8) : 0;
-            actor.Profession.GasBombLevel = occupation == 3 ? state!.GetSkillLevel(41) : 0;
-            actor.Profession.PetSkillLevel = character?.Id == actor.CharacterId ? state!.GetEquippedPet()?.SkillLevel ?? 0 : 0;
+            var attributes = state.GetEquippedAttributeTotals();
+            var occupation = state.Character.Occupation;
+            actor.CombatAttributesInitialized = true;
+            actor.Boss.SkillId = state.ActiveBossSkillId;
+            actor.Armor = (float)Math.Clamp(attributes.GetValueOrDefault("armor"), 0d, int.MaxValue);
+            actor.ArmorPenetration = (float)Math.Clamp(attributes.GetValueOrDefault("arp"), 0d, int.MaxValue);
+            actor.CureQuantity = attributes.GetValueOrDefault("cureQuantity");
+            actor.PassiveRecoveryAmount = PlayerStore.PassiveRecoveryAmount(attributes.GetValueOrDefault("recoveryCapacity"));
+            actor.Profession.PerseveranceLevel = occupation == 1 ? state.GetSkillLevel(7) : 0;
+            actor.Profession.DamageConverterLevel = occupation == 1 ? state.GetSkillLevel(12) : 0;
+            actor.Profession.FatalShotLevel = occupation == 2 ? state.GetSkillLevel(5) : 0;
+            actor.Profession.ConductionLevel = occupation == 3 ? state.GetSkillLevel(38) : 0;
+            actor.Profession.LifeDrainLevel = occupation == 3 ? state.GetSkillLevel(39) : 0;
+            actor.Profession.PoisonPierceLevel = occupation == 2 ? state.GetSkillLevel(8) : 0;
+            actor.Profession.GasBombLevel = occupation == 3 ? state.GetSkillLevel(41) : 0;
+            actor.Profession.PetSkillLevel = state.GetEquippedPet()?.SkillLevel ?? 0;
         }
     }
 

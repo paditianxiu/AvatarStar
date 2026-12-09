@@ -10,20 +10,25 @@ internal sealed partial class PracticeRoomChannelProtocol
     private const float MaxReportedBlastTravel = 120f;
     private const float GrenadeGravity = 4.9f;
     private const int ImpactReportGraceMs = 120;
+    private const int GrenadePeerReportGraceMs = 40;
     private const int RocketMinimumImpactWindowMs = 150;
     private const float RocketFlightSpeed = 25.3f;
     private const int RocketEarlyImpactWindowMs = 60;
+    private const int PeerRocketReportGraceMs = 80;
     private const float RocketEarlyImpactTolerance = .6f;
     private const float BowFlightSpeed = 360f;
     private const int BowFuseReportLeadMs = 250;
     private const float LauncherShellGravity = 18f;
     private const float LauncherRollDrag = 1.6f;
     private const float LauncherShellRadius = .15f;
-    private const int LauncherDetonateReportMs = 40;
+    private const int LauncherDetonateReportMs = 85;
     private const int LauncherFuseReportLeadMs = 250;
     private const int LauncherDetonateCommand = 0x40;
     private const float LauncherFlightSpeed = 28f;
+    private const int ArrowShowerWindowMs = 3500;
     private readonly object _explosionLock = new();
+    private long _nextExplosionToken;
+    private ArrowShowerVolley? _arrowShower;
     private readonly List<PendingExplosion> _pendingExplosions = [];
     private readonly Dictionary<(PracticeRoomManager.ExplosionOwner, byte), long> _grenadeReadyAt = [];
 
@@ -34,16 +39,30 @@ internal sealed partial class PracticeRoomChannelProtocol
     {
         public byte Slot => Item.Slot;
         public long LaunchedAt { get; } = Environment.TickCount64;
+        public long Token { get; set; }
         public long? DetonateRequestedAt { get; set; }
         public Vector3? ReportedDisplacement { get; set; }
         public long? ImpactReportedAt { get; set; }
+        public PeerBlastImpact? PeerImpact { get; set; }
+        public Dictionary<byte, Vector3>? GrenadePeerDisplacements { get; set; }
+        public Vector3? LauncherPosition { get; set; }
+        public bool HasPredictedImpact { get; init; }
     }
+
+    private sealed record ArrowShowerVolley(PracticeRoomManager.ExplosionOwner Owner, long ExpiresAt, int Count)
+    {
+        public long? ItemId { get; set; }
+        public int Remaining { get; set; } = Count;
+    }
+
+    private readonly record struct PeerBlastImpact(byte VictimUid, Vector3 Center, Vector3 Displacement);
 
     private void ClearPendingExplosions()
     {
         lock (_explosionLock)
         {
             _pendingExplosions.Clear();
+            _arrowShower = null;
             _grenadeReadyAt.Clear();
         }
     }
@@ -63,9 +82,60 @@ internal sealed partial class PracticeRoomChannelProtocol
                 if (_grenadeReadyAt.ContainsKey(slot) || _pendingExplosions.Any(p => p.Slot == pending.Slot)) return false;
                 _grenadeReadyAt[slot] = now + rearmMs;
             }
+            pending.Token = ++_nextExplosionToken;
             _pendingExplosions.Add(pending);
             return true;
         }
+    }
+
+    private void ArmArrowShower(PracticeRoomManager.PracticeRoomSession room, int level)
+    {
+        if (!_practiceRoomManager.TryGetExplosionOwner(room, this, _localGameUid, out var owner, out _)) return;
+        var count = ResolveSkillVolleyCount(CapturedSkillEffectFrames[GuardianArrowShowerSkillId].VolleyCounts!, level);
+        var volley = new ArrowShowerVolley(owner, Environment.TickCount64 + ArrowShowerWindowMs, count);
+        lock (_explosionLock) _arrowShower = volley;
+        _ = ExpireArrowShowerAsync(volley);
+    }
+
+    private bool IsArrowShowerContinuation(PracticeRoomManager.PracticeRoomSession room,
+        PlayerStore.PlayerState.GameLoadoutItem item)
+    {
+        if (!IsArrowProjectileWeapon(item)) return false;
+        PracticeRoomManager.ExplosionOwner owner;
+        lock (_explosionLock)
+        {
+            if (_arrowShower is not { } volley || volley.ItemId != item.ItemId ||
+                volley.ExpiresAt < Environment.TickCount64 || volley.Owner.Room != room) return false;
+            owner = volley.Owner;
+        }
+        return _practiceRoomManager.IsExplosionOwnerCurrent(owner, this, requireAlive: true);
+    }
+
+    private void RecordArrowShowerProjectile(PendingExplosion pending)
+    {
+        if (!pending.Kind.IsArrow()) return;
+        lock (_explosionLock)
+        {
+            if (_arrowShower is not { } volley || volley.Owner != pending.Owner ||
+                volley.ExpiresAt < Environment.TickCount64 ||
+                (volley.ItemId.HasValue && volley.ItemId != pending.Item.ItemId)) return;
+            volley.ItemId = pending.Item.ItemId;
+            if (--volley.Remaining > 0) return;
+            _arrowShower = null;
+        }
+        ScheduleSkillAbilityOpen(3, .15f, "arrow-shower-volley-complete");
+    }
+
+    private async Task ExpireArrowShowerAsync(ArrowShowerVolley volley)
+    {
+        await Task.Delay(ArrowShowerWindowMs);
+        lock (_explosionLock)
+        {
+            if (!ReferenceEquals(_arrowShower, volley)) return;
+            _arrowShower = null;
+        }
+        if (_practiceRoomManager.IsExplosionOwnerCurrent(volley.Owner, this, requireAlive: true))
+            ScheduleSkillAbilityOpen(3, 0f, "arrow-shower-volley-timeout");
     }
 
     private async Task FireExplosiveProjectileAsync(PracticeRoomManager.PracticeRoomSession room,
@@ -97,14 +167,20 @@ internal sealed partial class PracticeRoomChannelProtocol
             // Give the real projectile time to hit even when the estimated ray
             // intersects a nearby wall that the projectile did not actually hit.
             var travelMs = Math.Clamp(hitRule.MaxRange, 12f, 75f) / speed * 1000f;
-            waitMs = Math.Max(RocketMinimumImpactWindowMs, (int)travelMs + ImpactReportGraceMs);
+            waitMs = aim.Missed
+                ? Math.Max(RocketMinimumImpactWindowMs, (int)travelMs + ImpactReportGraceMs)
+                : Math.Max(RocketMinimumImpactWindowMs, fuseMs + ImpactReportGraceMs);
         }
         var pending = new PendingExplosion(owner, item, kind, origin, aim.Direction, aim.Center,
             waitMs, kind.IsArrow() ? aim.TargetUid : (byte)0,
             ExcludeShooter: aim.Missed && (kind is BlastKind.Rocket || kind.IsArrow()),
-            EarliestDetonationMs: kind.IsArrow() ? fuseMs : 0);
+            EarliestDetonationMs: kind.IsArrow() ? fuseMs : 0)
+        {
+            HasPredictedImpact = !aim.Missed
+        };
         if (!ArmExplosion(pending)) return;
-        RecordAcceptedWeaponShot(room, item, owner);
+        if (!IsArrowShowerContinuation(room, item)) RecordAcceptedWeaponShot(room, item, owner);
+        RecordArrowShowerProjectile(pending);
         // CS106 is the firing frame. Arm and start the flight clock on that frame,
         // independently of the time it takes to send the animation to peers.
         var relay = _practiceRoomManager.BroadcastGameShootAsync(room.RoomId, this, shot);
@@ -126,20 +202,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         var fuse = Math.Clamp(ResolveGameWeaponRuntimeStatsForClient(item).ExplodeTime, .1f, 30f);
         var floor = MathF.Min(feetY ?? origin.Y - 1f, origin.Y - .05f);
         var map = AiNavigation.ForLevel(room.LevelId);
-        if (map is not null && map.TryIntersectSegment(origin, origin - Vector3.UnitY * 40f, out var ground, out _))
-            floor = MathF.Min(ground.Y, origin.Y - .05f);
-        var landTime = (velocity.Y + MathF.Sqrt(velocity.Y * velocity.Y + 2 * GrenadeGravity * (origin.Y - floor))) / GrenadeGravity;
-        var airTime = MathF.Min(fuse, landTime);
-        var center = GrenadePoint(origin, velocity, airTime);
-        center.Y = MathF.Max(floor, center.Y);
-        var estimated = ClipGrenadePath(map, origin, velocity, center, airTime, out var wallTime);
-        if (wallTime is null && map is not null && airTime >= landTime)
-        {
-            // A platform at the thrower is not necessarily underneath the projectile.
-            // Test a short vertical segment at the projected landing position before using its height.
-            if (map.TryIntersectSegment(center + Vector3.UnitY * .5f, center - Vector3.UnitY * 2f, out var landing, out _))
-                estimated = landing;
-        }
+        var estimated = PredictGrenadeContact(map, origin, velocity, floor, fuse, out var airTime);
         var pending = new PendingExplosion(owner, item, BlastKind.Grenade, origin, velocity, estimated,
             (int)(fuse * 1000) + ImpactReportGraceMs, ThrowVelocity: velocity, ThrowTime: airTime);
         var rearmMs = (int)(Math.Clamp(ResolveGameWeaponRuntimeStatsForClient(item).CoolDown, 1f, 30f) * 1000);
@@ -153,22 +216,35 @@ internal sealed partial class PracticeRoomChannelProtocol
             _remoteLabel, owner.Uid, item.Slot, pending.DelayMs, rearmMs);
     }
 
-    private async Task RunDelayedExplosionAsync(PendingExplosion pending, bool manualDetonation = false)
+    private async Task RunDelayedExplosionAsync(PendingExplosion pending, bool manualDetonation = false,
+        long? reportDeadline = null)
     {
         try
         {
             var deadline = manualDetonation
                 ? pending.DetonateRequestedAt!.Value + LauncherDetonateReportMs
-                : pending.LaunchedAt + pending.DelayMs;
-            var remaining = deadline - Environment.TickCount64;
-            if (remaining > 0) await Task.Delay((int)remaining);
-            lock (_explosionLock)
+                : reportDeadline ?? pending.LaunchedAt + pending.DelayMs;
+            while (true)
             {
-                // A queued right-click has its own report window. Only one path may take a shell.
-                if (!manualDetonation && pending.DetonateRequestedAt.HasValue) return;
-                if (!_pendingExplosions.Remove(pending)) return;
+                var remaining = deadline - Environment.TickCount64;
+                if (remaining > 0) await Task.Delay((int)remaining);
+                lock (_explosionLock)
+                {
+                    // A queued right-click has its own report window. Only one path may take a shell.
+                    if (!manualDetonation && pending.DetonateRequestedAt.HasValue) return;
+                    if (!_pendingExplosions.Contains(pending)) return;
+                    if (pending.Kind == BlastKind.Grenade && pending.ImpactReportedAt is { } reportedAt &&
+                        Environment.TickCount64 < reportedAt + GrenadePeerReportGraceMs)
+                    {
+                        deadline = reportedAt + GrenadePeerReportGraceMs;
+                        continue;
+                    }
+                    _pendingExplosions.Remove(pending);
+                    break;
+                }
             }
-            if (pending.Kind == BlastKind.Rocket && pending.ReportedDisplacement is null)
+            if (pending.Kind == BlastKind.Rocket && !pending.HasPredictedImpact &&
+                pending.ReportedDisplacement is null && pending.PeerImpact is null)
             {
                 Log.Debug("Rocket impact expired uid={Uid} slot={Slot}", pending.Owner.Uid, pending.Slot);
                 return;
@@ -183,6 +259,40 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     private static Vector3 GrenadePoint(Vector3 origin, Vector3 velocity, float t) =>
         origin + velocity * t - Vector3.UnitY * (.5f * GrenadeGravity * t * t);
+
+    internal static Vector3 PredictGrenadeContact(AiNavigation? map, Vector3 origin, Vector3 velocity,
+        float fallbackFloor, float fuse, out float airTime)
+    {
+        airTime = fuse;
+        if (map is null)
+        {
+            var height = MathF.Max(0f, origin.Y - fallbackFloor);
+            var landTime = (velocity.Y + MathF.Sqrt(velocity.Y * velocity.Y + 2f * GrenadeGravity * height)) / GrenadeGravity;
+            airTime = MathF.Min(fuse, landTime);
+            return GrenadePoint(origin, velocity, airTime);
+        }
+
+        // The floor must be underneath the projectile. A throw off a ledge can
+        // pass below the thrower's platform before it meets the lower floor.
+        var steps = Math.Clamp((int)MathF.Ceiling(fuse * 30f), 16, 240);
+        var previous = origin;
+        for (var i = 1; i <= steps; i++)
+        {
+            var next = GrenadePoint(origin, velocity, fuse * i / steps);
+            if (map.TryIntersectSegment(previous, next, out var contact, out var normal))
+            {
+                var segment = next - previous;
+                var segmentTime = fuse / steps;
+                if (MathF.Abs(normal.Y) > .35f || MathF.Abs(Vector3.Dot(segment / segmentTime, normal)) >= 2f)
+                {
+                    airTime = segmentTime * (i - 1 + Vector3.Distance(previous, contact) / segment.Length());
+                    return contact;
+                }
+            }
+            previous = next;
+        }
+        return previous;
+    }
 
     private static Vector3 ClipGrenadePath(AiNavigation? map, Vector3 origin, Vector3 velocity, Vector3 center,
         float duration, out float? collisionTime)
@@ -231,6 +341,27 @@ internal sealed partial class PracticeRoomChannelProtocol
         }
     }
 
+    private bool TryRecordLauncherPosition(PracticeRoomManager.PracticeRoomSession room, Vector3 position, Vector3 velocity)
+    {
+        var speed = velocity.Length();
+        if (speed < LauncherFlightSpeed * .6f || speed > LauncherFlightSpeed * 1.4f ||
+            !_practiceRoomManager.TryGetExplosionOwner(room, this, _localGameUid, out var owner, out _)) return false;
+
+        lock (_explosionLock)
+        {
+            var shell = _pendingExplosions.LastOrDefault(p => p.Owner == owner && p.Kind == BlastKind.Launcher &&
+                !p.DetonateRequestedAt.HasValue);
+            if (shell is null) return false;
+            var age = (Environment.TickCount64 - shell.LaunchedAt) / 1000f;
+            var travel = Vector3.Distance(shell.Origin, position);
+            if (travel > MathF.Min(MaxReportedBlastTravel, 40f * age + 1f) ||
+                (shell.LauncherPosition is { } previous && travel + 1f < Vector3.Distance(shell.Origin, previous)))
+                return false;
+            shell.LauncherPosition = position;
+            return true;
+        }
+    }
+
     private async Task DetonateQueuedLauncherShellAsync(PracticeRoomManager.PracticeRoomSession room, int command)
     {
         if (!_practiceRoomManager.TryGetExplosionOwner(room, this, _localGameUid, out var owner, out _)) return;
@@ -248,27 +379,41 @@ internal sealed partial class PracticeRoomChannelProtocol
             return;
         }
 
+        Log.Information("Launcher detonate uid={Uid} slot={Slot} shot={Shot} command={Command:X8}",
+            owner.Uid, pending.Slot, pending.Token, command);
         await _practiceRoomManager.BroadcastGrenadeLauncherDetonationAsync(owner, this, command);
         _ = RunDelayedExplosionAsync(pending, manualDetonation: true);
     }
 
-    private async Task<bool> TryHandleExplosionNotifyAsync(byte[] payload, byte slot)
+    private async Task<bool> TryHandleExplosionNotifyAsync(byte[] payload, byte attackerUid, byte slot)
     {
-        if (payload.Length != 18 || _currentGameRoom is not { } room ||
-            !_practiceRoomManager.TryGetExplosionOwner(room, this, _localGameUid, out var owner, out _, requireAlive: false)) return false;
-        // CS114 encodes the displacement from the impact back to the launch point.
+        if (payload.Length is not (18 or 32) || _currentGameRoom is not { } room) return false;
         var displacement = new Vector3(BitConverter.ToSingle(payload, 5), BitConverter.ToSingle(payload, 9),
             BitConverter.ToSingle(payload, 13));
         if (!IsFiniteGameVector3(displacement.X, displacement.Y, displacement.Z) ||
             displacement.LengthSquared() > MaxReportedBlastTravel * MaxReportedBlastTravel) return false;
+        if (attackerUid != _localGameUid)
+        {
+            return slot != 0 && _practiceRoomManager.TryRoutePeerBlastReport(room, this, _localGameUid,
+                attackerUid, slot, displacement);
+        }
+        if (!_practiceRoomManager.TryGetExplosionOwner(room, this, _localGameUid, out var owner, out _, requireAlive: false))
+            return false;
 
         PendingExplosion? pending;
         lock (_explosionLock)
         {
-            var candidates = _pendingExplosions.Where(p => p.Owner == owner &&
+            var candidates = _pendingExplosions.Where(p => p.Owner == owner && !p.ReportedDisplacement.HasValue &&
                 (slot == 0 ? p.Kind == BlastKind.Launcher : p.Slot == slot));
-            // A 114 acknowledges an explicitly requested detonation first.
             pending = candidates.FirstOrDefault(p => p.DetonateRequestedAt.HasValue) ?? candidates.FirstOrDefault();
+            if (slot != 0 && (pending is null || pending is { Kind: BlastKind.Launcher, DetonateRequestedAt: null }))
+            {
+                // The client detonates its oldest shell but can echo the new selected slot.
+                // An armed launcher in that slot does not own the echo of an earlier 107.
+                var awaitingReport = _pendingExplosions.Where(p => p.Owner == owner && p.DetonateRequestedAt.HasValue)
+                    .Take(2).ToArray();
+                if (awaitingReport.Length == 1) pending = awaitingReport[0];
+            }
             if (pending is { Kind: BlastKind.Launcher, DetonateRequestedAt: null } &&
                 Environment.TickCount64 - pending.LaunchedAt < pending.DelayMs - ImpactReportGraceMs - LauncherFuseReportLeadMs)
             {
@@ -280,9 +425,12 @@ internal sealed partial class PracticeRoomChannelProtocol
             var ageMs = now - pending.LaunchedAt;
             if (pending.Kind == BlastKind.Bow && ageMs + BowFuseReportLeadMs < pending.EarliestDetonationMs)
             {
-                // Repeated 114s from the previous arrow can overlap the next shot after switching slots.
-                // Only reports near this arrow's own fuse can override its ray impact.
-                return true;
+                // An early impact can confirm a collision before the arrow's fuse. Only accept it
+                // when it agrees with this arrow's computed impact, so stale reports cannot move it.
+                var reportedCenter = pending.Origin - displacement;
+                if (!pending.HasPredictedImpact || displacement.LengthSquared() < .25f ||
+                    displacement.Length() > BowFlightSpeed * ageMs / 1000f + .6f ||
+                    Vector3.DistanceSquared(reportedCenter, pending.EstimatedCenter) > .25f) return true;
             }
             if (pending.Kind == BlastKind.Rocket)
             {
@@ -294,12 +442,100 @@ internal sealed partial class PracticeRoomChannelProtocol
             }
             pending.ReportedDisplacement = displacement;
             pending.ImpactReportedAt = now;
+            if (pending.Kind == BlastKind.Launcher)
+                Log.Information("Launcher impact uid={Uid} shot={Shot} slot={Slot} reportSlot={ReportSlot} ageMs={AgeMs} report={Report}",
+                    owner.Uid, pending.Token, pending.Slot, slot, ageMs, displacement);
             if (pending.Kind.IsArrow() && ageMs < pending.EarliestDetonationMs)
                 return true;
+            if (pending.Kind == BlastKind.Grenade)
+            {
+                // The thrower's 114 can arrive before nearby replicas finish their fuse.
+                // Wait briefly for their prediction vectors before sending the native impact.
+                _ = RunDelayedExplosionAsync(pending, reportDeadline: now + GrenadePeerReportGraceMs);
+                return true;
+            }
             _pendingExplosions.Remove(pending);
         }
         await ExplodeAsync(pending);
         return true;
+    }
+
+    internal bool TryRecordPeerBlastReport(PracticeRoomManager.ExplosionOwner owner, byte victimUid,
+        Vector3 feet, byte slot, Vector3 displacement)
+    {
+        PendingExplosion? pending;
+        lock (_explosionLock)
+        {
+            var now = Environment.TickCount64;
+            var grenade = _pendingExplosions.FirstOrDefault(p => p.Owner == owner && p.Slot == slot && p.Kind == BlastKind.Grenade);
+            if (grenade is not null)
+            {
+                var maxDisplacement = ResolveExplosionRadius(grenade.Item, grenade.Kind) + .5f;
+                if (displacement.LengthSquared() > maxDisplacement * maxDisplacement ||
+                    (grenade.ImpactReportedAt is { } reportedAt && now > reportedAt + GrenadePeerReportGraceMs)) return false;
+                grenade.GrenadePeerDisplacements ??= new();
+                grenade.GrenadePeerDisplacements.TryAdd(victimUid, displacement);
+                return true;
+            }
+            pending = _pendingExplosions.FirstOrDefault(p => p.Owner == owner && p.Slot == slot &&
+                !p.ReportedDisplacement.HasValue && !p.PeerImpact.HasValue &&
+                (p.Kind == BlastKind.Rocket || p.Kind == BlastKind.Bow &&
+                    now - p.LaunchedAt + BowFuseReportLeadMs >= p.EarliestDetonationMs));
+            if (pending is null || pending.ReportedDisplacement.HasValue || pending.PeerImpact.HasValue ||
+                pending.Kind is not (BlastKind.Bow or BlastKind.Rocket)) return false;
+            var age = now - pending.LaunchedAt;
+            if (pending.Kind == BlastKind.Bow && age + BowFuseReportLeadMs < pending.EarliestDetonationMs)
+                return false;
+            var radius = ResolveExplosionRadius(pending.Item, pending.Kind);
+            if (displacement.LengthSquared() > radius * radius) return false;
+
+            // The receiving client measures the impact at its own actor. Treat the
+            // inferred point as a fallback only when the armed shot can reach it.
+            var center = feet - displacement;
+            var offset = center - pending.Origin;
+            var along = Vector3.Dot(offset, pending.Direction);
+            var maxTravel = pending.Kind == BlastKind.Rocket
+                ? MathF.Min(75f, RocketFlightSpeed * age / 1000f + RocketEarlyImpactTolerance)
+                : 75f;
+            if (along < 0f || offset.LengthSquared() > maxTravel * maxTravel) return false;
+            var map = AiNavigation.ForLevel(owner.Room.LevelId);
+            var lateralLimit = pending.Kind == BlastKind.Rocket ? 1.25f : 2f;
+            if (Vector3.DistanceSquared(offset, pending.Direction * along) > lateralLimit * lateralLimit)
+            {
+                // For a missed bow ray, corroborate the peer point with a nearby map floor
+                // and the shot's horizontal bearing. Keep an established hit authoritative.
+                var flatShot = pending.Direction with { Y = 0f };
+                var flatOffset = offset with { Y = 0f };
+                if (pending.Kind != BlastKind.Bow || pending.HasPredictedImpact || map is null ||
+                    flatShot.LengthSquared() < .01f || flatOffset.LengthSquared() > 24f * 24f ||
+                    Vector3.Dot(flatOffset, Vector3.Normalize(flatShot)) < .9f * flatOffset.Length() ||
+                    !map.TryIntersectSegment(center + Vector3.UnitY * .6f, center - Vector3.UnitY * .6f,
+                        out var ground, out var floorNormal) || MathF.Abs(floorNormal.Y) < .55f) return false;
+                center = ground;
+            }
+            if (map is not null && map.TryIntersectSegment(pending.Origin, center, out _, out _, endpointClearance: .2f))
+                return false;
+            pending.PeerImpact = new(victimUid, center, displacement);
+        }
+        if (pending.Kind == BlastKind.Rocket) _ = FinishPeerRocketImpactAsync(pending);
+        return true;
+    }
+
+    private async Task FinishPeerRocketImpactAsync(PendingExplosion pending)
+    {
+        try
+        {
+            await Task.Delay(PeerRocketReportGraceMs);
+            lock (_explosionLock)
+            {
+                if (!_pendingExplosions.Remove(pending)) return;
+            }
+            await ExplodeAsync(pending);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Peer-confirmed rocket impact failed uid={Uid} slot={Slot}", pending.Owner.Uid, pending.Slot);
+        }
     }
 
     internal (float Armor, float ArmorPenetration) ResolveExplosionDefense(long characterId) =>
@@ -312,13 +548,27 @@ internal sealed partial class PracticeRoomChannelProtocol
         var center = pending.EstimatedCenter;
         var map = AiNavigation.ForLevel(pending.Owner.Room.LevelId);
         var useImpact = false;
+        var centerSource = pending.HasPredictedImpact ? "predicted-contact" : "predicted";
         if (pending.Kind == BlastKind.Launcher)
         {
             var detonatedAt = pending.DetonateRequestedAt ?? pending.ImpactReportedAt ??
                 (pending.LaunchedAt + pending.DelayMs - ImpactReportGraceMs);
             var elapsed = Math.Clamp((detonatedAt - pending.LaunchedAt) / 1000f, 0f, 30f);
-            useImpact = displacement is { } report && IsLauncherTravelReport(report, elapsed);
-            center = useImpact ? pending.Origin - displacement!.Value : ResolveLauncherShellCenter(pending, map, elapsed);
+            if (pending.LauncherPosition is { } shellPosition)
+            {
+                center = map is not null && map.TryIntersectSegment(pending.Origin, shellPosition,
+                    out var hit, out _, endpointClearance: .15f) ? hit : shellPosition;
+                centerSource = "shell-sync";
+            }
+            else if (displacement is { } report && IsLauncherTravelReport(report, elapsed))
+            {
+                center = pending.Origin - report;
+                useImpact = true;
+            }
+            else
+            {
+                center = ResolveLauncherShellCenter(pending, map, elapsed);
+            }
         }
         else if (displacement is { } delta && pending.AttachedUid == 0)
         {
@@ -338,13 +588,20 @@ internal sealed partial class PracticeRoomChannelProtocol
                 useImpact = true;
             }
         }
+        var peer = pending.PeerImpact;
+        var usePeerImpact = !useImpact && pending.AttachedUid == 0 && peer.HasValue;
+        if (usePeerImpact && peer is { } peerImpact) center = peerImpact.Center;
         var radius = ResolveExplosionRadius(item, pending.Kind);
         var explosion = new WeaponExplosion(pending.Kind, pending.Slot, center, radius, pending.Direction,
-            displacement, pending.AttachedUid, pending.ExcludeShooter && !useImpact);
+            displacement, pending.AttachedUid, pending.ExcludeShooter && !useImpact && !usePeerImpact,
+            peer?.VictimUid ?? 0, peer?.Displacement, pending.GrenadePeerDisplacements);
         var (enemyHits, selfPush) = await _practiceRoomManager.ApplyWeaponExplosionAsync(pending.Owner, this,
             explosion, ResolveGameWeaponDamage(item), ResolveGameWeaponHitRule(item));
-        Log.Information("Weapon explosion {Resource} uid={Uid} slot={Slot} center={Center} radius={Radius} report={Report} centerFromReport={CenterFromReport} enemyHits={EnemyHits} selfPush={SelfPush}",
-            item.Resource, pending.Owner.Uid, pending.Slot, center, radius, displacement, useImpact, enemyHits, selfPush);
+        if (useImpact) centerSource = "owner-report";
+        if (usePeerImpact) centerSource = "peer-report";
+        Log.Information("Weapon explosion {Resource} uid={Uid} slot={Slot} shot={Shot} origin={Origin} direction={Direction} center={Center} centerSource={CenterSource} radius={Radius} report={Report} enemyHits={EnemyHits} selfPush={SelfPush}",
+            item.Resource, pending.Owner.Uid, pending.Slot, pending.Token, pending.Origin, pending.Direction, center,
+            centerSource, radius, displacement, enemyHits, selfPush);
     }
 
     internal static bool IsLauncherTravelReport(Vector3 report, float elapsed)
@@ -361,8 +618,13 @@ internal sealed partial class PracticeRoomChannelProtocol
         center = default;
         if (report.LengthSquared() < .09f) return false;
         var direction = -Vector3.Normalize(report);
-        if (Vector3.Dot(shotDirection, direction) < .5f) return false;
-        return map.TryIntersectSegment(origin, origin + direction * 3f, out center, out _);
+        if (!map.TryIntersectSegment(origin, origin + direction * 3f, out var hit, out var normal)) return false;
+        // A steep downward bearing can confirm nearby ground even when the reconstructed
+        // shot pitch points up. For walls and shallow bearings still require shot alignment.
+        if (Vector3.Dot(shotDirection, direction) < .5f && (direction.Y > -.8f || MathF.Abs(normal.Y) < .7f))
+            return false;
+        center = hit;
+        return true;
     }
 
     private static Vector3 ResolveLauncherShellCenter(PendingExplosion pending, AiNavigation? map, float elapsed)
@@ -451,8 +713,8 @@ internal sealed partial class PracticeRoomChannelProtocol
             _practiceRoomManager.TryGetGameActorVitals(room.RoomId, hit.VictimUid, out vitals);
         await SendExplosion121Async(hit.AttackerUid, hit.VictimUid, hit.VictimHealth,
             hit.Killed ? 0 : vitals.Shield, hit.Killed, impact, "damage");
-        if (!hit.Killed && hit.VictimUid == _localGameUid && hasVitals)
-            await SendGameActorVitalsAsync(hit.VictimUid, vitals);
+        if (!hit.Killed && hasVitals)
+            await SendGameActorVitalsAsync(hit.VictimUid, vitals with { Health = hit.VictimHealth });
     }
 
     internal async Task SendBlastPushOnlyAsync(int roomId, PracticeRoomManager.GameBlastPush blast)

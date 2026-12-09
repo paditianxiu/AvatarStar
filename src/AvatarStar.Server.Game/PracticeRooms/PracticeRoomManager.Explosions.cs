@@ -107,13 +107,29 @@ internal sealed partial class PracticeRoomManager
         }
     }
 
+    internal bool TryRoutePeerBlastReport(PracticeRoomSession room, PracticeRoomChannelProtocol reporter,
+        byte reporterUid, byte attackerUid, byte slot, Vector3 displacement)
+    {
+        PracticeRoomChannelProtocol? attacker;
+        ExplosionOwner owner;
+        Vector3 feet;
+        lock (_lock)
+        {
+            if (!TryGetExplosionOwner(room, reporter, reporterUid, out var victim, out _, requireAlive: false) ||
+                victim.PlayerIdentity is not GamePlayerRuntime player || !TryGetExplosionFeet(player, out feet)) return false;
+            attacker = _gameChannelsByRoomId[room.RoomId].FirstOrDefault(entry => entry.Value == attackerUid).Key;
+            if (attacker is null || !TryGetExplosionOwner(room, attacker, attackerUid, out owner, out _, requireAlive: false))
+                return false;
+        }
+        return attacker.TryRecordPeerBlastReport(owner, reporterUid, feet, slot, displacement);
+    }
+
     internal readonly record struct ExplosionAim(Vector3 Direction, Vector3 Center, byte TargetUid, bool Missed);
 
     internal ExplosionAim ResolveExplosionAim(ExplosionOwner owner, GameShootAction shot, Vector3 origin,
         BlastKind kind, float maxRange, byte clientTargetUid)
     {
-        var aim = ResolveShootDirection(shot);
-        var direction = new Vector3(aim.X, aim.Y, aim.Z);
+        var direction = ResolveExplosiveShotDirection(shot, kind);
         var map = AiNavigation.ForLevel(owner.Room.LevelId);
         var arrow = kind.IsArrow();
         // The panel's arrow distance is the splash radius, not the distance the arrow can fly.
@@ -123,6 +139,15 @@ internal sealed partial class PracticeRoomManager
         if (map is not null && map.TryIntersectSegment(origin, rayEnd, out var hit, out _))
         {
             rayEnd = hit;
+            hitWorld = true;
+        }
+        else if (arrow && direction.Y < -.05f && map is not null &&
+            map.TryIntersectSegment(origin + Vector3.UnitY * .25f, origin - Vector3.UnitY * .35f,
+                out var nearbyFloor, out var floorNormal) && MathF.Abs(floorNormal.Y) > .55f)
+        {
+            // CS106 may start at the player's feet. If the ray starts on the floor triangle,
+            // its endpoint inset filters that triangle out. A short vertical probe recovers it.
+            rayEnd = nearbyFloor;
             hitWorld = true;
         }
         var limit = Vector3.Distance(origin, rayEnd);
@@ -160,6 +185,22 @@ internal sealed partial class PracticeRoomManager
             : new(direction, origin + direction * (arrow ? 12f : 3f), 0, true);
     }
 
+    internal static Vector3 ResolveExplosiveShotDirection(GameShootAction shot, BlastKind kind)
+    {
+        var vector = NormalizeOrZero(shot.VectorX, shot.VectorY, shot.VectorZ);
+        if (vector.LengthSquared > 0f) return new(vector.X, vector.Y, vector.Z);
+
+        // CS106 packs signed pitch first and yaw second. The projectile yaw uses
+        // the four-degree phase observed in the reference capture calibration.
+        const float yawUnitsPerTurn = 49152f;
+        const float yawOffset = 4f * MathF.PI / 180f;
+        var yaw = shot.Facing1Raw * (2f * MathF.PI / yawUnitsPerTurn) + yawOffset;
+        var pitch = Math.Clamp(shot.Facing0Raw / 8192f, -1.2f, 1.2f);
+        var vertical = kind.IsArrow() ? MathF.Sin(pitch) : -MathF.Sin(pitch);
+        var horizontal = MathF.Cos(pitch);
+        return new(MathF.Sin(yaw) * horizontal, vertical, MathF.Cos(yaw) * horizontal);
+    }
+
     private static bool TryGetExplosionFeet(GamePlayerRuntime player, out Vector3 feet)
     {
         if (!TryResolveProximityWorldPosition(player, false, out var point))
@@ -186,7 +227,8 @@ internal sealed partial class PracticeRoomManager
             var channels = _gameChannelsByRoomId[room.RoomId];
             var now = Environment.TickCount64;
             var center = explosion.Center;
-            if (explosion.AttachedUid != 0 && players.TryGetValue(explosion.AttachedUid, out var attached) &&
+            if (explosion.Kind.IsArrow() && explosion.AttachedUid != 0 &&
+                players.TryGetValue(explosion.AttachedUid, out var attached) &&
                 attached.CurrentHealth > 0 && TryGetExplosionFeet(attached, out var attachedFeet))
                 center = attachedFeet + Vector3.UnitY * .9f;
 
@@ -207,7 +249,7 @@ internal sealed partial class PracticeRoomManager
                         victim.Uid, explosion.Slot);
                     continue;
                 }
-                var stuck = victim.Uid == explosion.AttachedUid;
+                var stuck = explosion.Kind.IsArrow() && victim.Uid == explosion.AttachedUid;
                 var distance = stuck ? 0f : Vector3.Distance(feet, center);
                 if (!stuck && (explosion.Radius <= 0f || distance > explosion.Radius))
                 {
@@ -219,8 +261,11 @@ internal sealed partial class PracticeRoomManager
                 var enemy = !self && IsEnemyTeam(team, victimTeam);
                 var wallFactor = distance >= 3f && map is not null && !map.BlastPathClear(center, feet) ? .35f : 1f;
                 var push = explosion.ResolvePush(map, center, feet, distance, wallFactor, self, enemy, out var suppression);
-                var firstVelocity = explosion.ReportedDisplacement ??
-                    (explosion.Kind == BlastKind.Launcher ? feet - center : Vector3.Zero);
+                // The first vector is actor-specific. A report from the shooter is never the
+                // victim's predicted push, even when that report placed the shared blast center.
+                var firstVelocity = (self ? explosion.ReportedDisplacement :
+                    explosion.GrenadePeerDisplacements?.GetValueOrDefault(victim.Uid) ??
+                    (victim.Uid == explosion.PeerVictimUid ? explosion.PeerDisplacement : null)) ?? Vector3.Zero;
                 var impact = new GameExplosionImpact(explosion.Slot, firstVelocity, push);
                 var hasPush = push.LengthSquared() > .000001f;
                 var nativePush = channels.ContainsValue(victim.Uid) && !(self && explosion.Kind == BlastKind.Bow);
@@ -244,13 +289,17 @@ internal sealed partial class PracticeRoomManager
                     continue;
                 }
 
-                var falloff = explosion.Radius > 0f ? MathF.Max(.35f, 1f - distance / explosion.Radius) : 1f;
+                var falloff = stuck ? 1f : MathF.Max(.35f, 1f - distance / explosion.Radius);
                 var armor = victim.CombatAttributesInitialized ? victim.Armor :
                     source.ResolveExplosionDefense(victim.CharacterId).Armor;
                 var splashDamage = Math.Max(1, (int)MathF.Round(baseDamage * falloff * wallFactor));
                 var adjustedDamage = PlayerStore.ApplyArmorToDamage(splashDamage, armor, penetration);
-                ApplyCombatDamageNoLock(room, attacker, victim, adjustedDamage, true, null, batch, now,
+                var previousHealth = victim.CurrentHealth;
+                var result = ApplyCombatDamageNoLock(room, attacker, victim, adjustedDamage, true, null, batch, now,
                     players, hitRule: rule, explosion: impact, weaponDamagePrepared: true);
+                Log.Information("Blast damage room={RoomId} attacker={Attacker} victim={Victim} slot={Slot} attached={Attached} d={Distance:F2} radius={Radius:F2} baseDamage={BaseDamage} falloff={Falloff:F2} wall={Wall:F2} armor={Armor:F1} arp={Penetration:F1} afterArmor={AfterArmor} hpLost={HpLost} hp={Before}->{After} push={Push}",
+                    room.RoomId, owner.Uid, victim.Uid, explosion.Slot, stuck, distance, explosion.Radius, baseDamage, falloff,
+                    wallFactor, armor, penetration, adjustedDamage, previousHealth - result.VictimHealth, previousHealth, result.VictimHealth, push);
                 if (!nativePush && hasPush && victim.CurrentHealth > 0)
                     QueueBlastMotion(victim, owner.Generation, feet, push, batch);
                 if (room.Scores.Result is not null) break;

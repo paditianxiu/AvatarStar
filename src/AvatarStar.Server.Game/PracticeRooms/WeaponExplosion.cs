@@ -10,7 +10,9 @@ internal static class BlastKindExtensions
 }
 
 internal readonly record struct WeaponExplosion(BlastKind Kind, byte Slot, Vector3 Center, float Radius,
-    Vector3 ShotDirection, Vector3? ReportedDisplacement, byte AttachedUid, bool ExcludeShooter)
+    Vector3 ShotDirection, Vector3? ReportedDisplacement, byte AttachedUid, bool ExcludeShooter,
+    byte PeerVictimUid = 0, Vector3? PeerDisplacement = null,
+    IReadOnlyDictionary<byte, Vector3>? GrenadePeerDisplacements = null)
 {
     internal const float CharacterGravity = 16.9f;
     private const float WallProbeDistance = 1.2f;
@@ -83,8 +85,12 @@ internal readonly record struct WeaponExplosion(BlastKind Kind, byte Slot, Vecto
         if (nearWall)
         {
             wallGain = 1f + .4f * (1f - wallDistance / WallProbeDistance);
-            var tangent = direction - wallNormal * Vector2.Dot(direction, wallNormal);
-            direction = tangent.LengthSquared() < .15f * .15f ? Vector2.Zero : Vector2.Normalize(tangent);
+            var normalComponent = Vector2.Dot(direction, wallNormal);
+            if (normalComponent < 0f)
+            {
+                var tangent = direction - wallNormal * normalComponent;
+                direction = tangent.LengthSquared() < .15f * .15f ? Vector2.Zero : Vector2.Normalize(tangent);
+            }
         }
         if (self && Kind == BlastKind.Bow)
         {
@@ -106,6 +112,11 @@ internal readonly record struct WeaponExplosion(BlastKind Kind, byte Slot, Vecto
             lift *= 1.3f;
         }
         if (self && Kind == BlastKind.Rocket) lift *= 1.3f;
+        if (enemy && Kind == BlastKind.Launcher)
+        {
+            horizontal *= .7f;
+            lift *= .5f;
+        }
         if (self)
         {
             // Height is proportional to velocity squared, so the height ceiling falls off linearly.
@@ -137,6 +148,7 @@ internal readonly record struct WeaponExplosion(BlastKind Kind, byte Slot, Vecto
             var probeDistance = Vector3.Distance(origin, hit);
             if (probeDistance >= distance) continue;
             distance = probeDistance;
+            if (Vector3.Dot(surface, offset) > 0f) surface = -surface;
             normal = Vector2.Normalize(new Vector2(surface.X, surface.Z));
         }
         return distance < WallProbeDistance;
