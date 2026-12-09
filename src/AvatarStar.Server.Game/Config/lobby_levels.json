@@ -507,15 +507,6 @@
       "group": 0
     },
     {
-      "id": 400007,
-      "name": "LEVEL4",
-      "gameType": 4,
-      "showName": "LEVEL4",
-      "description": "LEVEL4",
-      "difficulty": 0,
-      "group": 0
-    },
-    {
       "id": 400008,
       "name": "LEVEL28",
       "gameType": 1,

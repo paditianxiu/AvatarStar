@@ -1022,6 +1022,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     private ChannelState _state = ChannelState.AwaitClientSeed;
     private int _currentRoomId;
+    private bool _returnedToRoomFromGame;
     // Set when the socket is gone, so deferred sends scheduled by a skill activation (the packet155
     // ability state reply, and the retries that follow the in-game init) are skipped instead of
     // throwing ObjectDisposedException on a dead socket.
@@ -1931,6 +1932,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         }
 
         ResetLocalGameState();
+        _returnedToRoomFromGame = false;
         _state = ChannelState.AwaitRoomEnter;
 
         if (sendLeaveAck)
@@ -1962,7 +1964,7 @@ internal sealed partial class PracticeRoomChannelProtocol
                 _practiceRoomManager.TryLeaveGame(roomId, _currentCharacterId, this, out var room, out removedUid))
             {
                 leftGameChannel = true;
-                await _practiceRoomManager.BroadcastRoomSnapshotAsync(room.RoomId);
+                await _practiceRoomManager.BroadcastRoomSnapshotAsync(room.RoomId, except: this);
             }
             else if (!_practiceRoomManager.UnregisterGameChannel(roomId, this, out removedUid))
             {
@@ -2079,6 +2081,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         if (_currentRoomId == 0 ||
             !_practiceRoomManager.TryUpdateRoomOptions(
                 _currentRoomId,
+                _currentCharacterId,
                 new PracticeRoomManager.PracticeRoomUpdateRequest(
                     RoomName: optionChange.RoomName,
                     UsePassword: optionChange.UsePassword,
@@ -2116,6 +2119,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         await SendPacket4RoomOptionChangedAsync(room);
         await SendPacket18RoomClientListSyncAsync(room);
         await SendPacket20RoomOptionChangeResultAsync(resultCode: 0);
+        await _practiceRoomManager.BroadcastRoomSnapshotAsync(room.RoomId, except: this);
     }
 
     private async Task HandlePacket12ChangeSlotAsync(PacketReader reader)
@@ -2208,12 +2212,16 @@ internal sealed partial class PracticeRoomChannelProtocol
     internal long RoomCharacterId => _currentCharacterId;
     private PlayerStore.PlayerState? _activeParkVisitor;
 
-    internal async Task StartRoomGameAsync()
+    internal async Task StartRoomGameAsync(bool fromEnterRequest = false)
     {
+        Task SendFailureAsync(int resultCode) => fromEnterRequest
+            ? SendPacket100GameEnterResultAsync(resultCode)
+            : SendPacket22GameStartResultAsync(resultCode);
+
         if (_state != ChannelState.InRoom || !_practiceRoomManager.TryGetByRoomId(_currentRoomId, out var pendingRoom) ||
             pendingRoom.HostCharacterId != _currentCharacterId)
         {
-            await SendPacket22GameStartResultAsync(1);
+            await SendFailureAsync(1);
             return;
         }
 
@@ -2223,7 +2231,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         {
             if (!VentureMapCatalog.TryGet(pendingRoom.LevelId, out var map))
             {
-                await SendPacket22GameStartResultAsync(1);
+                await SendFailureAsync(1);
                 return;
             }
 
@@ -2232,7 +2240,7 @@ internal sealed partial class PracticeRoomChannelProtocol
                 if (!_playerStore.TryGetPlayer(member.CharacterId, out var player) ||
                     player.Character.Level < map.Level || player.GetVentureForce() < map.VenturePower)
                 {
-                    await SendPacket22GameStartResultAsync(1);
+                    await SendFailureAsync(1);
                     return;
                 }
                 party.Add(player);
@@ -2241,7 +2249,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             fitnessCost = map.FitnessConsumer;
             if (party.Count < map.MinCount || party.Count > map.MaxCount)
             {
-                await SendPacket22GameStartResultAsync(1);
+                await SendFailureAsync(1);
                 return;
             }
         }
@@ -2254,19 +2262,20 @@ internal sealed partial class PracticeRoomChannelProtocol
                 _remoteLabel,
                 _currentRoomId,
                 resultCode);
-            await SendPacket22GameStartResultAsync(resultCode);
+            await SendFailureAsync(resultCode);
             return;
         }
 
         if (room is null)
         {
             Log.Warning("Channel packet10 start produced null room from {Remote}", _remoteLabel);
-            await SendPacket22GameStartResultAsync(resultCode);
+            await SendFailureAsync(resultCode);
             return;
         }
 
         foreach (var member in party) await _practiceRoomManager.SaveActivityProgressAsync(member.Character.Id);
-        await SendPacket22GameStartResultAsync(resultCode: 0);
+        if (!fromEnterRequest)
+            await SendPacket22GameStartResultAsync(resultCode: 0);
         if (room.GameType == LobbyLevelCatalog.ParkGameType)
         {
             // The original park opens directly from the room option and game-enter frames.
@@ -2281,14 +2290,14 @@ internal sealed partial class PracticeRoomChannelProtocol
         await _practiceRoomManager.BroadcastGameStartAsync(room.RoomId, this);
         ScheduleDeferredGameEnterSequence(
             room,
-            "packet10-start",
+            fromEnterRequest ? "packet100-restart" : "packet10-start",
             room.GameType == LobbyLevelCatalog.ParkGameType ? 0 : DeferredGameEnterStartDelayMilliseconds);
 
         Log.Information(
-            "Channel packet10 start accepted from {Remote}: roomId={RoomId}; deferredEnterDelayMs={DelayMs}",
+            "Channel game start accepted from {Remote}: roomId={RoomId} requestPacket={RequestPacket}",
             _remoteLabel,
             room.RoomId,
-            DeferredGameEnterStartDelayMilliseconds);
+            fromEnterRequest ? 100 : 10);
     }
 
     private async Task HandlePacket100EnterGameAsync(PacketReader reader)
@@ -2299,6 +2308,18 @@ internal sealed partial class PracticeRoomChannelProtocol
                 "Channel packet100 enter game from {Remote}: unexpected remaining={Remaining}",
                 _remoteLabel,
                 reader.Remaining);
+        }
+
+        // The room button can retain its EnterGame callback after returning to the
+        // lobby, even when GetSelfRoomInfo already allows editing the waiting room.
+        if (reader.Remaining == 0 && _returnedToRoomFromGame &&
+            _practiceRoomManager.TryGetByRoomId(_currentRoomId, out var waitingRoom) &&
+            waitingRoom is { RoomState: 1, IsBattlefieldMatch: false } &&
+            waitingRoom.HostCharacterId == _currentCharacterId &&
+            waitingRoom.GameType is not (LobbyLevelCatalog.BossGameType or LobbyLevelCatalog.ParkGameType))
+        {
+            await StartRoomGameAsync(fromEnterRequest: true);
+            return;
         }
 
         var resultCode = 1;
@@ -2376,6 +2397,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         }
 
         _state = ChannelState.InGame;
+        _returnedToRoomFromGame = false;
         _currentGameRoom = room;
         _endedMatch = null;
         var localCharacterId = localMember.CharacterId;
@@ -3090,9 +3112,8 @@ internal sealed partial class PracticeRoomChannelProtocol
             await SendPacket111GameSpawnAsync(room, trigger);
         }
 
-        // Seed the health and shield baseline before the first damage event for each actor.
-        // The character and spawn records can be replayed during the active-client handshake.
-        foreach (var player in _practiceRoomManager.ListGamePlayers(room.RoomId))
+        // The local 111 already sends its own vitals. Seed the actors loaded through the roster as well.
+        foreach (var player in _practiceRoomManager.ListGamePlayers(room.RoomId).Where(player => player.Uid != _localGameUid))
         {
             if (_practiceRoomManager.TryGetGameActorVitals(room.RoomId, player.Uid, out var vitals))
                 await SendGameActorVitalsAsync(player.Uid, vitals);
@@ -4385,9 +4406,12 @@ internal sealed partial class PracticeRoomChannelProtocol
         }
 
         await CleanupGameStateAsync(resetMemberState: true, trigger: "packet121-leave-game");
-        _state = _currentRoomId == 0 ? ChannelState.AwaitRoomEnter : ChannelState.InRoom;
+        _returnedToRoomFromGame = _currentRoomId != 0;
+        _state = _returnedToRoomFromGame ? ChannelState.InRoom : ChannelState.AwaitRoomEnter;
 
         await SendPacket12GameLeaveNotifyAsync();
+        if (_practiceRoomManager.TryGetByRoomId(_currentRoomId, out var room))
+            await SendRoomSnapshotAsync(room);
     }
 
     private async Task HandlePacket105GameSyncAsync(PacketReader reader)
@@ -4471,17 +4495,13 @@ internal sealed partial class PracticeRoomChannelProtocol
                     DateTimeOffset.UtcNow));
         }
 
-        _practiceRoomManager.UpdateGameMovement(room.RoomId, movement);
-        var broadcastCount = await _practiceRoomManager.BroadcastGameMovementAsync(
-            room.RoomId,
-            this,
-            movement);
-        // The retail server echoes a movement tick straight back to the sender: packet110 carries the
-        // packet105 payload verbatim behind the actor uid. The client waits for that echo before it
-        // advances its own tick, and heartbeat-only ticks (flags 0, no optional payload) are never
-        // echoed, so the echo is gated on the packet actually carrying movement data.
-        if (movement.Flags != 0)
+        var broadcastCount = 0;
+        // The capture carries empty CS105 heartbeats but no empty SC110 frames. Keep processing
+        // state-only input locally, including the back-device flag used by the fall tracker.
+        if (movement.OptionalPayload.Length > 0)
         {
+            _practiceRoomManager.UpdateGameMovement(room.RoomId, movement);
+            broadcastCount = await _practiceRoomManager.BroadcastGameMovementAsync(room.RoomId, this, movement);
             await SendPacket110GameMovementAsync(movement);
         }
 
@@ -4649,13 +4669,22 @@ internal sealed partial class PracticeRoomChannelProtocol
             vectorZ,
             DateTimeOffset.UtcNow);
         var clientTargetUid = ResolveClientShootTargetUid(optionalTag, optionalValue);
-        if (IsHeavyProjectileWeapon(weaponItem) || IsArrowProjectileWeapon(weaponItem))
+        if (IsHeavyProjectileWeapon(weaponItem) || IsBowProjectileWeapon(weaponItem))
         {
             await FireExplosiveProjectileAsync(_currentGameRoom, weaponItem, shoot, clientTargetUid);
             return;
         }
 
         RecordAcceptedWeaponShot(_currentGameRoom, weaponItem);
+        if (NormalizeGameEquipmentSubtype(weaponItem.Subtype) == 16)
+        {
+            var bolt = _practiceRoomManager.PreparePlayerCrossbowHit(_currentGameRoom, this, shoot,
+                ResolveGameWeaponDamage(weaponItem), ResolveGameWeaponHitRule(weaponItem));
+            await _practiceRoomManager.BroadcastGameShootAsync(_currentGameRoom.RoomId, this, shoot);
+            if (bolt is not null) _ = _practiceRoomManager.ResolveCrossbowHitAsync(bolt);
+            await CloseOpenSkillAbilitiesAsync("packet106-crossbow", 15);
+            return;
+        }
         await CloseOpenSkillAbilitiesAsync("packet106-shoot", 15);
         var weaponDamage = ResolveGameWeaponDamage(weaponItem);
         var hitRule = ResolveGameWeaponHitRule(weaponItem);
@@ -4769,7 +4798,10 @@ internal sealed partial class PracticeRoomChannelProtocol
                 localReply = SendPacket117RemoteReloadActionAsync(owner.Uid);
         }
         if (localReply is not null) await localReply;
-        await _practiceRoomManager.BroadcastGameReloadActionAsync(room.RoomId, this, owner.Uid, (byte)(item.Slot - 1));
+        // SC117 has no slot. A late report can belong to a different weapon than the one
+        // peers currently see. Its deadline is still tracked on the original item.
+        if (ResolveCurrentReloadReadySlot() == item.Slot)
+            await _practiceRoomManager.BroadcastGameReloadActionAsync(room.RoomId, this, owner.Uid);
     }
 
     private async Task HandlePacket118GameDropWeaponAsync(PacketReader reader)
@@ -5137,7 +5169,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             4 => ShotgunShootHitRadius,
             6 => MeleeShootHitRadius,
             13 => ShieldShootHitRadius,
-            12 or 16 => ArrowProjectileHitRadius,
+            12 => ArrowProjectileHitRadius,
             _ => DefaultShootHitRadius
         };
         var maxRange = subtype switch
@@ -5162,7 +5194,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         var knockbackLift = 0f;
         var allowServerHitWithoutClientTarget = false;
 
-        if (item is not null &&
+        if (item is not null && subtype != 16 &&
             TryGetWeaponTipNumber(item, "distance", out var distance) &&
             distance > 0f)
         {
@@ -5178,7 +5210,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             knockbackLift = HeavyProjectileKnockbackLift;
             allowServerHitWithoutClientTarget = true;
         }
-        else if (item is not null && IsArrowProjectileWeapon(item))
+        else if (item is not null && IsBowProjectileWeapon(item))
         {
             hitRadius = ResolveWeaponDamageRadius(item, ArrowProjectileHitRadius);
             maxRange = DefaultShootMaxRange;
@@ -5208,13 +5240,9 @@ internal sealed partial class PracticeRoomChannelProtocol
                item.Resource.StartsWith("rpg_", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool IsArrowProjectileWeapon(PlayerStore.PlayerState.GameLoadoutItem item)
-    {
-        var subtype = NormalizeGameEquipmentSubtype(item.Subtype);
-        return subtype is 12 or 16 ||
-               item.Resource.StartsWith("bow_", StringComparison.OrdinalIgnoreCase) ||
-               item.Resource.StartsWith("crossbow_", StringComparison.OrdinalIgnoreCase);
-    }
+    private static bool IsBowProjectileWeapon(PlayerStore.PlayerState.GameLoadoutItem item) =>
+        NormalizeGameEquipmentSubtype(item.Subtype) == 12 ||
+        item.Resource.StartsWith("bow_", StringComparison.OrdinalIgnoreCase);
 
     private static float ResolveWeaponDamageRadius(PlayerStore.PlayerState.GameLoadoutItem item, float fallback)
     {
@@ -6000,6 +6028,15 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     internal Task SendPacket110GameMovementAsync(PracticeRoomManager.GameMovementDelta movement)
     {
+        var expected = GetGameMovementOptionalByteCount(movement.Flags);
+        if (movement.OptionalPayload.Length != expected)
+        {
+            Log.Warning("Channel packet110 -> {Remote}: invalid movement uid={Uid} flags=0x{Flags:X2} payloadBytes={Bytes} expected={Expected}",
+                _remoteLabel, movement.Uid, movement.Flags, movement.OptionalPayload.Length, expected);
+            return Task.CompletedTask;
+        }
+        if (expected == 0) return Task.CompletedTask;
+
         using var writer = new PacketWriter();
         writer.WriteShort(110);
         writer.WriteByte(movement.Uid);
@@ -6849,6 +6886,7 @@ internal sealed partial class PracticeRoomChannelProtocol
     private Task SendGameDamagePacketAsync(PracticeRoomManager.GameDamageAction damage)
     {
         if (damage.Explosion is { } blast) return SendWeaponExplosionImpactAsync(damage, blast);
+        if (damage.DirectImpact is { } direct) return SendPacket121DirectWeaponImpactAsync(damage, direct);
         if (damage.WeaponHit is { } weapon)
         {
             Log.Information(
@@ -6899,6 +6937,27 @@ internal sealed partial class PracticeRoomChannelProtocol
         return SendPacketAsync(writer);
     }
 
+    private Task SendPacket121DirectWeaponImpactAsync(PracticeRoomManager.GameDamageAction damage,
+        PracticeRoomManager.GameDirectWeaponImpact impact)
+    {
+        using var writer = new PacketWriter();
+        writer.WriteShort(121);
+        // 9511 capture: SC121 00 10 7e 0f, 28 bytes through the remaining HP field.
+        WriteGameObjectDeltaFlags(writer, 0x00107E0F);
+        writer.WriteByte(damage.AttackerUid);
+        writer.WriteByte(damage.VictimUid);
+        writer.WriteByte(impact.Slot);
+        writer.WriteByte(0);
+        writer.WriteShort(ToGameShieldWord(impact.Shield));
+        writer.WriteShort(GameScoreShort(impact.AttackerScore.Kills));
+        writer.WriteShort(GameScoreShort(impact.VictimDeaths));
+        writer.WriteShort(GameScoreShort(impact.AttackerScore.Streak));
+        writer.WriteShort(GameScoreShort(impact.AttackerScore.BestStreak));
+        writer.WriteInt(impact.AttackerDamageDealt);
+        writer.WriteInt(damage.VictimHealth);
+        return SendPacketAsync(writer);
+    }
+
     private Task SendPacket121WeaponImpactAsync(PracticeRoomManager.GameDamageAction damage,
         PracticeRoomManager.GameShootAction shot)
     {
@@ -6926,7 +6985,10 @@ internal sealed partial class PracticeRoomChannelProtocol
     }
 
     /// <summary>Packet 158 synchronizes health and shield without invoking the hit reaction.</summary>
-    internal Task SendGameActorVitalsAsync(byte uid, PracticeRoomManager.GameActorVitals vitals)
+    internal Task SendGameActorVitalsAsync(byte uid, PracticeRoomManager.GameActorVitals vitals) =>
+        SendPayloadAsync(BuildGameActorVitalsPayload(uid, vitals), encrypt: true);
+
+    private static byte[] BuildGameActorVitalsPayload(byte uid, PracticeRoomManager.GameActorVitals vitals)
     {
         using var writer = new PacketWriter();
         writer.WriteShort(158);
@@ -6937,7 +6999,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         // Capture #1224 has 4c 02 | 06 02 after a 0x024c shield was partially consumed.
         writer.WriteShort(ToGameShieldWord(vitals.MaxShield));
         writer.WriteShort(ToGameShieldWord(vitals.Shield));
-        return SendPacketAsync(writer);
+        return writer.ToBuffer();
     }
 
     internal Task SendProfessionShieldEffectAsync(byte casterUid, byte targetUid, float seconds)
@@ -7283,8 +7345,6 @@ internal sealed partial class PracticeRoomChannelProtocol
         await SendPacket103GameCharacterCreateAsync(player);
         await SendPacket111GameSpawnAsync(room, player, trigger);
         await SendPacket107GamePlayerEnterAsync(actorUid, teamId, trigger);
-        if (_practiceRoomManager.TryGetGameActorVitals(room.RoomId, actorUid, out var vitals))
-            await SendGameActorVitalsAsync(actorUid, vitals);
         await SendPacket112GameScoreAsync(actorUid, _practiceRoomManager.GetGamePlayerScore(room.RoomId, characterId));
     }
 
@@ -8029,7 +8089,7 @@ internal sealed partial class PracticeRoomChannelProtocol
                 WriteGrenadeLauncherEquipmentPayload(writer, item);
                 break;
             case 16:
-                WriteCrossbowExplosiveEquipmentPayload(writer, item);
+                WriteCrossbowEquipmentPayload(writer, item);
                 break;
             default:
                 WriteBasicWeaponEquipmentPayload(writer, item);
@@ -8184,7 +8244,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         writer.WriteFloat(stats.ExtraProjectileValue2);
     }
 
-    private void WriteCrossbowExplosiveEquipmentPayload(
+    private void WriteCrossbowEquipmentPayload(
         PacketWriter writer,
         PlayerStore.PlayerState.GameLoadoutItem item)
     {
@@ -8301,7 +8361,7 @@ internal sealed partial class PracticeRoomChannelProtocol
                     "shotSpread",
                     "shot_spread"))
             {
-                shotSpread = ClampPositiveFloat(configuredShotSpread, shotSpread);
+                shotSpread = ClampNonNegativeFloat(configuredShotSpread, shotSpread);
             }
 
             if (TryGetTipFirstNumberAny(
@@ -8636,7 +8696,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     private static bool IsExplosiveProjectileSubtype(byte subtype)
     {
-        return subtype is 10 or 11 or 12 or 14 or 16;
+        return subtype is 10 or 11 or 12 or 14;
     }
 
     private static float ResolveDefaultExplodeTime(PlayerStore.PlayerState.GameLoadoutItem item)
@@ -9462,7 +9522,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             FormatProtocolFloat(z),
             FormatProtocolFloat(yaw));
 
-        return SendPacketAsync(writer);
+        return SendGameSpawnWithVitalsAsync(writer, _currentGameRoom.RoomId, _localGameUid, healthWord);
     }
 
     private Task SendPacket111GameSpawnAsync(
@@ -9510,11 +9570,12 @@ internal sealed partial class PracticeRoomChannelProtocol
                 legacyHealth,
                 actorType);
 
-            return SendPacketAsync(writer);
+            return SendGameSpawnWithVitalsAsync(writer, room.RoomId, player.Uid, legacyHealth);
         }
 
         var health = player.MaxHealth;
-        const short actorState = InitialGamePlayerActionStateFlags;
+        // Retail spawn 111 uses 0 in the word after HP for both players and AI.
+        const short actorState = 0;
         // 官方 boss 图的出生帧里第 5 个 float 是 5.0（练习房是 0）。
         var spawnActorFloat = room.GameType == LobbyLevelCatalog.BossGameType && BossCombatCatalog.HasData
             ? BossCombatCatalog.Spawn.ActorFloat
@@ -9548,7 +9609,16 @@ internal sealed partial class PracticeRoomChannelProtocol
             spawnPositionZ,
             spawnYaw);
 
-        return SendPacketAsync(writer);
+        return SendGameSpawnWithVitalsAsync(writer, room.RoomId, player.Uid, health);
+    }
+
+    private Task SendGameSpawnWithVitalsAsync(PacketWriter spawn, int roomId, byte uid, int spawnHealth)
+    {
+        // 111 rebuilds the client actor's state. Follow it with authoritative HP and shield
+        // on every spawn, including the AI's delayed spawn and automatic respawns.
+        if (!_practiceRoomManager.TryGetGameActorVitals(roomId, uid, out var vitals))
+            vitals = new(spawnHealth, spawnHealth, 0, 0, 0f);
+        return SendPayloadAsync(spawn.ToBuffer(), encrypt: true, followingPayload: BuildGameActorVitalsPayload(uid, vitals));
     }
 
     private static (float X, float Y, float Z, float Yaw) ResolveGameSpawnTransform(
@@ -9788,7 +9858,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         await SendPayloadAsync(writer.ToBuffer(), encrypt: true);
     }
 
-    private async Task SendPayloadAsync(byte[] payload, bool encrypt)
+    private async Task SendPayloadAsync(byte[] payload, bool encrypt, byte[]? followingPayload = null)
     {
         // Deferred work (ability opens, entering-overlay retries, HUD refreshes) can outlive the
         // socket; drop those writes instead of throwing ObjectDisposedException on a dead client.
@@ -9812,6 +9882,11 @@ internal sealed partial class PracticeRoomChannelProtocol
             }
 
             await _sendPayloadAsync(payload);
+            if (followingPayload is not null && !_clientDisconnected)
+            {
+                if (encrypt) XorNetworkCodec.EncodeInPlace(followingPayload.AsSpan(), ref _xorOutState);
+                await _sendPayloadAsync(followingPayload);
+            }
         }
         catch (ObjectDisposedException)
         {

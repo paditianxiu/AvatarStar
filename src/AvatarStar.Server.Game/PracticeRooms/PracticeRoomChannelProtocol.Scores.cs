@@ -74,7 +74,8 @@ internal sealed partial class PracticeRoomChannelProtocol
     {
         if (!ReferenceEquals(_currentGameRoom, room) || !ReferenceEquals(_endedMatch, result)) return;
         await CleanupGameStateAsync(resetMemberState: true, trigger: "match-ended");
-        _state = _currentRoomId == 0 ? ChannelState.AwaitRoomEnter : ChannelState.InRoom;
+        _returnedToRoomFromGame = _currentRoomId != 0;
+        _state = _returnedToRoomFromGame ? ChannelState.InRoom : ChannelState.AwaitRoomEnter;
         await SendPacket12GameLeaveNotifyAsync();
     }
 

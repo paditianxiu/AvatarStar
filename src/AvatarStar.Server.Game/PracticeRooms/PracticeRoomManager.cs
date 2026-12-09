@@ -53,6 +53,8 @@ internal sealed partial class PracticeRoomManager
     private readonly Dictionary<long, GameClient> _gameClientsByCharacterId = new();
     private readonly Dictionary<long, GameClientRpcActivity> _gameClientRpcActivityByCharacterId = new();
 
+    private bool _lobbyRoomListDirty;
+    private bool _lobbyRoomListSending;
     private int _nextRoomId = 1;
     private int _nextChannelToken = 1;
     private int _nextContextId = 1;
@@ -77,6 +79,41 @@ internal sealed partial class PracticeRoomManager
         lock (_lock)
         {
             _gameClientsByCharacterId[characterId] = client;
+        }
+    }
+
+    // Called with the room lock held. Batch changes from the same room operation and
+    // send snapshots in order without holding the lock during network writes.
+    private void QueueLobbyRoomListUpdateNoLock()
+    {
+        if (_gameClientsByCharacterId.Count == 0) return;
+        _lobbyRoomListDirty = true;
+        if (_lobbyRoomListSending) return;
+        _lobbyRoomListSending = true;
+        _ = PublishLobbyRoomListUpdatesAsync();
+    }
+
+    private async Task PublishLobbyRoomListUpdatesAsync()
+    {
+        while (true)
+        {
+            await Task.Delay(75);
+            GameClient[] recipients;
+            lock (_lock)
+            {
+                if (!_lobbyRoomListDirty)
+                {
+                    _lobbyRoomListSending = false;
+                    return;
+                }
+                _lobbyRoomListDirty = false;
+                recipients = _gameClientsByCharacterId.Values.Distinct().ToArray();
+            }
+            await Task.WhenAll(recipients.Select(async client =>
+            {
+                try { await client.SendRoomListChangedNotificationAsync(); }
+                catch (Exception ex) { Log.Debug(ex, "Lobby room-list notification failed"); }
+            }));
         }
     }
 
@@ -194,6 +231,7 @@ internal sealed partial class PracticeRoomManager
             _roomIdByChannelToken[channelToken] = roomId;
             _roomIdByHostCharacterId[request.HostCharacterId] = roomId;
             room.RefreshCurrentClientNum();
+            QueueLobbyRoomListUpdateNoLock();
             return room;
         }
     }
@@ -348,6 +386,8 @@ internal sealed partial class PracticeRoomManager
             }
 
             room = currentRoom;
+            if (IsCharacterConnectedToRoomNoLock(roomId, characterId)) return true;
+
             if (characterId == 0 || characterId == currentRoom.HostCharacterId)
             {
                 RemoveRoomNoLock(roomId);
@@ -355,14 +395,11 @@ internal sealed partial class PracticeRoomManager
                 return true;
             }
 
-            if (IsCharacterConnectedToRoomNoLock(roomId, characterId))
+            if (currentRoom.RemoveMember(characterId))
             {
                 currentRoom.RefreshCurrentClientNum();
-                return true;
+                QueueLobbyRoomListUpdateNoLock();
             }
-
-            currentRoom.RemoveMember(characterId);
-            currentRoom.RefreshCurrentClientNum();
             return true;
         }
     }
@@ -398,6 +435,7 @@ internal sealed partial class PracticeRoomManager
             }
 
             room.EnsureHostMember(room.GetHostSlotIndexOrDefault(DefaultHostSlotIndex));
+            var previousCount = room.CurrentClientNum;
             if (!room.TryUpsertMember(request, out _))
             {
                 resultCode = 3;
@@ -410,28 +448,29 @@ internal sealed partial class PracticeRoomManager
             }
 
             room.RefreshCurrentClientNum();
+            if (room.CurrentClientNum != previousCount) QueueLobbyRoomListUpdateNoLock();
             resultCode = 0;
             return true;
         }
     }
 
-    public bool TryUpdateRoomOptions(int roomId, PracticeRoomUpdateRequest request, out PracticeRoomSession room, out int resultCode)
+    public bool TryUpdateRoomOptions(int roomId, long actorId, PracticeRoomUpdateRequest request, out PracticeRoomSession room, out int resultCode)
     {
         lock (_lock)
         {
-            if (!_roomsById.TryGetValue(roomId, out room!))
+            if (!_roomsById.TryGetValue(roomId, out room!) || room.HostCharacterId != actorId || room.RoomState != 1)
             {
                 resultCode = 1;
                 return false;
             }
 
-            if (_botsByRoom.TryGetValue(roomId, out var bots) && bots.Count > 0 &&
-                (AiNavigation.ForLevel(request.LevelId) is null || request.GameType == LobbyLevelCatalog.BossGameType ||
-                 request.MaxClientNum > 0 && request.MaxClientNum < room.Members.Count))
+            var capacity = request.MaxClientNum == 0 ? 16 : request.MaxClientNum;
+            if (room.Members.Count(member => !_botPlayers.ContainsKey(member.CharacterId)) > capacity)
             {
                 resultCode = 2;
                 return false;
             }
+            ResizeRoomBotsNoLock(room, capacity, request.LevelId, request.GameType);
             room.RoomName = request.RoomName;
             room.UsePassword = request.UsePassword;
             room.Password = request.Password;
@@ -444,13 +483,11 @@ internal sealed partial class PracticeRoomManager
             room.Matching = request.Matching;
             room.CanBeWatched = request.CanBeWatched;
             room.EnterLimit = request.EnterLimit;
-            if (!string.IsNullOrWhiteSpace(request.MapName))
-            {
-                room.MapName = request.MapName;
-            }
+            room.MapName = request.MapName;
 
             room.EnsureHostMember(room.GetHostSlotIndexOrDefault(DefaultHostSlotIndex));
             room.RefreshCurrentClientNum();
+            QueueLobbyRoomListUpdateNoLock();
 
             resultCode = 0;
             return true;
@@ -548,8 +585,7 @@ internal sealed partial class PracticeRoomManager
             }
 
             room.EnsureHostMember(room.GetHostSlotIndexOrDefault(DefaultHostSlotIndex));
-            AssignRandomBattleLevelNoLock(room);
-            if (!PrepareBotsNoLock(room) || authorizeStart?.Invoke() == false)
+            if (!AssignRandomBattleLevelNoLock(room) || !PrepareBotsNoLock(room) || authorizeStart?.Invoke() == false)
             {
                 resultCode = 1;
                 return false;
@@ -566,6 +602,7 @@ internal sealed partial class PracticeRoomManager
             }
 
             room.RefreshCurrentClientNum();
+            QueueLobbyRoomListUpdateNoLock();
             resultCode = 0;
             return true;
         }
@@ -588,7 +625,6 @@ internal sealed partial class PracticeRoomManager
             }
 
             room.EnsureHostMember(room.GetHostSlotIndexOrDefault(DefaultHostSlotIndex));
-            AssignRandomBattleLevelNoLock(room);
             var gameMember = room.Members.FirstOrDefault(member => member.CharacterId == characterId);
             if (gameMember is null)
             {
@@ -784,7 +820,7 @@ internal sealed partial class PracticeRoomManager
         }
     }
 
-    public async Task<int> BroadcastRoomSnapshotAsync(int roomId)
+    public async Task<int> BroadcastRoomSnapshotAsync(int roomId, PracticeRoomChannelProtocol? except = null)
     {
         var targets = GetRoomChannelTargets(roomId, out var room);
         if (room is null)
@@ -795,6 +831,7 @@ internal sealed partial class PracticeRoomManager
         var sent = 0;
         foreach (var target in targets)
         {
+            if (ReferenceEquals(target, except)) continue;
             try
             {
                 await target.SendRoomSnapshotAsync(room);
@@ -866,6 +903,7 @@ internal sealed partial class PracticeRoomManager
                 member.InGame = false;
             }
 
+            if (!_gameChannelsByRoomId.ContainsKey(roomId)) ResetVacatedGameNoLock(room);
             room.RefreshCurrentClientNum();
             return true;
         }
@@ -1960,8 +1998,7 @@ internal sealed partial class PracticeRoomManager
     public async Task<int> BroadcastGameReloadActionAsync(
         int roomId,
         PracticeRoomChannelProtocol source,
-        byte actorUid,
-        byte weaponSlot)
+        byte actorUid)
     {
         PracticeRoomChannelProtocol[] targets;
 
@@ -1982,7 +2019,6 @@ internal sealed partial class PracticeRoomManager
         {
             try
             {
-                await target.SendPacket128RemoteWeaponSlotAsync(actorUid, weaponSlot, "packet117-reload");
                 await target.SendPacket117RemoteReloadActionAsync(actorUid);
                 sent++;
             }
@@ -2234,6 +2270,7 @@ internal sealed partial class PracticeRoomManager
 
         RemoveBotsNoLock(roomId);
         _roomsById.Remove(roomId);
+        QueueLobbyRoomListUpdateNoLock();
         _roomIdByChannelToken.Remove(room.ChannelToken);
         _roomIdByHostCharacterId.Remove(room.HostCharacterId);
         _gameChannelsByRoomId.Remove(roomId);
@@ -2313,21 +2350,29 @@ internal sealed partial class PracticeRoomManager
         channels.Remove(channel);
         if (channels.Count == 0)
         {
-            StopBotsNoLock(roomId);
-            if (_botsByRoom.ContainsKey(roomId) && _roomsById.TryGetValue(roomId, out var botRoom))
-            {
-                botRoom.RoomState = 1;
-                foreach (var member in botRoom.Members)
-                {
-                    member.InGame = false;
-                    member.Ready = _botPlayers.ContainsKey(member.CharacterId);
-                }
-            }
             _gameChannelsByRoomId.Remove(roomId);
-            _retiredGameUidsByRoomId.Remove(roomId);
+            if (_roomsById.TryGetValue(roomId, out var room)) ResetVacatedGameNoLock(room);
         }
 
         return true;
+    }
+
+    private void ResetVacatedGameNoLock(PracticeRoomSession room)
+    {
+        // Match-end return owns its transition and will send the final snapshot.
+        if (room.RoomState != 2 || room.Scores.Result is not null) return;
+        StopBotsNoLock(room.RoomId);
+        room.RoomState = 1;
+        foreach (var member in room.Members)
+        {
+            member.InGame = false;
+            member.Ready = _botPlayers.ContainsKey(member.CharacterId);
+        }
+        _gamePlayersByRoomId.Remove(room.RoomId);
+        _gameMovementByRoomId.Remove(room.RoomId);
+        RemoveRecentProjectileDamageNoLock(room.RoomId);
+        _retiredGameUidsByRoomId.Remove(room.RoomId);
+        QueueLobbyRoomListUpdateNoLock();
     }
 
     private bool IsCharacterConnectedToRoomNoLock(int roomId, long characterId)
@@ -3073,17 +3118,26 @@ internal sealed partial class PracticeRoomManager
         return false;
     }
 
-    private static void AssignRandomBattleLevelNoLock(PracticeRoomSession room)
+    private bool AssignRandomBattleLevelNoLock(PracticeRoomSession room)
     {
-        if (room.LevelId > 0)
-        {
-            return;
-        }
+        if (room.LevelId > 0) return true;
 
-        var choices = RandomBattleLevelChoices.Value;
-        var choice = choices[Random.Shared.Next(choices.Count)];
+        var choices = GetRandomLevelChoices(room.GameType, _botsByRoom.GetValueOrDefault(room.RoomId) is { Count: > 0 });
+        if (choices.Length == 0) return false;
+        var choice = choices[Random.Shared.Next(choices.Length)];
         room.LevelId = choice.LevelId;
         room.MapName = choice.MapName;
+        return true;
+    }
+
+    private static BattleLevelChoice[] GetRandomLevelChoices(byte gameType, bool requireNavigation)
+    {
+        var choices = RandomBattleLevelChoices.Value
+            .Where(choice => !requireNavigation || AiNavigation.HasLevel(choice.LevelId)).ToArray();
+        var modeLevels = LobbyLevelCatalog.Levels.Where(level => level.GameType == gameType)
+            .Select(level => level.Id).ToHashSet();
+        var modeChoices = choices.Where(choice => modeLevels.Contains(choice.LevelId)).ToArray();
+        return modeChoices.Length > 0 ? modeChoices : choices;
     }
 
     private static IReadOnlyList<BattleLevelChoice> LoadRandomBattleLevelChoices()
@@ -3279,7 +3333,8 @@ internal sealed partial class PracticeRoomManager
         GameKnockbackAction? Knockback,
         GameWeaponHit? WeaponHit = null,
         GameKillScore? KillScore = null,
-        GameExplosionImpact? Explosion = null);
+        GameExplosionImpact? Explosion = null,
+        GameDirectWeaponImpact? DirectImpact = null);
 
     internal readonly record struct GameKnockbackAction(
         short BuffType,
@@ -3421,6 +3476,7 @@ internal sealed partial class PracticeRoomManager
         }
 
         internal GameMatchScores Scores { get; } = new();
+        internal SemaphoreSlim BotMovementGate { get; } = new(1, 1);
         internal bool AutoStartOnHostJoin { get; set; }
         internal bool IsBattlefieldMatch { get; set; }
 

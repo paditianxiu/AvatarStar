@@ -16,6 +16,7 @@ internal sealed partial class PracticeRoomManager
     {
         internal Dictionary<long, GamePlayerScore> Players { get; } = [];
         internal Dictionary<long, long> LastKiller { get; } = [];
+        internal Dictionary<long, int> DamageDealt { get; } = [];
         internal GameTeamScore Teams { get; set; }
         internal long Generation { get; private set; }
         internal GameMatchResult? Result { get; set; }
@@ -28,6 +29,7 @@ internal sealed partial class PracticeRoomManager
         {
             Players.Clear();
             LastKiller.Clear();
+            DamageDealt.Clear();
             Teams = default;
             Generation++;
             Result = null;

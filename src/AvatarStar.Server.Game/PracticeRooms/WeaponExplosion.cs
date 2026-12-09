@@ -2,11 +2,11 @@ using System.Numerics;
 
 namespace AvatarStar.Server.Game;
 
-internal enum BlastKind { Grenade, Launcher, Rocket, Bow, Crossbow }
+internal enum BlastKind { Grenade, Launcher, Rocket, Bow }
 
 internal static class BlastKindExtensions
 {
-    internal static bool IsArrow(this BlastKind kind) => kind is BlastKind.Bow or BlastKind.Crossbow;
+    internal static bool IsArrow(this BlastKind kind) => kind == BlastKind.Bow;
 }
 
 internal readonly record struct WeaponExplosion(BlastKind Kind, byte Slot, Vector3 Center, float Radius,

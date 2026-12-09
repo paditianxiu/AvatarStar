@@ -46,6 +46,16 @@ internal static class AiSteering
         return true;
     }
 
+    internal static int SelectSearchGoal(AiNavigation nav, int node, IReadOnlyList<Vector3> occupied)
+    {
+        var center = nav.CenterNode(node);
+        if (Crowding(nav.Points[center], occupied) == 0) return center;
+
+        // Spread around the reachable center when another actor is already there.
+        return nav.Nearby(nav.Points[center], 6f, node).MinBy(n =>
+            PlanarDistance(nav.Points[n], Vector3.Zero) + Crowding(nav.Points[n], occupied) * 2);
+    }
+
     internal static int SelectGoal(AiNavigation nav, int node, Vector3 position, Vector3? target,
         float desiredRange, float flankAngle, int seed, IReadOnlyList<Vector3> occupied)
     {

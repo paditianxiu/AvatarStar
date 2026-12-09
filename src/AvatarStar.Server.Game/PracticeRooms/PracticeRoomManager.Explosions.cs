@@ -5,8 +5,11 @@ namespace AvatarStar.Server.Game;
 
 internal sealed partial class PracticeRoomManager
 {
+    private const float BotLauncherMinimumLift = 1.5f;
+
     internal readonly record struct ExplosionOwner(PracticeRoomSession Room, long Generation, byte Uid, object PlayerIdentity);
-    internal readonly record struct GameExplosionImpact(byte Slot, Vector3 FirstVelocity, Vector3 Push);
+    internal readonly record struct GameExplosionImpact(byte Slot, Vector3 FirstVelocity, Vector3 Push,
+        int AttackerKills = 0, int VictimDeaths = 0, int AttackerDamageDealt = 0);
     internal readonly record struct GameBlastPush(byte AttackerUid, byte VictimUid, GameExplosionImpact Impact);
 
     internal sealed record BlastMotion(GamePlayerRuntime Player, long Generation, Vector3 Start, Vector3 Velocity)
@@ -185,7 +188,10 @@ internal sealed partial class PracticeRoomManager
             : new(direction, origin + direction * (arrow ? 12f : 3f), 0, true);
     }
 
-    internal static Vector3 ResolveExplosiveShotDirection(GameShootAction shot, BlastKind kind)
+    internal static Vector3 ResolveExplosiveShotDirection(GameShootAction shot, BlastKind kind) =>
+        ResolveProjectileShotDirection(shot, positivePitch: kind.IsArrow());
+
+    private static Vector3 ResolveProjectileShotDirection(GameShootAction shot, bool positivePitch)
     {
         var vector = NormalizeOrZero(shot.VectorX, shot.VectorY, shot.VectorZ);
         if (vector.LengthSquared > 0f) return new(vector.X, vector.Y, vector.Z);
@@ -196,7 +202,7 @@ internal sealed partial class PracticeRoomManager
         const float yawOffset = 4f * MathF.PI / 180f;
         var yaw = shot.Facing1Raw * (2f * MathF.PI / yawUnitsPerTurn) + yawOffset;
         var pitch = Math.Clamp(shot.Facing0Raw / 8192f, -1.2f, 1.2f);
-        var vertical = kind.IsArrow() ? MathF.Sin(pitch) : -MathF.Sin(pitch);
+        var vertical = positivePitch ? MathF.Sin(pitch) : -MathF.Sin(pitch);
         var horizontal = MathF.Cos(pitch);
         return new(MathF.Sin(yaw) * horizontal, vertical, MathF.Cos(yaw) * horizontal);
     }
@@ -213,14 +219,17 @@ internal sealed partial class PracticeRoomManager
     }
 
     internal async Task<(int EnemyHits, bool SelfPush)> ApplyWeaponExplosionAsync(ExplosionOwner owner,
-        PracticeRoomChannelProtocol source, WeaponExplosion explosion, int damage, GameDamageHitRule rule)
+        PracticeRoomChannelProtocol? source, WeaponExplosion explosion, int damage, GameDamageHitRule rule)
     {
         var room = owner.Room;
         var map = AiNavigation.ForLevel(room.LevelId);
         var batch = new SamuraiCombatBatch { Generation = owner.Generation };
         lock (_lock)
         {
-            if (!IsExplosionOwnerCurrent(owner, source, requireAlive: false)) return (0, false);
+            var current = source is not null
+                ? IsExplosionOwnerCurrent(owner, source, requireAlive: false)
+                : IsBotExplosionOwnerCurrentNoLock(owner);
+            if (!current) return (0, false);
             var players = _gamePlayersByRoomId[room.RoomId];
             var attacker = players[owner.Uid];
             var team = ResolveGamePlayerTeamId(room, attacker);
@@ -237,7 +246,7 @@ internal sealed partial class PracticeRoomManager
             baseDamage = attacker.Profession.ApplyCritical(baseDamage, rule.CriticalRate, rule.CriticalMultiplier,
                 Random.Shared.NextDouble(), rule.WeaponSubtype);
             var penetration = attacker.CombatAttributesInitialized ? attacker.ArmorPenetration :
-                source.ResolveExplosionDefense(attacker.CharacterId).ArmorPenetration;
+                source?.ResolveExplosionDefense(attacker.CharacterId).ArmorPenetration ?? attacker.ArmorPenetration;
             foreach (var victim in players.Values.OrderBy(player => player.Uid))
             {
                 var self = ReferenceEquals(attacker, victim);
@@ -259,8 +268,15 @@ internal sealed partial class PracticeRoomManager
                 }
 
                 var enemy = !self && IsEnemyTeam(team, victimTeam);
+                // A zero-radius arrow has direct damage but no splash to push an ally.
+                if (stuck && explosion.Radius <= 0f && !enemy) continue;
+
                 var wallFactor = distance >= 3f && map is not null && !map.BlastPathClear(center, feet) ? .35f : 1f;
                 var push = explosion.ResolvePush(map, center, feet, distance, wallFactor, self, enemy, out var suppression);
+                // A weak bot launcher splash would lift by less than 7 cm, but the client still
+                // enters its airborne state. Keep the horizontal impulse without the tiny hop.
+                if (source is null && !self && explosion.Kind == BlastKind.Launcher && push.Y < BotLauncherMinimumLift)
+                    push.Y = 0f;
                 // The first vector is actor-specific. A report from the shooter is never the
                 // victim's predicted push, even when that report placed the shared blast center.
                 var firstVelocity = (self ? explosion.ReportedDisplacement :
@@ -271,9 +287,8 @@ internal sealed partial class PracticeRoomManager
                 var nativePush = channels.ContainsValue(victim.Uid) && !(self && explosion.Kind == BlastKind.Bow);
                 if (hasPush)
                 {
-                    // Both native and simulated push start a fresh fall trajectory.
                     victim.ActiveBlastMotion = null;
-                    victim.Fall.TrackExplosionLaunch(feet.Y, now);
+                    if (push.Y > 0f) victim.Fall.TrackExplosionLaunch(feet.Y, now);
                 }
                 if (self)
                     Log.Information("Blast self push uid={Uid} slot={Slot} feet={Feet} center={Center} d={Distance:F2} radius={Radius:F2} push={Push} route={Route}",
@@ -291,7 +306,7 @@ internal sealed partial class PracticeRoomManager
 
                 var falloff = stuck ? 1f : MathF.Max(.35f, 1f - distance / explosion.Radius);
                 var armor = victim.CombatAttributesInitialized ? victim.Armor :
-                    source.ResolveExplosionDefense(victim.CharacterId).Armor;
+                    source?.ResolveExplosionDefense(victim.CharacterId).Armor ?? victim.Armor;
                 var splashDamage = Math.Max(1, (int)MathF.Round(baseDamage * falloff * wallFactor));
                 var adjustedDamage = PlayerStore.ApplyArmorToDamage(splashDamage, armor, penetration);
                 var previousHealth = victim.CurrentHealth;
@@ -304,12 +319,30 @@ internal sealed partial class PracticeRoomManager
                     QueueBlastMotion(victim, owner.Generation, feet, push, batch);
                 if (room.Scores.Result is not null) break;
             }
+            // Damage is broadcast before the push-only frames. Use the final counters
+            // for those frames so a simultaneous self push cannot rewind the HUD.
+            for (var i = 0; i < batch.NativeBlastPushes.Count; i++)
+            {
+                var launch = batch.NativeBlastPushes[i];
+                batch.NativeBlastPushes[i] = launch with
+                {
+                    Impact = CaptureExplosionImpactNoLock(room, attacker, players[launch.VictimUid], launch.Impact)
+                };
+            }
         }
         if (batch.Damage.Count == 0 && batch.NativeBlastPushes.Count == 0 && batch.BlastMotions.Count == 0) return (0, false);
         await BroadcastSamuraiCombatAsync(room.RoomId, batch);
         return (batch.Damage.Count, batch.NativeBlastPushes.Any(p => p.VictimUid == owner.Uid) ||
             batch.BlastMotions.Any(p => p.Player.Uid == owner.Uid));
     }
+
+    private static GameExplosionImpact CaptureExplosionImpactNoLock(PracticeRoomSession room, GamePlayerRuntime attacker,
+        GamePlayerRuntime victim, GameExplosionImpact impact) => impact with
+    {
+        AttackerKills = room.Scores.Players.GetValueOrDefault(attacker.CharacterId).Kills,
+        VictimDeaths = room.Scores.Players.GetValueOrDefault(victim.CharacterId).Deaths,
+        AttackerDamageDealt = room.Scores.DamageDealt.GetValueOrDefault(attacker.CharacterId)
+    };
 
     private static void QueueBlastMotion(GamePlayerRuntime victim, long generation, Vector3 feet, Vector3 push,
         SamuraiCombatBatch batch)
@@ -326,9 +359,12 @@ internal sealed partial class PracticeRoomManager
         const float characterGravity = WeaponExplosion.CharacterGravity;
         const int landingEchoWindowMs = 160;
         var player = motion.Player;
-        byte botTick = 0;
+        RoomBot? bot;
+        lock (_lock) bot = _botsByRoom.GetValueOrDefault(room.RoomId)?.FirstOrDefault(candidate => candidate.Uid == player.Uid);
         try
         {
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(stepMs));
+            if (bot is not null) await timer.WaitForNextTickAsync();
             var map = AiNavigation.ForLevel(room.LevelId);
             var point = motion.Start;
             var velocity = motion.Velocity;
@@ -394,20 +430,26 @@ internal sealed partial class PracticeRoomManager
                     };
                     // Bow self-push uses the next movement acknowledgement. Actors without a
                     // channel need a standalone movement stream for observers.
-                    botViewers = channels.ContainsValue(player.Uid) ? [] : channels.Keys.ToArray();
+                    botViewers = channels.ContainsValue(player.Uid) ? [] :
+                        channels.Keys.Where(channel => bot is null || _botReadyChannels.Contains(channel)).ToArray();
                     if (botViewers.Length > 0)
                     {
-                        if (frame == 0 && _gameMovementByRoomId.TryGetValue(room.RoomId, out var previousMoves) &&
-                            previousMoves.TryGetValue(player.Uid, out var previous)) botTick = previous.Tick;
-                        botTick = unchecked((byte)(botTick + 1));
-                        var (flags, payload) = PracticeRoomChannelProtocol.BuildTeleportMovementPayload(position);
-                        botMovement = new GameMovementDelta(player.Uid, botTick, flags, payload, position.LastSeenAt);
+                        if (bot is not null)
+                        {
+                            botMovement = BuildBotMovement(bot, player.LastPosition.Value, landed ? (byte)0x02 : (byte)0,
+                                Environment.TickCount64, stepMs);
+                        }
+                        else
+                        {
+                            var (flags, payload) = PracticeRoomChannelProtocol.BuildTeleportMovementPayload(position);
+                            botMovement = new(player.Uid, (byte)MathF.Round(stepMs * 255f / 1000f), flags, payload, position.LastSeenAt);
+                        }
                         UpdateGameMovement(room.RoomId, botMovement);
                     }
                     if (landed)
                     {
                         var now = Environment.TickCount64;
-                        motion.LandingExpiresAt = now + landingEchoWindowMs;
+                        if (bot is null) motion.LandingExpiresAt = now + landingEchoWindowMs;
                         var channel = channels.FirstOrDefault(entry => entry.Value == player.Uid).Key;
                         if (channel is not null)
                         {
@@ -418,27 +460,46 @@ internal sealed partial class PracticeRoomManager
                 }
                 if (botMovement is not null)
                 {
-                    foreach (var channel in botViewers)
+                    await room.BotMovementGate.WaitAsync();
+                    try
                     {
-                        try { await channel.SendPacket110GameMovementAsync(botMovement); }
-                        catch { UnregisterGameChannel(room.RoomId, channel, out _); }
+                        lock (_lock)
+                            if (!_roomsById.TryGetValue(room.RoomId, out var current) || !ReferenceEquals(room, current) ||
+                                room.Scores.Generation != motion.Generation || room.Scores.Result is not null ||
+                                !ReferenceEquals(player.ActiveBlastMotion, motion) || player.CurrentHealth <= 0) return;
+                        foreach (var channel in botViewers)
+                        {
+                            try { await channel.SendPacket110GameMovementAsync(botMovement); }
+                            catch { UnregisterGameChannel(room.RoomId, channel, out _); }
+                        }
                     }
+                    finally { room.BotMovementGate.Release(); }
                 }
                 if (landed)
                 {
                     if (fallBatch is not null) await BroadcastSamuraiCombatAsync(room.RoomId, fallBatch);
-                    await Task.Delay(landingEchoWindowMs);
+                    if (bot is null) await Task.Delay(landingEchoWindowMs);
                     return;
                 }
                 point = next;
-                await Task.Delay(stepMs);
+                await timer.WaitForNextTickAsync();
             }
         }
         finally
         {
             lock (_lock)
             {
-                if (ReferenceEquals(player.ActiveBlastMotion, motion)) player.ActiveBlastMotion = null;
+                if (ReferenceEquals(player.ActiveBlastMotion, motion))
+                {
+                    if (bot is not null)
+                    {
+                        bot.Route.Clear();
+                        bot.Goal = -1;
+                        bot.BlockedTicks = 0;
+                        bot.NextPlan = 0;
+                    }
+                    player.ActiveBlastMotion = null;
+                }
             }
         }
     }

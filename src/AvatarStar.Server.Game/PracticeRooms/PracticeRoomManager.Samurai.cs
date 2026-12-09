@@ -168,10 +168,24 @@ internal sealed partial class PracticeRoomManager
             if (poison > 0)
                 victim.Profession.Poison = new(attacker.Uid, attacker.CharacterId, poison, now + 2000, 6);
         }
+        if (attacker != victim && health > victim.CurrentHealth)
+        {
+            var damageDealt = room.Scores.DamageDealt.GetValueOrDefault(attacker.CharacterId);
+            room.Scores.DamageDealt[attacker.CharacterId] = (int)Math.Min(int.MaxValue, (long)damageDealt + health - victim.CurrentHealth);
+        }
         var killScore = killed ? RecordGameDeathNoLock(room, attacker, victim) : (GameKillScore?)null;
+        if (explosion is { } impact) explosion = CaptureExplosionImpactNoLock(room, attacker, victim, impact);
+        GameDirectWeaponImpact? directImpact = null;
+        if (weapon && hitRule is { WeaponSubtype: 16 } && weaponHit is { } bolt)
+        {
+            directImpact = new(bolt.Shot.SlotOneBased, CaptureGameActorVitals(victim, now).Shield,
+                room.Scores.Players.GetValueOrDefault(attacker.CharacterId),
+                room.Scores.Players.GetValueOrDefault(victim.CharacterId).Deaths,
+                room.Scores.DamageDealt.GetValueOrDefault(attacker.CharacterId));
+        }
         batch.MatchResult = room.Scores.Result;
         var action = new GameDamageAction(attacker.Uid, victim.Uid, damage, victim.CurrentHealth,
-            victim.MaxHealth, killed, push, weapon ? weaponHit : null, killScore, explosion);
+            victim.MaxHealth, killed, push, weapon ? weaponHit : null, killScore, explosion, directImpact);
         batch.Damage.Add(action);
         UpdateBossHealthNoLock(victim, batch, now);
         if (barrierBurst && !killed && room.Scores.Result is null)

@@ -100,7 +100,7 @@ internal sealed partial class PracticeRoomChannelProtocol
     private bool IsArrowShowerContinuation(PracticeRoomManager.PracticeRoomSession room,
         PlayerStore.PlayerState.GameLoadoutItem item)
     {
-        if (!IsArrowProjectileWeapon(item)) return false;
+        if (!IsBowProjectileWeapon(item)) return false;
         PracticeRoomManager.ExplosionOwner owner;
         lock (_explosionLock)
         {
@@ -138,35 +138,43 @@ internal sealed partial class PracticeRoomChannelProtocol
             ScheduleSkillAbilityOpen(3, 0f, "arrow-shower-volley-timeout");
     }
 
-    private async Task FireExplosiveProjectileAsync(PracticeRoomManager.PracticeRoomSession room,
-        PlayerStore.PlayerState.GameLoadoutItem item, PracticeRoomManager.GameShootAction shot, byte clientTargetUid)
-    {
-        if (!_practiceRoomManager.TryGetExplosionOwner(room, this, _localGameUid, out var owner, out _)) return;
-        var kind = item.Resource.StartsWith("crossbow_", StringComparison.OrdinalIgnoreCase) ? BlastKind.Crossbow
-            : item.Resource.StartsWith("bow_", StringComparison.OrdinalIgnoreCase) ? BlastKind.Bow
+    internal static BlastKind ResolveProjectileBlastKind(PlayerStore.PlayerState.GameLoadoutItem item) =>
+        item.Resource.StartsWith("bow_", StringComparison.OrdinalIgnoreCase) ? BlastKind.Bow
             : item.Resource.StartsWith("grenadelauncher_", StringComparison.OrdinalIgnoreCase) ? BlastKind.Launcher
             : item.Resource.StartsWith("rpg_", StringComparison.OrdinalIgnoreCase) ? BlastKind.Rocket
             : NormalizeGameEquipmentSubtype(item.Subtype) switch
             {
-                12 => BlastKind.Bow, 16 => BlastKind.Crossbow, 14 => BlastKind.Launcher, _ => BlastKind.Rocket
+                12 => BlastKind.Bow, 14 => BlastKind.Launcher, _ => BlastKind.Rocket
             };
+
+    internal static float ResolveProjectileFuse(PlayerStore.PlayerState.GameLoadoutItem item, BlastKind kind,
+        Vector3 origin, PracticeRoomManager.ExplosionAim aim)
+    {
+        if (kind == BlastKind.Launcher)
+            return Math.Clamp(ResolveGameWeaponRuntimeStats(item).ExplodeTime, 0f, 30f);
+        if (kind.IsArrow() && TryGetWeaponTipNumber(item, "explodeTime", out var configured) && configured > 0f)
+            return Math.Clamp(configured, 0f, 30f);
+        var speed = kind == BlastKind.Bow ? BowFlightSpeed : RocketFlightSpeed;
+        return aim.Missed && !kind.IsArrow() ? .6f : Math.Clamp(Vector3.Distance(origin, aim.Center) / speed, 0f, 30f);
+    }
+
+    private async Task FireExplosiveProjectileAsync(PracticeRoomManager.PracticeRoomSession room,
+        PlayerStore.PlayerState.GameLoadoutItem item, PracticeRoomManager.GameShootAction shot, byte clientTargetUid)
+    {
+        if (!_practiceRoomManager.TryGetExplosionOwner(room, this, _localGameUid, out var owner, out _)) return;
+        var kind = ResolveProjectileBlastKind(item);
         var origin = new Vector3(ActionPoseRawToWorldCoordinate(shot.OriginXRaw),
             ActionPoseRawToWorldCoordinate(shot.OriginYRaw), ActionPoseRawToWorldCoordinate(shot.OriginZRaw));
         var hitRule = ResolveGameWeaponHitRule(item);
         var aim = _practiceRoomManager.ResolveExplosionAim(owner, shot, origin, kind, hitRule.MaxRange, clientTargetUid);
-        var speed = kind switch { BlastKind.Launcher => LauncherFlightSpeed, BlastKind.Rocket => RocketFlightSpeed, BlastKind.Bow => BowFlightSpeed, _ => 45f };
-        var fuse = aim.Missed && !kind.IsArrow() ? .6f : Vector3.Distance(origin, aim.Center) / speed;
-        if (kind == BlastKind.Launcher)
-            fuse = ResolveGameWeaponRuntimeStatsForClient(item).ExplodeTime;
-        else if (kind.IsArrow() && TryGetWeaponTipNumber(item, "explodeTime", out var configured) && configured > 0f)
-            fuse = configured;
-        var fuseMs = (int)MathF.Ceiling(Math.Clamp(fuse, 0f, 30f) * 1000f);
+        var fuse = ResolveProjectileFuse(item, kind, origin, aim);
+        var fuseMs = (int)MathF.Ceiling(fuse * 1000f);
         var waitMs = fuseMs + ImpactReportGraceMs;
         if (kind == BlastKind.Rocket)
         {
             // Give the real projectile time to hit even when the estimated ray
             // intersects a nearby wall that the projectile did not actually hit.
-            var travelMs = Math.Clamp(hitRule.MaxRange, 12f, 75f) / speed * 1000f;
+            var travelMs = Math.Clamp(hitRule.MaxRange, 12f, 75f) / RocketFlightSpeed * 1000f;
             waitMs = aim.Missed
                 ? Math.Max(RocketMinimumImpactWindowMs, (int)travelMs + ImpactReportGraceMs)
                 : Math.Max(RocketMinimumImpactWindowMs, fuseMs + ImpactReportGraceMs);
@@ -567,7 +575,7 @@ internal sealed partial class PracticeRoomChannelProtocol
             }
             else
             {
-                center = ResolveLauncherShellCenter(pending, map, elapsed);
+                center = ResolveLauncherShellCenter(pending.Origin, pending.Direction, pending.EstimatedCenter, map, elapsed);
             }
         }
         else if (displacement is { } delta && pending.AttachedUid == 0)
@@ -627,16 +635,17 @@ internal sealed partial class PracticeRoomChannelProtocol
         return true;
     }
 
-    private static Vector3 ResolveLauncherShellCenter(PendingExplosion pending, AiNavigation? map, float elapsed)
+    internal static Vector3 ResolveLauncherShellCenter(Vector3 origin, Vector3 direction, Vector3 estimatedCenter,
+        AiNavigation? map, float elapsed)
     {
         var progress = LauncherFlightSpeed * elapsed;
         if (map is null)
-            return progress < Vector3.Distance(pending.Origin, pending.EstimatedCenter)
-                ? pending.Origin + pending.Direction * progress : pending.EstimatedCenter;
+            return progress < Vector3.Distance(origin, estimatedCenter)
+                ? origin + direction * progress : estimatedCenter;
 
         const float simulationStep = 1f / 60f;
-        var point = pending.Origin;
-        var velocity = pending.Direction * LauncherFlightSpeed;
+        var point = origin;
+        var velocity = direction * LauncherFlightSpeed;
         while (elapsed > 0f)
         {
             var step = MathF.Min(simulationStep, elapsed);
@@ -712,7 +721,7 @@ internal sealed partial class PracticeRoomChannelProtocol
         var hasVitals = _currentGameRoom is { } room &&
             _practiceRoomManager.TryGetGameActorVitals(room.RoomId, hit.VictimUid, out vitals);
         await SendExplosion121Async(hit.AttackerUid, hit.VictimUid, hit.VictimHealth,
-            hit.Killed ? 0 : vitals.Shield, hit.Killed, impact, "damage");
+            hit.Killed ? 0 : vitals.Shield, impact, "damage");
         if (!hit.Killed && hasVitals)
             await SendGameActorVitalsAsync(hit.VictimUid, vitals with { Health = hit.VictimHealth });
     }
@@ -722,10 +731,10 @@ internal sealed partial class PracticeRoomChannelProtocol
         if (_currentGameRoom?.RoomId != roomId || blast.VictimUid != _localGameUid ||
             !_practiceRoomManager.TryGetGameActorVitals(roomId, blast.VictimUid, out var vitals) || vitals.Health <= 0) return;
 
-        // Use the native launch shape with unchanged health and shield and zero kill flags.
+        // Use the native launch shape with unchanged health and shield and current match counters.
         // This event stays out of the combat damage path, including guard, poison and scoring.
         await SendExplosion121Async(blast.AttackerUid, blast.VictimUid, vitals.Health, vitals.Shield,
-            false, blast.Impact, "push-only");
+            blast.Impact, "push-only");
         await SendGameActorVitalsAsync(blast.VictimUid, vitals);
         if (vitals.ShieldSeconds > 0f)
             await SendProfessionShieldEffectAsync(blast.VictimUid, blast.VictimUid, vitals.ShieldSeconds);
@@ -733,7 +742,7 @@ internal sealed partial class PracticeRoomChannelProtocol
 
     private static short ToGameShieldWord(int shield) => unchecked((short)Math.Clamp(shield, 0, ushort.MaxValue));
 
-    private async Task SendExplosion121Async(byte attackerUid, byte victimUid, int health, int shield, bool killed,
+    private async Task SendExplosion121Async(byte attackerUid, byte victimUid, int health, int shield,
         PracticeRoomManager.GameExplosionImpact impact, string reason)
     {
         using var writer = new PacketWriter();
@@ -748,22 +757,26 @@ internal sealed partial class PracticeRoomChannelProtocol
         writer.WriteByte(0);
         // In capture #650 this word is 0x024c, matching the active shield in #239.
         writer.WriteShort(ToGameShieldWord(shield));
-        for (var i = 0; i < 4; i++) writer.WriteShort(killed ? (short)1 : (short)0);
+        // In capture #5932/#5933, the direct hit and splash share the same cumulative
+        // damage word at offset 16. This word is present even on nonlethal 0x4E frames.
+        writer.WriteShort(GameScoreShort(impact.AttackerKills));
+        writer.WriteShort(GameScoreShort(impact.VictimDeaths));
+        writer.WriteInt(impact.AttackerDamageDealt);
         writer.WriteInt(health);
         var first = impact.FirstVelocity;
         WriteCompressedVector3(writer, first.X, first.Y, first.Z);
         var push = impact.Push;
         WriteCompressedVector3(writer, push.X, push.Y, push.Z);
         await SendPacketAsync(writer);
-        if (victimUid == _localGameUid)
-            Log.Information("Blast 121 -> {Remote}: attacker={Attacker} victim={Victim} slot={Slot} mode={Mode} health={Health} shield={Shield} v1={First} v2={Push}",
-                _remoteLabel, attackerUid, victimUid, impact.Slot, reason, health, shield, first, push);
+        if (victimUid == _localGameUid || attackerUid == _localGameUid)
+            Log.Information("Blast 121 -> {Remote}: attacker={Attacker} victim={Victim} slot={Slot} mode={Mode} health={Health} shield={Shield} damageDealt={DamageDealt} v1={First} v2={Push}",
+                _remoteLabel, attackerUid, victimUid, impact.Slot, reason, health, shield, impact.AttackerDamageDealt, first, push);
     }
 
     internal static float ResolveExplosionRadius(PlayerStore.PlayerState.GameLoadoutItem item, BlastKind kind)
     {
         if (!TryGetWeaponTipNumber(item, "distance", out var radius) || radius < 0f)
-            return kind switch { BlastKind.Crossbow => 0f, BlastKind.Bow => 4f, BlastKind.Launcher => 4.5f, _ => 5f };
+            return kind switch { BlastKind.Bow => 4f, BlastKind.Launcher => 4.5f, _ => 5f };
         var addition = (float)WeaponUpgrades.Value(ResolveWeaponAddition(item), WeaponUpgrades.BlastRadius);
         return Math.Clamp(NormalizeWeaponDistance(radius + addition), 0f, 30f);
     }

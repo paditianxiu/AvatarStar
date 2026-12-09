@@ -76,6 +76,7 @@ internal sealed partial class PracticeRoomManager
             _gameMovementByRoomId.Remove(room.RoomId);
             _retiredGameUidsByRoomId.Remove(room.RoomId);
             room.RefreshCurrentClientNum();
+            QueueLobbyRoomListUpdateNoLock();
         }
         await BroadcastRoomSnapshotAsync(room.RoomId);
     }

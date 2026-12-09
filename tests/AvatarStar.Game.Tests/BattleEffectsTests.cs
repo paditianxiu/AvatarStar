@@ -123,7 +123,8 @@ internal static class BattleEffectsTests
         check(rocketHealth < 2300 && Health(uid) == 1777 && Health(allyUid) == 2300,
             "rocket splash damages enemies while preserving the shooter and ally health");
         check(selfLaunch[6] == uid && BitConverter.ToInt32(selfLaunch, 20) == 1777 &&
-              selfLaunch.AsSpan(9, 11).SequenceEqual(new byte[11]) &&
+              selfLaunch.AsSpan(9, 7).SequenceEqual(new byte[7]) &&
+              BitConverter.ToInt32(selfLaunch, 16) == 2300 - rocketHealth &&
               BitConverter.ToInt16(selfLaunch, 24) == -512 && BitConverter.ToInt16(selfLaunch, 26) == 0 &&
               BitConverter.ToInt16(selfLaunch, 32) >= 8 * 256,
             "close self-blast writes unchanged health and distinct report and launch vectors to a nonlethal native frame");
@@ -204,6 +205,7 @@ internal static class BattleEffectsTests
         var beforeDetonation = sent.Count(p => Opcode(p) == 114);
         var beforeLauncherHealth = Health(enemyUid);
         var beforeLauncherPackets = sent.Count;
+        var beforeLauncherDamage = BitConverter.ToInt32(grenadeEnemyFrame, 16);
         await FireSlotThree(x: 100, directionX: 1f);
         await Task.Delay(850);
         SetPosition(uid, 108);
@@ -218,6 +220,13 @@ internal static class BattleEffectsTests
             sent.Skip(beforeLauncherPackets).Single(p => IsBlastFor(p, uid, 3)) is { } launcherLaunch &&
             BitConverter.ToInt16(launcherLaunch, 32) > 0,
             "launcher detonation with an unspecified slot consumes the one queued shell at its original slot");
+        var launcherFrames = sent.Skip(beforeLauncherPackets).Where(p => Opcode(p) == 121).ToArray();
+        var launcherHit = launcherFrames.Single(p => IsBlastFor(p, enemyUid, 3));
+        check(BitConverter.ToInt32(launcherHit, 16) == beforeLauncherDamage + beforeLauncherHealth - Health(enemyUid) &&
+              BitConverter.ToInt32(launcherHit, 20) == Health(enemyUid) &&
+              BitConverter.ToUInt16(launcherHit, 10) == 0 &&
+              launcherFrames.All(p => BitConverter.ToInt32(p, 16) == BitConverter.ToInt32(launcherHit, 16)),
+            "the first launcher hit sends actual cumulative damage and HP; the self push does not reset damage");
         await Invoke(source, "HandleGrenadeLauncherDetonationAsync", [0x40, 0, 0, 0]);
         check(sent.Count(p => Opcode(p) == 114) == beforeDetonation + 1,
             "launcher right-click with no pending shell does not re-echo the detonation");
@@ -373,12 +382,33 @@ internal static class BattleEffectsTests
         SetPosition(enemyUid, 106);
         SetPosition(allyUid, 106, 0f, .5f);
         Equip(3, 16, 20386, "crossbow_01");
+        SetPosition(allyUid, 106, 0f, .8f);
+        var boltPackets = enemyPackets.Count;
+        var allyBoltPackets = allyPackets.Count;
         var beforeCrossbow = ExplosiveHits(3);
-        var allyPushes = allyPackets.Count(p => IsBlastFor(p, allyUid, 3));
+        var damageBeforeBolt = room.Scores.DamageDealt.GetValueOrDefault(room.HostCharacterId);
+        var allyHealthBeforeBolt = Health(allyUid);
         await FireSlotThree(x: 100, y: .9f, directionX: 1f);
-        await WaitForAsync(() => ExplosiveHits(3) > beforeCrossbow);
-        check(ExplosiveHits(3) == beforeCrossbow + 1 && Health(enemyUid) < 2300 &&
-            allyPackets.Count(p => IsBlastFor(p, allyUid, 3)) == allyPushes, "zero-radius crossbow damages only its attached target");
+        check(enemyPackets.Skip(boltPackets).Count(p => Opcode(p) == 113) == 1 && Health(enemyUid) == 2300,
+            "crossbow relays a single firing animation before resolving the bolt");
+        await WaitForAsync(() => enemyPackets.Skip(boltPackets).Any(IsDirectHit));
+        await ReportImpact(enemyChannel, uid, 3, 6f);
+        var boltHit = enemyPackets.Skip(boltPackets).Where(IsDirectHit).ToArray();
+        check(boltHit is [{ } direct] && direct[6] == uid && direct[7] == enemyUid && direct[8] == 3 &&
+              direct[9] == 0 && Health(enemyUid) < 2300 &&
+              BitConverter.ToInt32(direct, 20) == damageBeforeBolt + 2300 - Health(enemyUid) &&
+              BitConverter.ToInt32(direct, 24) == Health(enemyUid) && ExplosiveHits(3) == beforeCrossbow &&
+              !allyPackets.Skip(allyBoltPackets).Any(p => IsBlastFor(p, allyUid, 3)),
+            "crossbow sends a single 28-byte ordinary hit with cumulative damage and HP and no blast push");
+
+        SetPosition(allyUid, 103);
+        var crossbowVictimHealth = Health(enemyUid);
+        var friendlyBoltPackets = enemyPackets.Count;
+        await FireSlotThree(x: 100, y: .9f, directionX: 1f);
+        await Task.Delay(240);
+        check(Health(enemyUid) == crossbowVictimHealth && Health(allyUid) == allyHealthBeforeBolt &&
+              !enemyPackets.Skip(friendlyBoltPackets).Any(p => Opcode(p) == 121),
+            "an ally in the bolt's path blocks damage and receives no knockback");
 
         // The shot ray reaches the floor outside the splash radius. Near the fuse, the
         // real client can report a near-vertical bearing with a much shorter magnitude.
@@ -513,7 +543,11 @@ internal static class BattleEffectsTests
             var before = sent.Count;
             await Select(0);
             await FireSlotThree(100, 1, -1, slot: 1);
+            var beforePeerReload = enemyPackets.Count;
             await Invoke(source, "HandlePacket117GameReloadAsync", []);
+            var peerReload = enemyPackets.Skip(beforePeerReload).ToArray();
+            check(peerReload.Length == 1 && peerReload[0].SequenceEqual(new byte[] { 117, 0, uid }),
+                "reload relays the captured actor-only SC117 without changing the spectator's weapon selection");
             check(sent.Skip(before).Any(p => Opcode(p) == 117 && p[2] == uid) &&
                   !sent.Skip(before).Any(p => Opcode(p) is 143 or 175),
                 "native reload starts with the local animation and does not send a ready or synthetic clip frame");
@@ -527,9 +561,11 @@ internal static class BattleEffectsTests
             var beforeAutoReload = sent.Count;
             await Select(1);
             // The client can emit its auto-reload notification after switching away.
+            var beforeLatePeerReload = enemyPackets.Count;
             await Invoke(source, "HandlePacket117GameReloadAsync", []);
-            check(sent.Skip(beforeAutoReload).All(p => Opcode(p) != 117),
-                "a late slotless auto-reload report does not animate the currently selected different weapon");
+            check(sent.Skip(beforeAutoReload).All(p => Opcode(p) != 117) &&
+                  enemyPackets.Skip(beforeLatePeerReload).All(p => Opcode(p) is not (117 or 128)),
+                "a late slotless auto-reload report cannot animate or equip the old weapon for peers");
 
             var beforeBlocked = enemyPackets.Count(p => Opcode(p) == 113);
             var duringReload = sent.Count;
@@ -695,6 +731,9 @@ internal static class BattleEffectsTests
             movement.WriteShort(0);
             return Invoke(channel, "HandlePacket105GameSyncAsync", movement.ToBuffer());
         }
+
+        static bool IsDirectHit(byte[] packet) => packet.Length == 28 && Opcode(packet) == 121 &&
+            packet[2] == 0 && packet[3] == 0x10 && packet[4] == 0x7E && packet[5] == 0x0F;
 
         static bool IsBlastFor(byte[] packet, byte targetUid, int slot) =>
             packet.Length == 36 && Opcode(packet) == 121 && packet[4] == 0x4E &&

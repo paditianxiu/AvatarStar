@@ -263,6 +263,8 @@ AiCrowdTests.Run(config, Check);
 AiFillTests.Run(config, Check);
 await KillFeedTests.Run(config, Check);
 await AiReplicationTests.Run(config, Check);
+await PracticeRoomLifecycleTests.Run(config, Check);
+await PracticeRoomLifecycleTests.RunRestart(config, Check);
 await GameScoreTests.Run(config, Check);
 await KillStreakTests.Run(config, Check);
 await OnlinePrizeTests.Run(config, Check);

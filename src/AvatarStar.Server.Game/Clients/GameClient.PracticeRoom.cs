@@ -64,7 +64,6 @@ internal partial class GameClient
             room.EnterLimit);
 
         await SendPacket54RoomCreatedAsync(room, resultCode: 0);
-        BroadcastRoomListChanged(includeSelf: false);
     }
 
     private async Task HandlePacket3RequestChannelAsync(PacketReader reader)

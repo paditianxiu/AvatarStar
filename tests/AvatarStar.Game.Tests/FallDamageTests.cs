@@ -117,6 +117,14 @@ internal static class FallDamageTests
         local.Clear();
         remote.Clear();
         await Position(24);
+        var beforeHeartbeatLocal = local.Count(p => Opcode(p) == 110);
+        var beforeHeartbeatRemote = remote.Count(p => Opcode(p) == 110);
+        await Position(null);
+        await enemyChannel.SendPacket110GameMovementAsync(new(fallUid, 1, 4, [0], DateTimeOffset.UtcNow));
+        check(beforeHeartbeatLocal > 0 && beforeHeartbeatRemote > 0 &&
+              local.Count(p => Opcode(p) == 110) == beforeHeartbeatLocal &&
+              remote.Count(p => Opcode(p) == 110) == beforeHeartbeatRemote,
+            "CS105 empty heartbeats stay local to the server and truncated SC110 frames never reach observers");
         await Task.Delay(30);
         await Position(16);
         await Task.Delay(30);
@@ -125,7 +133,8 @@ internal static class FallDamageTests
         await Position(8);
         using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2)))
         {
-            while (!local.Any(p => Opcode(p) == 158) && !timeout.IsCancellationRequested) await Task.Delay(15);
+            while (!local.Any(p => Opcode(p) == 158 && p[2] == fallUid && BitConverter.ToInt32(p, 8) == 1800) &&
+                   !timeout.IsCancellationRequested) await Task.Delay(15);
         }
         await Report(fallChannel, 16f);
         check(Health(fallUid) == 1800 && Health(enemyUid) == 2000 && local.Count(p => Opcode(p) == 120) == 1 &&
@@ -148,11 +157,18 @@ internal static class FallDamageTests
             "a lethal fall records a single self-death and sends the camera sequence only to the falling player");
         using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
         {
-            while ((!local.Any(p => Opcode(p) == 111) || !remote.Any(p => Opcode(p) == 111)) && !timeout.IsCancellationRequested)
+            while ((!HasRespawnVitals(local) || !HasRespawnVitals(remote)) && !timeout.IsCancellationRequested)
                 await Task.Delay(25);
         }
-        check(Health(fallUid) == 2000 && local.Any(p => Opcode(p) == 111) && remote.Any(p => Opcode(p) == 111),
-            "a lethal fall uses the normal respawn for both clients");
+        check(Health(fallUid) == 2000 && HasRespawnVitals(local) && HasRespawnVitals(remote),
+            "normal respawn republishes HP with no shield immediately after 111 to both clients");
+        bool HasRespawnVitals(IEnumerable<byte[]> packets)
+        {
+            var pair = packets.SkipWhile(p => Opcode(p) != 111 || p[2] != fallUid).Take(2).ToArray();
+            return pair.Length == 2 && BitConverter.ToInt16(pair[0], 7) == 0 && Opcode(pair[1]) == 158 &&
+                pair[1][2] == fallUid && BitConverter.ToInt32(pair[1], 4) == 2000 &&
+                BitConverter.ToInt32(pair[1], 8) == 2000 && BitConverter.ToInt32(pair[1], 12) == 0;
+        }
         var spawn = manager.GetBattleRoomSpawn(room.RoomId, faller.Character.Id)!.Value;
         var opponentSpawn = manager.GetBattleRoomSpawn(room.RoomId, observer.Character.Id)!.Value;
         var spawnFrame = local.Last(p => Opcode(p) == 111);

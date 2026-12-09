@@ -14,6 +14,7 @@ internal sealed class AiNavigation
     private readonly Dictionary<(int, int), List<float[]>> _triangles = new();
     private readonly int[] _components;
     private readonly int _mainComponent;
+    private readonly Dictionary<int, int> _centerNodes = new();
     private readonly Dictionary<(int, int), List<int>> _pointCells = new();
     private readonly Dictionary<byte, int[]> _spawns = new();
     private readonly Vector3[]? _spawnAnchors;
@@ -41,6 +42,9 @@ internal sealed class AiNavigation
         _mainComponent = _components.GroupBy(c => c).MaxBy(g => g.Count())!.Key;
         for (var i = 0; i < Points.Length; i++)
         {
+            if (!_centerNodes.TryGetValue(_components[i], out var center) ||
+                CenterDistanceSquared(Points[i]) < CenterDistanceSquared(Points[center]))
+                _centerNodes[_components[i]] = i;
             var key = ((int)MathF.Floor(Points[i].X / 4), (int)MathF.Floor(Points[i].Z / 4));
             if (!_pointCells.TryGetValue(key, out var cell)) _pointCells[key] = cell = [];
             cell.Add(i);
@@ -60,14 +64,29 @@ internal sealed class AiNavigation
         }
     }
 
+    private static string LevelCode(long levelId) => LobbyLevelCatalog.ResolveLevelCode(levelId) ?? $"LEVEL{levelId}";
+
+    private static string? FindNavigationFile(string code)
+    {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(code, @"^LEVEL\d+$")) return null;
+        var relative = System.IO.Path.Combine("Config", "AiNavigation", code + ".json.gz");
+        return new[] { System.IO.Path.Combine(AppContext.BaseDirectory, relative), System.IO.Path.Combine("src", "AvatarStar.Server.Game", relative) }
+            .FirstOrDefault(File.Exists);
+    }
+
+    internal static bool HasLevel(long levelId) => FindNavigationFile(LevelCode(levelId)) is not null;
+
+    private static float CenterDistanceSquared(Vector3 point) => point.X * point.X + point.Z * point.Z;
+
+    internal int CenterNode(int connectedTo) => _centerNodes[_components[connectedTo]];
+
     internal static AiNavigation? ForLevel(long levelId)
     {
-        var code = LobbyLevelCatalog.ResolveLevelCode(levelId) ?? $"LEVEL{levelId}";
+        var code = LevelCode(levelId);
         if (!System.Text.RegularExpressions.Regex.IsMatch(code, @"^LEVEL\d+$")) return null;
         return Cache.GetOrAdd(code, name => new Lazy<AiNavigation?>(() =>
         {
-            var relative = System.IO.Path.Combine("Config", "AiNavigation", name + ".json.gz");
-            var file = new[] { System.IO.Path.Combine(AppContext.BaseDirectory, relative), System.IO.Path.Combine("src", "AvatarStar.Server.Game", relative) }.FirstOrDefault(File.Exists);
+            var file = FindNavigationFile(name);
             if (file is null) return null;
             using var input = File.OpenRead(file);
             using var zip = new GZipStream(input, CompressionMode.Decompress);
